@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" role="img" aria-label="Animated flow: budget, reserve, real spend, hook stop at the gate, human approval, Done."><rect width="100%" height="100%" fill="#0d0d0e"/>
+<line x1="70" y1="150" x2="930" y2="150" stroke="#29292d"/>
+<line x1="70" y1="150" x2="700" y2="150" stroke="#6a6a72" stroke-width="4" stroke-dasharray="7 5"/>
+<line x1="700" y1="150" x2="790" y2="150" stroke="#ff5a4f" stroke-width="4" stroke-dasharray="7 5"/>
+<g stroke="#b0b1b8" stroke-width="2" fill="none"><path d="M700 196V56h44v140"/></g>
+<g class="gatebar" stroke="#ff5a4f" stroke-width="2.5"><path d="M712 92v58M722 92v58M732 92v58"/></g>
+<g class="ember-run"><circle cx="130" cy="150" r="17" fill="#f96808" opacity=".22" class="halo"/><circle cx="130" cy="150" r="8" fill="#f96808"/><circle cx="130" cy="150" r="3.5" fill="#ffb37a"/></g>
+<rect x="812" y="86" width="56" height="72" rx="4" fill="none" stroke="#46464c"/><path d="M823 108h34M823 123h34M823 138h22" stroke="#46464c"/>
+<g fill="#f5f5f6" font-size="15" font-weight="600">
+<text x="70" y="238">1 · Budget set</text><text x="270" y="238">2 · Reserved via MCP</text><text x="470" y="238">3 · Real spend, OTel</text><text x="660" y="238" fill="#ff5a4f">4 · Hook stop</text><text x="812" y="238" fill="#45d483">5 · Human approves</text></g>
+<g fill="#b0b1b8" font-size="13">
+<text x="70" y="260">a person, on the issue</text><text x="270" y="260">before expensive work</text><text x="470" y="260">cost lands on the ticket</text><text x="660" y="260">next tool call blocked</text><text x="812" y="260">no agent tool can approve</text>
+<text x="70" y="110">sample $2.00</text><text x="660" y="40">gate 100%</text><text x="812" y="196">Done, behind the gate</text></g>
+</svg>

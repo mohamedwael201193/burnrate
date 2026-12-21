@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" role="img" aria-label="Architecture: Claude Code hook and MCP and OpenTelemetry into Forge ledger, Jira validator and panel, human approval."><rect width="100%" height="100%" fill="#0d0d0e"/>
+<g font-size="15">
+<g fill="#1f1f22" stroke="#46464c"><rect x="40" y="50" width="220" height="74" rx="10"/><rect x="40" y="190" width="220" height="74" rx="10"/><rect x="40" y="330" width="220" height="74" rx="10"/>
+<rect x="390" y="120" width="240" height="220" rx="10"/><rect x="740" y="50" width="220" height="74" rx="10"/><rect x="740" y="190" width="220" height="74" rx="10"/><rect x="740" y="330" width="220" height="74" rx="10"/></g>
+<g fill="#f5f5f6" font-weight="600"><text x="62" y="84">Claude Code hook</text><text x="62" y="224">Agent via MCP</text><text x="62" y="364">OpenTelemetry</text>
+<text x="414" y="158">Forge ledger</text><text x="762" y="84">Jira Done validator</text><text x="762" y="224">Issue panel</text><text x="762" y="364">Dashboard</text></g>
+<g fill="#b0b1b8" font-size="13"><text x="62" y="106">PreToolUse, deny over budget</text><text x="62" y="246">reserve · ask · read verdict</text><text x="62" y="386">real cost per request</text>
+<text x="414" y="184">budget · spent · reserved</text><text x="414" y="206">requests · approvals · audit</text><text x="414" y="228">issue property mirrors it</text>
+<text x="762" y="106">refuses Done over budget</text><text x="762" y="246">a person approves here</text><text x="762" y="386">queue · forecast · export</text></g>
+<g stroke="#f96808" stroke-width="1.8" fill="none" class="flowline"><path d="M260 87h90l40 60"/><path d="M260 227h130"/><path d="M260 367h90l40-60"/></g>
+<g stroke="#45d483" stroke-width="1.8" fill="none" class="flowline"><path d="M630 160l60-40h50"/><path d="M630 230h110"/><path d="M630 300l60 40h50"/></g>
+<path d="M740 252H632" stroke="#ffc043" stroke-width="1.8" stroke-dasharray="4 5" fill="none"/>
+<text x="648" y="242" fill="#ffc043" font-size="13">human only</text>
+</g></svg>

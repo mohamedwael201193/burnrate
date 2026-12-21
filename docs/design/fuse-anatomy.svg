@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="Annotated fuse: burnt cord is spend, ember is now, hatched segment is reserved, gate at 100 percent of budget, Done behind the gate."><rect width="100%" height="100%" fill="#0d0d0e"/>
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="none"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7ab8ff" stroke-width="2"/></pattern></defs>
+<line x1="60" y1="170" x2="940" y2="170" stroke="#29292d"/>
+<line x1="60" y1="170" x2="470" y2="170" stroke="#6a6a72" stroke-width="4" stroke-dasharray="7 5"/>
+<rect x="486" y="162" width="150" height="16" fill="url(#hatch)" stroke="#7ab8ff"/>
+<line x1="636" y1="166" x2="820" y2="166" stroke="#b0b1b8" stroke-width="1.5"/><line x1="636" y1="174" x2="820" y2="174" stroke="#b0b1b8" stroke-width="1.5"/>
+<g stroke="#46464c"><path d="M650 166l8 8M680 166l8 8M710 166l8 8M740 166l8 8M770 166l8 8M800 166l8 8"/></g>
+<circle cx="478" cy="170" r="18" fill="#f96808" opacity=".22" class="halo"/><circle cx="478" cy="170" r="8" fill="#f96808"/><circle cx="478" cy="170" r="3.5" fill="#ffb37a"/>
+<g stroke="#f96808" stroke-width="1.5"><path d="M478 146v-12M460 152l-9-9M496 152l9-9"/></g>
+<g stroke="#b0b1b8" stroke-width="2" fill="none"><path d="M820 210V70h44v140"/></g>
+<g stroke="#45d483" stroke-width="2"><path d="M830 70v34M842 70v34M854 70v34"/></g>
+<rect x="884" y="96" width="52" height="68" rx="4" fill="none" stroke="#46464c"/><path d="M894 116h32M894 130h32M894 144h20" stroke="#46464c"/>
+<g fill="#b0b1b8" font-size="14" font-family="inherit">
+<text x="60" y="120">Burnt cord = spent</text><text x="60" y="140" fill="#f5f5f6" font-weight="600">sample $1.24</text>
+<text x="430" y="96">Ember = now</text>
+<text x="520" y="120">Reserved, held</text><text x="520" y="140" fill="#7ab8ff">sample $0.50</text>
+<text x="660" y="120">Unburnt cord</text>
+<text x="786" y="46">Gate = 100%</text><text x="786" y="64" fill="#45d483">open, within budget</text>
+<text x="884" y="188">Done</text>
+<text x="60" y="240">0%</text><text x="806" y="240">100% of budget</text></g>
+<g stroke="#46464c"><path d="M200 150v12M478 118v26M560 150v8M842 74v-8"/></g>
+</svg>

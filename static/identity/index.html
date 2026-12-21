@@ -1,0 +1,144 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Burnrate+ — identity, flow, diagrams</title>
+<style>
+:root{--ground:#0d0d0e;--surface:#151517;--raised:#1f1f22;--hair:#29292d;--hair2:#46464c;--text:#f5f5f6;--muted:#b0b1b8;--ash:#6a6a72;--ember:#f96808;--hot:#ffb37a;--ok:#45d483;--warn:#ffc043;--bad:#ff5a4f;--info:#7ab8ff;--sans:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--text);font:400 16px/1.55 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--hair);padding:20px 0;display:flex;justify-content:space-between;align-items:center}
+.word{font-weight:600;font-size:20px;display:flex;gap:10px;align-items:center}
+.tag{color:var(--muted);font-size:14px}
+h1{font-size:clamp(34px,5vw,64px);line-height:1.02;letter-spacing:-.025em;margin:56px 0 16px;max-width:16ch}
+h2{font-size:28px;letter-spacing:-.02em;margin:72px 0 8px}
+.sub{color:var(--muted);max-width:68ch;margin:0 0 24px}
+section{border-top:1px solid var(--hair);padding-bottom:8px}
+.fig{background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:24px;overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto;min-width:640px}
+.cap{color:var(--muted);font-size:14px;margin:12px 0 0}
+.btn{display:inline-block;background:var(--ember);color:#140a02;font-weight:600;padding:12px 20px;border-radius:8px;text-decoration:none;box-shadow:0 0 24px rgba(249,104,8,.45)}
+.btn2{display:inline-block;border:1px solid var(--hair2);color:var(--text);padding:12px 20px;border-radius:8px;text-decoration:none;margin-left:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:20px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--muted);font-size:14px}
+.sw{height:56px;border-radius:8px;border:1px solid var(--hair)}
+.mono{font-family:var(--mono);font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+@keyframes travel{0%{transform:translateX(0)}70%{transform:translateX(560px)}100%{transform:translateX(560px)}}
+@keyframes pulse{0%,100%{opacity:.25}50%{opacity:.7}}
+@keyframes dash{to{stroke-dashoffset:-28}}
+@keyframes drop{0%,55%{transform:translateY(-26px)}75%,100%{transform:translateY(0)}}
+@keyframes print{from{transform:translateY(-92%)}to{transform:translateY(0)}}
+.ember-run{animation:travel 5s cubic-bezier(.16,1,.3,1) infinite}
+.halo{animation:pulse 2.4s ease-in-out infinite}
+.flowline{stroke-dasharray:6 8;animation:dash 1.2s linear infinite}
+.gatebar{animation:drop 5s cubic-bezier(.16,1,.3,1) infinite}
+.slip{animation:print 1.3s steps(9) both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+footer{border-top:1px solid var(--hair);margin-top:72px;padding:24px 0;color:var(--muted);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+</style></head><body><div class="wrap">
+<header><div class="word"><svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 18h16" stroke="#6a6a72" stroke-width="2.5" stroke-dasharray="4 2.5"/><circle cx="19" cy="18" r="3.6" fill="#f96808"/><circle cx="19" cy="18" r="1.6" fill="#ffb37a"/><path d="M26 22V3h7v19" fill="none" stroke="#b0b1b8" stroke-width="1.8"/></svg>Burnrate+</div><div class="tag">Identity · flow · diagrams</div></header>
+
+<h1>The fuse burns. The gate decides.</h1>
+<p class="sub">One object on every surface: a fuse burning toward a gate. Budget is the length of the fuse, spend is the burnt cord, the ember is now, the gate stands at 100% and Done sits behind it. Every figure below is drawn from the same geometry the dashboard, panel and landing use — no decorative charts, no invented numbers. Sample values are labelled sample.</p>
+<p><a class="btn" href="#flow">See the flow</a><a class="btn2" href="#arch">Architecture</a></p>
+
+<section id="anatomy"><h2>Fuse anatomy</h2>
+<p class="sub">The progress component, annotated. Reserved is hatched blue — held, not spent. Past the gate the cord and ember turn red and the gate bar drops shut.</p>
+<div class="fig"><svg viewBox="0 0 1000 300" role="img" aria-label="Annotated fuse: burnt cord is spend, ember is now, hatched segment is reserved, gate at 100 percent of budget, Done behind the gate.">
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="none"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7ab8ff" stroke-width="2"/></pattern></defs>
+<line x1="60" y1="170" x2="940" y2="170" stroke="#29292d"/>
+<line x1="60" y1="170" x2="470" y2="170" stroke="#6a6a72" stroke-width="4" stroke-dasharray="7 5"/>
+<rect x="486" y="162" width="150" height="16" fill="url(#hatch)" stroke="#7ab8ff"/>
+<line x1="636" y1="166" x2="820" y2="166" stroke="#b0b1b8" stroke-width="1.5"/><line x1="636" y1="174" x2="820" y2="174" stroke="#b0b1b8" stroke-width="1.5"/>
+<g stroke="#46464c"><path d="M650 166l8 8M680 166l8 8M710 166l8 8M740 166l8 8M770 166l8 8M800 166l8 8"/></g>
+<circle cx="478" cy="170" r="18" fill="#f96808" opacity=".22" class="halo"/><circle cx="478" cy="170" r="8" fill="#f96808"/><circle cx="478" cy="170" r="3.5" fill="#ffb37a"/>
+<g stroke="#f96808" stroke-width="1.5"><path d="M478 146v-12M460 152l-9-9M496 152l9-9"/></g>
+<g stroke="#b0b1b8" stroke-width="2" fill="none"><path d="M820 210V70h44v140"/></g>
+<g stroke="#45d483" stroke-width="2"><path d="M830 70v34M842 70v34M854 70v34"/></g>
+<rect x="884" y="96" width="52" height="68" rx="4" fill="none" stroke="#46464c"/><path d="M894 116h32M894 130h32M894 144h20" stroke="#46464c"/>
+<g fill="#b0b1b8" font-size="14" font-family="inherit">
+<text x="60" y="120">Burnt cord = spent</text><text x="60" y="140" fill="#f5f5f6" font-weight="600">sample $1.24</text>
+<text x="430" y="96">Ember = now</text>
+<text x="520" y="120">Reserved, held</text><text x="520" y="140" fill="#7ab8ff">sample $0.50</text>
+<text x="660" y="120">Unburnt cord</text>
+<text x="786" y="46">Gate = 100%</text><text x="786" y="64" fill="#45d483">open, within budget</text>
+<text x="884" y="188">Done</text>
+<text x="60" y="240">0%</text><text x="806" y="240">100% of budget</text></g>
+<g stroke="#46464c"><path d="M200 150v12M478 118v26M560 150v8M842 74v-8"/></g>
+</svg></div>
+<p class="cap">Scale is percent of budget, shared across rows so every gate lines up. Above 200% the cord breaks and the real percent prints beside it.</p></section>
+
+<section id="flow"><h2>The flow, in five beats</h2>
+<p class="sub">Budget set by a person, reserved by the agent through MCP, real spend over OpenTelemetry, the hook stops the next tool call over budget, a person approves, work resumes. The ember below runs the whole story on loop.</p>
+<div class="fig"><svg viewBox="0 0 1000 340" role="img" aria-label="Animated flow: budget, reserve, real spend, hook stop at the gate, human approval, Done.">
+<line x1="70" y1="150" x2="930" y2="150" stroke="#29292d"/>
+<line x1="70" y1="150" x2="700" y2="150" stroke="#6a6a72" stroke-width="4" stroke-dasharray="7 5"/>
+<line x1="700" y1="150" x2="790" y2="150" stroke="#ff5a4f" stroke-width="4" stroke-dasharray="7 5"/>
+<g stroke="#b0b1b8" stroke-width="2" fill="none"><path d="M700 196V56h44v140"/></g>
+<g class="gatebar" stroke="#ff5a4f" stroke-width="2.5"><path d="M712 92v58M722 92v58M732 92v58"/></g>
+<g class="ember-run"><circle cx="130" cy="150" r="17" fill="#f96808" opacity=".22" class="halo"/><circle cx="130" cy="150" r="8" fill="#f96808"/><circle cx="130" cy="150" r="3.5" fill="#ffb37a"/></g>
+<rect x="812" y="86" width="56" height="72" rx="4" fill="none" stroke="#46464c"/><path d="M823 108h34M823 123h34M823 138h22" stroke="#46464c"/>
+<g fill="#f5f5f6" font-size="15" font-weight="600">
+<text x="70" y="238">1 · Budget set</text><text x="270" y="238">2 · Reserved via MCP</text><text x="470" y="238">3 · Real spend, OTel</text><text x="660" y="238" fill="#ff5a4f">4 · Hook stop</text><text x="812" y="238" fill="#45d483">5 · Human approves</text></g>
+<g fill="#b0b1b8" font-size="13">
+<text x="70" y="260">a person, on the issue</text><text x="270" y="260">before expensive work</text><text x="470" y="260">cost lands on the ticket</text><text x="660" y="260">next tool call blocked</text><text x="812" y="260">no agent tool can approve</text>
+<text x="70" y="110">sample $2.00</text><text x="660" y="40">gate 100%</text><text x="812" y="196">Done, behind the gate</text></g>
+</svg></div>
+<p class="cap">Done is refused by the Jira workflow validator while over budget — the same verdict the hook reads. One ledger, two refusals.</p></section>
+
+<section id="arch"><h2>Architecture</h2>
+<p class="sub">Everything runs on Atlassian Forge. The agent can reserve and ask; it can never approve its own increase — that asymmetry is the product.</p>
+<div class="fig"><svg viewBox="0 0 1000 460" role="img" aria-label="Architecture: Claude Code hook and MCP and OpenTelemetry into Forge ledger, Jira validator and panel, human approval.">
+<g font-size="15">
+<g fill="#1f1f22" stroke="#46464c"><rect x="40" y="50" width="220" height="74" rx="10"/><rect x="40" y="190" width="220" height="74" rx="10"/><rect x="40" y="330" width="220" height="74" rx="10"/>
+<rect x="390" y="120" width="240" height="220" rx="10"/><rect x="740" y="50" width="220" height="74" rx="10"/><rect x="740" y="190" width="220" height="74" rx="10"/><rect x="740" y="330" width="220" height="74" rx="10"/></g>
+<g fill="#f5f5f6" font-weight="600"><text x="62" y="84">Claude Code hook</text><text x="62" y="224">Agent via MCP</text><text x="62" y="364">OpenTelemetry</text>
+<text x="414" y="158">Forge ledger</text><text x="762" y="84">Jira Done validator</text><text x="762" y="224">Issue panel</text><text x="762" y="364">Dashboard</text></g>
+<g fill="#b0b1b8" font-size="13"><text x="62" y="106">PreToolUse, deny over budget</text><text x="62" y="246">reserve · ask · read verdict</text><text x="62" y="386">real cost per request</text>
+<text x="414" y="184">budget · spent · reserved</text><text x="414" y="206">requests · approvals · audit</text><text x="414" y="228">issue property mirrors it</text>
+<text x="762" y="106">refuses Done over budget</text><text x="762" y="246">a person approves here</text><text x="762" y="386">queue · forecast · export</text></g>
+<g stroke="#f96808" stroke-width="1.8" fill="none" class="flowline"><path d="M260 87h90l40 60"/><path d="M260 227h130"/><path d="M260 367h90l40-60"/></g>
+<g stroke="#45d483" stroke-width="1.8" fill="none" class="flowline"><path d="M630 160l60-40h50"/><path d="M630 230h110"/><path d="M630 300l60 40h50"/></g>
+<path d="M740 252H632" stroke="#ffc043" stroke-width="1.8" stroke-dasharray="4 5" fill="none"/>
+<text x="648" y="242" fill="#ffc043" font-size="13">human only</text>
+</g></svg></div>
+<p class="cap">No external backend, no CDN, no new dependencies in the Forge bundle. Graphics are vanilla SVG and CSS so they survive the sandbox.</p></section>
+
+<section id="states"><h2>States</h2>
+<p class="sub">Four verdicts, one figure each. Colour is never the only signal — the label and the gate position say it too.</p>
+<div class="grid">
+<div class="card"><h3 style="color:var(--ok)">Within budget</h3><p>Ember before the gate, bar raised. Done allowed.</p></div>
+<div class="card"><h3 style="color:var(--warn)">80% alert</h3><p>Spent plus reserved crosses 80%. Comment on the issue, forecast shown.</p></div>
+<div class="card"><h3 style="color:var(--bad)">Over budget</h3><p>Ember past the gate, bar dropped. Hook denies, Done refused.</p></div>
+<div class="card"><h3 style="color:var(--info)">Waiting for a person</h3><p>Agent asked for more. Approve, approve part, or reject — human only.</p></div>
+</div></section>
+
+<section id="tokens"><h2>Identity tokens</h2>
+<p class="sub">Coal ground, ember accent, hairline structure. Clear colours, no cream on white, no purple gradient, no glass, no emoji icons. Weights 400 and 600, tabular numbers everywhere.</p>
+<div class="grid">
+<div><div class="sw" style="background:#0d0d0e"></div><p class="mono">ground #0D0D0E</p></div>
+<div><div class="sw" style="background:#f96808"></div><p class="mono">ember #F96808</p></div>
+<div><div class="sw" style="background:#45d483"></div><p class="mono">ok #45D483</p></div>
+<div><div class="sw" style="background:#ff5a4f"></div><p class="mono">bad #FF5A4F</p></div>
+<div><div class="sw" style="background:#7ab8ff"></div><p class="mono">reserved #7AB8FF</p></div>
+<div><div class="sw" style="background:#ffc043"></div><p class="mono">warn #FFC043</p></div>
+</div>
+<p class="cap">Light Jira variant keeps the same ember and verdict colours on Atlassian light tokens; the coal texture stays on the landing hero and dark dashboard only.</p></section>
+
+<section id="receipt"><h2>Approval receipt</h2>
+<p class="sub">After a person approves, the panel prints a slip — the one receipt-printer moment in the product, used once, with the real ledger values.</p>
+<div class="fig" style="max-width:420px"><svg viewBox="0 0 360 300" role="img" aria-label="Sample approval receipt slip">
+<rect x="30" y="18" width="300" height="14" rx="4" fill="#29292d"/>
+<g class="slip"><path d="M60 32h240v220l-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10z" fill="#1f1f22" stroke="#46464c"/>
+<g fill="#f5f5f6" font-family="ui-monospace,Menlo,monospace" font-size="14">
+<text x="84" y="74" font-weight="600">BURNRATE+ · APPROVED</text>
+<text x="84" y="108" fill="#b0b1b8">issue</text><text x="276" y="108" text-anchor="end">BURN-1</text>
+<text x="84" y="134" fill="#b0b1b8">budget was</text><text x="276" y="134" text-anchor="end">sample $2.00</text>
+<text x="84" y="160" fill="#b0b1b8">spent</text><text x="276" y="160" text-anchor="end">sample $2.37</text>
+<text x="84" y="186" fill="#b0b1b8">approved</text><text x="276" y="186" text-anchor="end" fill="#45d483">+$1.00</text>
+<text x="84" y="212" fill="#b0b1b8">gate now</text><text x="276" y="212" text-anchor="end">sample $3.00 · open</text>
+<text x="84" y="240" fill="#b0b1b8" font-size="12">approved by a person, never the agent</text></g></g>
+</svg></div></section>
+
+<footer><span>The fuse burns. The gate decides.</span><span>Burnrate+ · Codegeist 2026 · sample values labelled sample</span></footer>
+</div></body></html>
