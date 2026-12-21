@@ -4,184 +4,255 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Burnrate+ stops the agent by hook before its next tool call when its Jira issue is over its AI budget. Sample: $2.00 budget, $2.37 spent, a person approves +$1.00 in the panel and work resumes. Hook wiring pending live verification.">
+<meta name="description" content="Burnrate+ stops the agent by hook before its next tool call when its Jira issue is over its AI budget. Sample: $2.00 budget, $2.37 spent, a person approves +$1.00 in the panel and work resumes. Hook deny and Done refusal verified live 2026-12-21; rovo:mcp OAuth call pending.">
 <title>Burnrate+ · The hook stops the agent before its next tool call</title>
 <link rel="icon" href="data:,">
 <script>document.documentElement.classList.add('js');</script>
 <style>
 /*
-  Burnrate+ landing page. Single file: inline CSS and JS, no external requests.
-  Palette and type match static/shared/theme.css (ground #101010, one accent #F96808, 1px hairlines,
-  system fonts, weights 400 and 600 only). Background: coal.webp copied beside this file.
-  Motion is off under prefers-reduced-motion: final states show at once, count-ups show final values.
+  Burnrate+ landing. One file + coal.webp, works from file://. Display only.
+  Same tokens as static/shared/theme.css. One figure everywhere: a fuse burning
+  toward a gate. Budget = fuse length, spend = burnt cord, ember = spend now,
+  gate = 100% of budget, Done sits behind it.
 */
 :root {
-  --ground: #101010; --surface: #1D1D20; --raised: #37383A;
-  --hair: #2E2E32; --hair-strong: #3A3A3D;
-  --text: #EDEDEF; --muted: #A1A1AA;
-  --accent: #F96808; --accent-hover: #E63F22;
-  --info: #2078DA; --ok: #3FB950; --bad: #E5484D;
+  --ground: #0D0D0E; --surface: #151517; --raised: #1F1F22;
+  --hair: #29292D; --hair-strong: #46464C;
+  --text: #F5F5F6; --muted: #B0B1B8; --ash: #6A6A72;
+  --ember: #F96808; --ember-hot: #FFB37A;
+  --ok: #45D483; --warn: #FFC043; --bad: #FF5A4F; --info: #7AB8FF;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(.16,1,.3,1);
 }
 * { box-sizing: border-box; }
 html { background: var(--ground); color-scheme: dark; font-variant-numeric: tabular-nums; }
 html, body { margin: 0; }
-body { position: relative; min-height: 100vh; color: var(--text); font: 400 16px/1.55 var(--sans); }
+body { position: relative; min-height: 100vh; color: var(--text); font: 400 16px/1.55 var(--sans); overflow-x: hidden; }
 h1, h2, h3, b, strong { font-weight: 600; }
-h1 { margin: 0; font-size: clamp(24px, 4.4vw, 52px); line-height: 1.12; letter-spacing: -0.01em; max-width: 22em; }
-h2 { margin: 0 0 14px; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.25; }
+h1 { margin: 0; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.06; letter-spacing: -0.025em; }
+h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; }
 h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.35; }
 p { margin: 0; }
 a { color: var(--text); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 code, pre, .mono { font-family: var(--mono); }
 .muted { color: var(--muted); }
-.small { font-size: 13px; }
 .num { font-variant-numeric: tabular-nums; }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; min-width: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; min-width: 0; }
 section { scroll-margin-top: 16px; min-width: 0; }
-.sec { padding-block: 56px; border-top: 1px solid var(--hair); }
+.sec { padding-block: 72px; border-top: 1px solid var(--hair); }
 
-/* background: fixed coal texture, darkened so body text keeps 4.5:1 */
-.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(16,16,16,.84) 0%, rgba(16,16,16,.93) 55%, rgba(16,16,16,.98) 100%),
-              url("coal.webp") center top / cover no-repeat, var(--ground); }
+/* coal texture: hero only, dark enough for 4.5:1 text over it */
+.hero-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(13,13,14,.82) 0%, rgba(13,13,14,.94) 70%, var(--ground) 100%),
+              url("coal.webp") center 30% / cover no-repeat, var(--ground); }
 .page { position: relative; z-index: 1; }
 
 /* top bar */
-.top { border-bottom: 1px solid var(--hair); background: rgba(16,16,16,.6); }
+.top { position: relative; z-index: 2; border-bottom: 1px solid var(--hair); }
 .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
-.wordmark { font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
+.wordmark svg { display: block; }
 .top a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 2px; }
 .top a:hover { color: var(--text); text-decoration: underline; }
 
-/* hero: fits the first screen at 1280x800 and 390x844 */
-.hero { padding-top: 64px; padding-bottom: 56px; }
-.lede { margin-top: 18px; max-width: 40em; color: var(--muted); font-size: 18px; line-height: 1.5; }
+/* hero */
+.hero { position: relative; }
+.hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 48px; align-items: center; padding-top: 56px; padding-bottom: 64px; }
+.lede { margin-top: 20px; max-width: 34em; color: var(--muted); font-size: 18px; line-height: 1.5; }
 .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border-radius: 8px;
-  font: 600 15px/1 var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--hair-strong);
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 8px;
+  font: 600 16px/1 var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--hair-strong);
   background: transparent; color: var(--text); transition: background-color .15s, border-color .15s, box-shadow .2s, transform .12s; }
-.btn.primary { border: 0; background: var(--accent); color: #101010; box-shadow: 0 0 14px rgba(249,104,8,.45); }
-.btn.primary:hover { background: var(--accent-hover); box-shadow: 0 0 24px rgba(230,63,34,.7); }
-.btn.primary:active { transform: translateY(1px); box-shadow: 0 0 8px rgba(230,63,34,.55); }
-.btn.outline:hover { border-color: var(--muted); background: rgba(255,255,255,.03); }
-.btn.outline:active { transform: translateY(1px); }
-.btn.small { min-height: 32px; padding: 6px 12px; font-size: 13px; background: var(--raised); border-color: var(--hair-strong); }
-.btn.small:hover { background: #434448; }
-.draft { margin-top: 20px; color: var(--muted); font-size: 13px; }
+.btn.primary { border: 0; background: var(--ember); color: #160B02; box-shadow: 0 0 22px rgba(249,104,8,.45); }
+.btn.primary:hover { box-shadow: 0 0 34px rgba(249,104,8,.65); }
+.btn.primary:active, .btn.outline:active { transform: translateY(1px); }
+.btn.outline:hover { border-color: var(--muted); }
+.btn.small { min-height: 36px; padding: 8px 14px; font-size: 14px; background: var(--raised); }
+.btn.small:hover { border-color: var(--muted); }
+.draft { margin-top: 24px; max-width: 38em; color: var(--muted); font-size: 14px; }
+.hero-fig { min-width: 0; }
+.hero-fig svg { display: block; width: 100%; height: auto; }
+/* isometric hero drawing; outlines keep their width at every size */
+.iso .fa path, .iso .rim, .iso .metal, .iso .tk, .iso .tk-l, .iso .tk-back, .iso .smoke { vector-effect: non-scaling-stroke; }
+.iso path { stroke-linejoin: round; }
+.iso .fa path { stroke: #55555C; stroke-width: 1; }
+.iso .a { fill: #0F0F11; } .iso .b { fill: #141416; } .iso .c { fill: #18181B; } .iso .d { fill: #1D1D21; }
+.iso .rim { fill: none; stroke: #9A9BA3; stroke-width: 1.25; }
+.iso .hatch { fill: none; stroke: #36363C; stroke-width: 1; stroke-linecap: round; }
+.iso .cr-d { fill: none; stroke: #050506; stroke-width: 3; }
+.iso .cr-l { fill: none; stroke: #62626A; stroke-width: 1; }
+.iso .cr-h { fill: none; stroke: var(--ember); stroke-width: 1.5; stroke-linecap: round; }
+.iso .metal { fill: #1C1617; stroke: var(--bad); stroke-width: 1.25; }
+.iso .metal.side { fill: #120E0F; } .iso .metal.up { fill: #2A1C1D; }
+.iso .bar-o { fill: none; stroke: var(--bad); stroke-width: 5; }
+.iso .bar-i { fill: none; stroke: #1C1012; stroke-width: 2.6; }
+.iso .rivet { fill: var(--bad); }
+.iso .tk { fill: #232327; stroke: #C9CAD0; stroke-width: 1.25; }
+.iso .tk-back { fill: #121214; stroke: #7C7D86; stroke-width: 1; }
+.iso .tk-l { fill: none; stroke: #8C8D96; stroke-width: 1.5; stroke-linecap: round; }
+.iso .smoke { fill: none; stroke: #8C8D96; stroke-width: 1; stroke-linecap: round; opacity: .3; }
+.fig-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; color: var(--muted); font-size: 14px; }
+.fig-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 22px; height: 0; border-top: 4px dashed var(--ash); flex: none; }
+.sw.gate { width: 10px; height: 14px; border: 1.5px solid var(--bad); border-bottom: 0; }
+.sw.ticket { width: 16px; height: 12px; border: 1.5px solid var(--muted); border-radius: 2px; }
 
-/* demo */
-.demo { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 22px; min-width: 0; }
-.demo-sub { margin-top: 6px; color: var(--muted); }
-.issue { padding: 18px 0; border-top: 1px solid var(--hair); min-width: 0; }
-.issue:first-of-type { border-top: 0; padding-top: 12px; }
-.issue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.key { font-size: 13px; color: var(--muted); flex: none; }
-.sum { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px;
-  font-size: 12px; font-weight: 600; white-space: nowrap; flex: none; }
-.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+/* ---- the fuse, drawn in CSS so every row shares one scale ---- */
+.fuse { position: relative; height: 64px; margin-top: 10px; }
+.fuse .ground { position: absolute; left: 0; right: 0; bottom: 8px; border-top: 1px solid var(--hair-strong); }
+.fuse .cord { position: absolute; bottom: 20px; height: 7px; border-top: 1.5px solid #A2A3AB; border-bottom: 1.5px solid #A2A3AB;
+  background: repeating-linear-gradient(115deg, transparent 0 9px, rgba(176,177,184,.55) 9px 10px, transparent 10px 19px); }
+.fuse .ashline { position: absolute; left: 0; bottom: 23px; height: 0; border-top: 4px dashed var(--ash); transform-origin: left center; }
+.fuse .past { position: absolute; bottom: 23px; height: 0; border-top: 4px dashed var(--bad); }
+.fuse .gate { position: absolute; bottom: 8px; width: 16px; height: 42px; margin-left: -1px;
+  border-left: 1.5px solid var(--muted); border-right: 1.5px solid var(--muted); border-top: 1.5px solid var(--muted); }
+.fuse .gate::before, .fuse .gate::after { content: ""; position: absolute; top: 0; width: 1.5px; background: var(--ok); }
+.fuse .gate::before { left: 4px; height: 9px; }
+.fuse .gate::after { left: 9px; height: 9px; }
+.fuse .gate.shut { border-color: var(--bad); }
+.fuse .gate.shut::before, .fuse .gate.shut::after { background: var(--bad); height: 100%; }
+.fuse .ember { position: absolute; bottom: 17px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%;
+  background: radial-gradient(circle, var(--ember-hot) 0 26%, var(--ember) 27% 52%, rgba(249,104,8,.28) 53% 100%); }
+.fuse .ember.over { background: radial-gradient(circle, #FFD0CB 0 26%, var(--bad) 27% 52%, rgba(255,90,79,.3) 53% 100%); }
+.board-head { position: relative; }
+.gate-head { position: absolute; right: 0; bottom: 0; color: var(--muted); font-size: 14px; text-align: right; }
+.board { position: relative; margin-top: 8px; }
+.board .gate-line { position: absolute; top: -6px; bottom: 0; width: 1px; background: var(--hair-strong); pointer-events: none; }
+
+/* sample scenario: the burn board, no card */
+.demo-sub { margin-top: 6px; max-width: 46em; color: var(--muted); }
+.issue { padding: 20px 0 24px; border-top: 1px solid var(--hair); min-width: 0; }
+.issue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
+.key { font-size: 14px; font-weight: 600; flex: none; }
+.sum { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.pct { font-size: 20px; font-weight: 600; flex: none; }
+.pct.bad { color: var(--bad); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .chip.over { color: var(--bad); }
 .chip.within { color: var(--ok); }
-
-.strip { position: relative; height: 14px; margin-top: 14px; border: 1px solid var(--hair-strong); border-radius: 2px; background: var(--ground); overflow: hidden; }
-.fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); }
-.fill.within { background: linear-gradient(90deg, #C2410C, var(--accent) 70%, #FF8A3D); }
-.fill.over { background: linear-gradient(90deg, #A3231C, var(--bad)); }
-.tick { position: absolute; top: 0; bottom: 0; left: var(--t); width: 2px; margin-left: -1px; background: var(--text); }
-.strip-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
-
-.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
-.figs div { border-left: 1px solid var(--hair-strong); padding-left: 10px; min-width: 0; }
-.figs dt { font-size: 12px; color: var(--muted); }
-.figs dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; margin: 14px 0 0; max-width: 640px; }
+.figs div { min-width: 0; }
+.figs dt { font-size: 14px; color: var(--muted); }
+.figs dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .figs dd.bad { color: var(--bad); }
 .figs dd.ok { color: var(--ok); }
-.req { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.req { margin: 14px 0 0; max-width: 46em; color: var(--muted); }
 .req b { color: var(--text); }
-
-.msg-label { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
-pre.msg { margin: 0; padding: 12px 14px; background: var(--ground); border: 1px solid var(--hair); border-left: 2px solid var(--bad); border-radius: 6px;
-  font: 400 13px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
-
-.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--hair); }
-.totals div { border-left: 1px solid var(--hair-strong); padding-left: 10px; min-width: 0; }
-.totals dt { font-size: 12px; color: var(--muted); }
+.msg-label { margin: 16px 0 8px; font-size: 14px; color: var(--muted); }
+pre.msg { margin: 0; padding: 14px 16px; max-width: 760px; background: var(--surface); border-left: 2px solid var(--bad);
+  font: 400 14px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; margin: 0; padding: 20px 0 0;
+  border-top: 1px solid var(--hair); max-width: 640px; }
+.totals dt { font-size: 14px; color: var(--muted); }
 .totals dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.totals dd.bad { color: var(--bad); }
+.strip-note { margin-top: 14px; font-size: 14px; color: var(--muted); }
 
-/* journey stepper */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-.step { position: relative; min-width: 0; }
-.dot { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  border: 1px solid var(--hair-strong); background: var(--surface); font-size: 13px; font-weight: 600; }
-.step.current .dot { border-color: var(--accent); color: var(--accent); }
-.step p { margin-top: 6px; color: var(--muted); font-size: 14px; }
-.step .state { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
-.seg { position: absolute; top: 14px; left: 14px; width: calc(100% + 16px); height: 1px; background: var(--hair-strong); overflow: hidden; }
-.seg i { position: absolute; inset: 0; background: var(--accent); transform-origin: left center; }
+/* five steps: sticky figure, scroll-driven state */
+.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.story-fig { position: sticky; top: 72px; min-width: 0; }
+.story-fig svg { display: block; width: 100%; height: auto; }
+.story-cap { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 22px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.step { padding: 28px 0 28px 20px; border-left: 1px solid var(--hair); position: relative; min-width: 0; }
+.step::before { content: ""; position: absolute; left: -5px; top: 36px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ground); border: 1.5px solid var(--hair-strong); transition: border-color .3s, background-color .3s; }
+.step.on::before { border-color: var(--ember); background: var(--ember); }
+.step .n { color: var(--muted); font-size: 14px; }
+.step h3 { font-size: 20px; margin-top: 2px; }
+.step p { margin-top: 6px; color: var(--muted); max-width: 34em; }
+/* figure states, keyed by data-step on the svg wrapper; default (no JS) is the final state */
+.sf .only { opacity: 0; transition: opacity .45s var(--ease), transform .45s var(--ease); }
+.sf[data-step="1"] .s1, .sf[data-step="2"] .s2, .sf[data-step="3"] .s3,
+.sf[data-step="4"] .s4, .sf[data-step="5"] .s5 { opacity: 1; }
+/* one dollar scale: x = 16 + 120 per $1. $2.00 = 256, $2.37 = 300.4, $3.00 = 376 */
+.sf .ember-g { transform: translate(300.4px, 219px); transition: transform .8s var(--ease), opacity .4s; }
+.sf[data-step="1"] .ember-g, .sf[data-step="2"] .ember-g { transform: translate(16px, 219px); opacity: 0; }
+.sf .em-a { fill: var(--ember); }
+.sf .em-b { fill: var(--ember-hot); }
+.sf[data-step="3"] .em-a, .sf[data-step="4"] .em-a { fill: var(--bad); }
+.sf[data-step="3"] .em-b, .sf[data-step="4"] .em-b { fill: #FFD0CB; }
+.sf .gate-g { transform: translateX(256px); transition: transform .6s var(--ease); }
+.sf[data-step="5"] .gate-g { transform: translateX(376px); }
+.sf .post { stroke: var(--muted); transition: stroke .4s; }
+.sf .grille { stroke: var(--ok); transform: translateY(-78px); transition: transform .5s var(--ease), stroke .4s; }
+.sf[data-step="3"] .grille, .sf[data-step="4"] .grille { transform: none; stroke: var(--bad); }
+.sf[data-step="3"] .post, .sf[data-step="4"] .post { stroke: var(--bad); }
 
-/* how it works: hairline numerals, no cards */
+/* how it works: one small figure per row, no card grid */
 .rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.rows li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--hair); min-width: 0; }
-.rows .n { font-family: var(--mono); color: var(--muted); font-size: 14px; padding-top: 2px; border-right: 1px solid var(--hair-strong); }
-.rows p { font-size: 16px; }
+.rows li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 32px; align-items: center;
+  padding: 24px 0; border-bottom: 1px solid var(--hair); min-width: 0; }
+.rows figure { margin: 0; }
+.rows svg { display: block; width: 120px; height: auto; }
+.rows p { font-size: 16px; max-width: 52em; }
+.rows .n { color: var(--muted); font-size: 14px; display: block; margin-bottom: 4px; }
 
 /* connect */
-.snip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; min-width: 0; }
-.snip-head span { color: var(--muted); font-size: 13px; }
-pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--hair); border-radius: 8px;
-  font: 400 13px/1.65 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; max-width: 100%; min-width: 0; }
-.connect-note { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.snip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; max-width: 820px; }
+.snip-head span { color: var(--muted); font-size: 14px; }
+pre.snippet { margin: 0; padding: 16px; max-width: 820px; background: var(--surface); border: 1px solid var(--hair); border-radius: 10px;
+  font: 400 14px/1.65 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; }
+.connect-note { margin-top: 14px; max-width: 52em; color: var(--muted); font-size: 14px; }
 
-/* status grid */
-.status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--hair); margin-top: 6px; }
+/* status, grouped */
+.status-intro { max-width: 52em; color: var(--muted); }
+.status-group { margin-top: 36px; }
+.status-group h3 { font-size: 20px; margin-bottom: 4px; }
+.status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--hair); }
 .status-grid > div { padding: 12px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
-.status-grid .h { color: var(--muted); font-size: 13px; }
-.status-grid .item { padding-right: 16px; }
-.status-grid .st { color: var(--text); }
+.status-grid .item { padding-right: 24px; }
 .status-grid .st.tested { color: var(--ok); }
 .status-grid .st.open { color: var(--muted); }
 
-.foot { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--muted); font-size: 14px; }
-.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.foot { border-top: 1px solid var(--hair); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; align-items: center; }
 .foot a { color: var(--muted); }
 .foot a:hover { color: var(--text); }
+.foot .closing { color: var(--text); font-size: 16px; font-weight: 600; }
 
-/* motion: scroll reveal, count-ups, strips, connector. Off under reduced motion. */
+/* motion: reveals and fuse travel; final state immediately under reduced motion */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .js .rv:not(.in) { opacity: 0; transform: translateY(12px); }
-  .rv { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
-  .js .rv:not(.in) .fill { width: 0; }
-  .fill { transition: width .9s cubic-bezier(.2,.8,.2,1) var(--d, 0ms); }
-  .btn { transition: background-color .15s, border-color .15s, box-shadow .2s, transform .12s; }
-  .js .rv:not(.in) .seg i { transform: scaleX(0); }
-  .seg i { transition: transform .7s cubic-bezier(.2,.8,.2,1) var(--d, 0s); }
+  .js .rv:not(.in) { opacity: 0; transform: translateY(14px); }
+  .rv { transition: opacity .6s ease, transform .6s var(--ease); }
+  .js .issue:not(.in) .ashline { transform: scaleX(0); }
+  .js .issue:not(.in) .ember { opacity: 0; }
+  .ashline { transition: transform .9s var(--ease); }
+  .fuse .ember { transition: opacity .3s ease .55s; }
+  .hero-fig .ember-pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; transform: scale(1.25); } }
 }
-@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
-  .js .rv:not(.in) .seg i { transform: scaleY(0); }
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 40px; padding-bottom: 48px; }
+  .hero-fig { max-width: 520px; }
+  .story { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .story-fig { top: 0; z-index: 2; background: var(--ground); padding: 12px 0 4px; }
+  .story-fig svg { max-height: 240px; }
+  .rows li { grid-template-columns: 84px minmax(0, 1fr); gap: 20px; }
+  .rows svg { width: 84px; }
 }
 @media (max-width: 640px) {
   .wrap { padding: 0 16px; }
-  .hero { padding-top: 40px; padding-bottom: 36px; }
-  .lede { font-size: 16px; }
-  .sec { padding-block: 40px; }
-  .demo { padding: 16px; }
-  .figs dd { font-size: 16px; }
-  .totals dd { font-size: 18px; }
-  .steps { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .step { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; }
-  .step .dot { grid-row: 1; }
-  .step > div { grid-column: 2; }
-  .seg { top: 28px; left: 14px; width: 1px; height: calc(100% - 10px); }
-  .seg i { transform-origin: top center; }
+  .sec { padding-block: 48px; }
+  /* phone hero: headline, lede, buttons, figure, then the status note */
+  .hero .wrap { gap: 0; padding-top: 20px; }
+  .hero .wrap > div { display: contents; }
+  .hero-fig { order: 1; justify-self: center; width: 100%; margin-top: 16px !important; }
+  .hero-fig svg { max-width: 320px; margin: 0 auto; }
+  .draft { order: 2; min-width: 0; }
+  .lede { margin-top: 14px; font-size: 16px; }
+  .ctas { margin-top: 20px; }
+  .figs, .totals { gap: 12px; }
+  .figs dd, .totals dd { font-size: 16px; }
+  .gate-head { position: static; text-align: left; margin-top: 4px; }
   .status-grid { grid-template-columns: minmax(0, 1fr); }
-  .status-grid .h { display: none; }
   .status-grid .item { padding-right: 0; padding-bottom: 0; border-bottom: 0; }
   .status-grid .st { padding-bottom: 12px; }
-  .rows li { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
@@ -189,44 +260,185 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
 </style>
 </head>
 <body>
-<div class="bg" aria-hidden="true"></div>
 <div class="page">
 
 <header class="top">
   <div class="wrap">
-    <span class="wordmark">Burnrate+</span>
+    <span class="wordmark">
+      <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M1 15h13" stroke="#6A6A72" stroke-width="2" stroke-dasharray="4 2"/><circle cx="15" cy="15" r="3" fill="#F96808"/><circle cx="15" cy="15" r="1.3" fill="#FFB37A"/><path d="M20 18V3h5v15" fill="none" stroke="#B0B1B8" stroke-width="1.5"/></svg>
+      Burnrate+
+    </span>
     <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
   </div>
 </header>
 
 <main>
 
-<section class="hero wrap" aria-labelledby="hero-title">
-  <h1 id="hero-title">The agent is stopped by a hook before its next tool call.</h1>
-  <p class="lede">When its Jira issue is over its AI budget — sample: $2.00 budget, $2.37 spent — the Claude Code hook blocks the next tool until a person approves more in the panel. Real cost lands on the ticket over OpenTelemetry, and Done is refused while over budget.</p>
-  <div class="ctas">
-    <a class="btn primary" href="#demo">See the demo</a>
-    <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div>
+      <h1 id="hero-title">The agent is stopped by a hook before its next tool call.</h1>
+      <p class="lede">When its Jira issue is over its AI budget — sample: $2.00 budget, $2.37 spent — the Claude Code hook blocks the next tool until a person approves more in the panel. Real cost lands on the ticket over OpenTelemetry, and Done is refused while over budget.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#demo">See the demo</a>
+        <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+      </div>
+      <p class="draft">Live on burnrate.atlassian.net: deploy, install, OTel ingest, issue property, fallback MCP, Done refusal + human raise + Done pass, and hook deny (2026-12-21T20:33:20Z, BURN-1 $0.001 budget / $0.00449301 spent) verified live. External MCP enabled; rovo:mcp OAuth call still pending. <a href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install link</a> obtained — click-through showed already-installed. See <a href="#status">Status</a>.</p>
+    </div>
+    <figure class="hero-fig" style="margin:0">
+      <!--
+        Isometric scene, no JS. One projection for every point:
+          X = 22 + .866 (u + v)     Y = 440 + .5 (v - u) - z
+        u runs along the fuse (up and right), v across the slab (down and right), z up. As SVG matrices:
+          slab top = matrix(.866 -.5 .866 .5 22 440) in (u, v);  upright = matrix(.866 .5 0 1 X(u,0) Y(u,0)) in (v, -z)
+        Painted far to near: rubble, slab sides, top, cracks, ticket, cord behind the gate, gate, cord in front, ember.
+      -->
+      <svg class="iso" viewBox="18 8 640 562" role="img" aria-label="Illustration, not to scale: a fuse burning across a cracked slab of coal toward a shut gate. A ticket stands behind the gate.">
+        <defs>
+          <radialGradient id="iso-heat"><stop offset="0" stop-color="#F96808" stop-opacity=".42"/><stop offset=".45" stop-color="#F96808" stop-opacity=".12"/><stop offset="1" stop-color="#F96808" stop-opacity="0"/></radialGradient>
+          <clipPath id="iso-hole"><rect x="28" y="-128" width="118" height="128"/></clipPath>
+          <clipPath id="iso-top"><path d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252 612.600 219 553.700 193 515.600 163 429 205 371.900 246 280.100 289 191.700 348 101.700 394z"/></clipPath>
+        </defs>
+
+        <!-- rubble -->
+        <g class="fa">
+          <path class="d" d="M436 486 460 471 499 476 511 490 479 503 447 499z"/><path class="a" d="M436 486 447 499 449 518 438 505z"/><path class="b" d="M447 499 479 503 481 528 449 518z"/><path class="c" d="M479 503 511 490 508 511 481 528z"/>
+          <path class="d" d="M560 420 578 409 602 414 606 424 583 433z"/><path class="b" d="M560 420 583 433 584 449 563 437z"/><path class="c" d="M583 433 606 424 603 439 584 449z"/>
+          <path class="d" d="M372 545 386 538 402 543 389 552z"/><path class="a" d="M372 545 389 552 389 562 374 555z"/><path class="c" d="M389 552 402 543 401 554 389 562z"/>
+          <path class="d" d="M534 474 544 469 554 473 545 479z"/><path class="b" d="M534 474 545 479 545 487 535 482z"/><path class="c" d="M545 479 554 473 553 481 545 487z"/>
+        </g>
+        <path class="hatch" d="M462 480 471 496M484 480 472 496M578 412 584 429M456 505 458 516M466 506 468 520M490 503 491 517M590 435 590 443"/>
+
+        <!-- slab sides, left to right, then broken facets on them -->
+        <g class="fa">
+          <path class="a" d="M30.700 445 80.900 464 84 514 34 486z"/><path class="b" d="M80.900 464 112.100 492 116 540 84 514z"/>
+          <path class="a" d="M112.100 492 164 508 167 562 116 540z"/><path class="c" d="M164 508 214.300 499 216 551 167 562z"/>
+          <path class="b" d="M214.300 499 274.900 456 273 510 216 551z"/><path class="c" d="M274.900 456 349.300 425 346 476 273 510z"/>
+          <path class="b" d="M349.300 425 423.800 372 421 425 346 476z"/><path class="c" d="M423.800 372 496.600 342 494 392 421 425z"/>
+          <path class="b" d="M496.600 342 572.800 288 570 340 494 392z"/><path class="c" d="M572.800 288 645.500 252 640 296 570 340z"/>
+          <path class="b" d="M164 508 190 503 180 530 166 540z"/><path class="a" d="M214.300 499 240 481 232 508 215 526z"/>
+          <path class="b" d="M274.900 456 312 440 300 466 274 484z"/><path class="c" d="M349.300 425 386 399 374 430 348 452z"/>
+          <path class="b" d="M423.800 372 458 358 448 384 422 400z"/><path class="c" d="M496.600 342 534 315 524 344 495 368z"/>
+          <path class="b" d="M572.800 288 610 270 598 294 571 316z"/>
+        </g>
+        <path class="hatch" d="M42 456 44 484M52 460 54 488M62 464 64 495M72 467 74 500M90 480 93 513M100 489 103 522M124 503 127 536M136 507 139 543M148 511 151 550
+          M180 530 214 526M232 508 272 484M300 466 346 452M374 430 421 400M448 384 494 368M524 344 570 316M598 294 642 278
+          M196 512 197 546M206 510 207 544M246 486 245 526M258 478 257 517M324 446 322 482M334 442 332 477M400 398 398 436M410 391 408 429M470 360 468 398M480 356 478 394M548 314 546 351M558 307 556 344M618 276 615 306M630 270 626 299"/>
+
+        <!-- slab top: outline, then facets, scorch and cracks in plan coordinates -->
+        <g class="fa"><path class="c" d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252 612.600 219 553.700 193 515.600 163 429 205 371.900 246 280.100 289 191.700 348 101.700 394z"/></g>
+        <g clip-path="url(#iso-top)">
+          <g transform="matrix(.866 -.5 .866 .5 22 440)">
+            <path class="b" d="M0 104 60 84 120 106 140 164 52 170 14 150z"/>
+            <path class="d" d="M84 -4 66 40 72 60 60 84 120 106 186 94 200 70 192 48 160 14 170 -4z"/>
+            <path class="b" d="M210 -4 214 30 192 48 200 70 186 94 236 84 300 76 312 52 304 34 320 -4z"/>
+            <path class="d" d="M236 84 252 110 244 132 262 150 258 178 364 178 366 152 346 134 352 112 338 84 300 76z"/>
+            <path class="b" d="M452 40 470 62 462 90 486 112 480 140 500 166 498 180 570 180 570 40z"/>
+            <path class="hatch" d="M20 30 44 26M24 40 52 35M18 50 40 46M150 124 206 118M158 134 196 130M152 144 208 139M270 160 336 156M282 150 330 147M226 16 292 12M232 26 288 22M396 150 452 146M404 160 460 156M392 32 432 36M388 42 424 46M516 60 546 56M520 72 548 69M514 130 544 127"/>
+            <path d="M4 96C50 70 96 112 150 100S262 66 350 86" fill="none" stroke="#060607" stroke-width="34" stroke-opacity=".5"/>
+            <path d="M4 96C50 70 96 112 150 100S262 66 350 86" fill="none" stroke="#040405" stroke-width="19" stroke-opacity=".6"/>
+            <path class="cr-d" d="M60 84 72 60 66 40 84 22 80 -4M120 106 134 128 126 146 140 168M186 94 200 70 192 48 214 30 210 -4M192 48 170 36 160 10M236 84 252 110 244 132 262 150 258 172M244 132 222 142 214 176M300 76 312 52 304 34 320 -4M338 84 352 112 346 134 366 152 364 178M352 112 380 124 398 118M452 40 470 62 462 90 486 112 480 140 500 170M72 60 96 54 106 38M134 128 158 118"/>
+            <path class="cr-l" d="M62 85 74 61 68 41 86 23 82 -4M122 107 136 129 128 147 142 168M188 95 202 71 194 49 216 31 212 -4M194 49 172 37 162 10M238 85 254 111 246 133 264 151 260 172M246 133 224 143 216 176M302 77 314 53 306 35 322 -4M340 85 354 113 348 135 368 153 366 178M354 113 382 125 400 119M454 41 472 63 464 91 488 113 482 141 502 170M74 61 98 55 108 39M136 129 160 119"/>
+            <!-- cracks near the ember are still hot -->
+            <path class="cr-h" opacity=".95" d="M338 84 352 112 346 134M352 112 380 124M300 76 312 52"/>
+            <path class="cr-h" opacity=".5" d="M346 134 366 152 364 178M380 124 398 118M312 52 304 34 311 16M236 84 252 110"/>
+            <path class="cr-h" opacity=".22" d="M252 110 244 132 262 150M186 94 200 70"/>
+          </g>
+          <ellipse cx="399.600" cy="306" rx="118" ry="72" fill="url(#iso-heat)"/>
+        </g>
+        <path class="rim" d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252"/>
+        <!-- the same cracks run on down the near face -->
+        <path class="cr-d" d="M285 452 281 470 289 484 285 503M391 395 386 412 394 424 390 445M488 346 483 362 491 376 487 394"/>
+        <path class="cr-l" d="M286.500 452 282.500 470 290.500 484 286.500 503M392.500 395 387.500 412 395.500 424 391.500 445"/>
+        <path class="cr-h" opacity=".45" d="M488 346 483 362 491 376"/>
+
+        <!-- ticket, upright at u = 508 -->
+        <path d="M470 196 594 264 612 254 488 187z" fill="#070708" opacity=".6"/>
+        <g transform="matrix(.866 .5 0 1 466.200 183.500)"><path class="tk-back" d="M26 -180H144a6 6 0 0 1 6 6V-66a7 7 0 0 0 0 14V0H20V-52a7 7 0 0 0 0-14V-174a6 6 0 0 1 6-6z"/></g>
+        <g transform="matrix(.866 .5 0 1 461.900 186)">
+          <path class="tk" d="M26 -180H144a6 6 0 0 1 6 6V-66a7 7 0 0 0 0 14V0H20V-52a7 7 0 0 0 0-14V-174a6 6 0 0 1 6-6z"/>
+          <path class="tk-l" d="M34 -164h12v12h-12zM37 -158l2.500 2.500 4.500-5M54 -158H92M34 -138H134M34 -126H126M34 -114H104M34 -96H62M34 -84H74M92 -96H134M92 -84H118"/>
+          <path class="tk-l" stroke-dasharray="3 4" d="M32 -59H138"/>
+          <circle class="tk-l" cx="112" cy="-30" r="14"/><path class="tk-l" d="M105.500 -30l4.500 4.500 9-9.500M34 -34H78M34 -22H64"/>
+        </g>
+
+        <!-- cord behind the gate, unburnt -->
+        <g transform="matrix(.866 -.5 .866 .5 22 435)" fill="none">
+          <path d="M424 86H506" stroke="#A2A3AB" stroke-width="10"/><path d="M424 86H506" stroke="#1A1A1D" stroke-width="7.400"/><path d="M424 86H506" stroke="#8C8D96" stroke-width="7.400" stroke-dasharray="1.300 4.200"/>
+        </g>
+
+        <!-- gate at u = 420, shut: solid feet, posts and lintel, with the grille down between them -->
+        <path class="metal up" d="M393.500 229.500 410.800 239.500 426.400 230.500 409.100 220.500z"/><path class="metal" d="M393.500 229.500 410.800 239.500V248.500L393.500 238.500z"/><path class="metal side" d="M410.800 239.500 426.400 230.500V239.500L410.800 248.500z"/>
+        <path class="metal up" d="M504.300 293.500 521.600 303.500 537.200 294.500 519.900 284.500z"/><path class="metal" d="M504.300 293.500 521.600 303.500V312.500L504.300 302.500z"/><path class="metal side" d="M521.600 303.500 537.200 294.500V303.500L521.600 312.500z"/>
+        <path class="metal" d="M401.300 111 409.900 116V235L401.300 230z"/><path class="metal side" d="M409.900 116 418.600 111V230L409.900 235z"/>
+        <g transform="matrix(.866 .5 0 1 390 227.500)" clip-path="url(#iso-hole)">
+          <path class="bar-o" d="M28 -98H146M28 -60H146M28 -24H146"/><path class="bar-i" d="M28 -98H146M28 -60H146M28 -24H146"/>
+          <path class="bar-o" d="M45 -132V-8M62 -132V-8M79 -132V-8M96 -132V-8M113 -132V-8M130 -132V-8"/><path class="bar-i" d="M45 -132V-8M62 -132V-8M79 -132V-8M96 -132V-8M113 -132V-8M130 -132V-8"/>
+          <path class="rivet" d="M41 -9h8l-4 9zM58 -9h8l-4 9zM75 -9h8l-4 9zM92 -9h8l-4 9zM109 -9h8l-4 9zM126 -9h8l-4 9z"/>
+          <!-- rivets where the bars cross: zero-length round dashes, one every 17 units -->
+          <path d="M45 -98H131M45 -60H131M45 -24H131" fill="none" stroke="#FF5A4F" stroke-width="3.400" stroke-linecap="round" stroke-dasharray="0 17"/>
+        </g>
+        <path class="metal" d="M512.100 175 520.800 180V299L512.100 294z"/><path class="metal side" d="M520.800 180 529.500 175V294L520.800 299z"/>
+        <path class="metal" d="M394.400 93 527.700 170V184L394.400 107z"/><path class="metal side" d="M527.700 170 536.400 165V179L527.700 184z"/><path class="metal up" d="M394.400 93 403.100 88 536.400 165 527.700 170z"/>
+        <g class="rivet"><circle cx="405.600" cy="106.500" r="1.800"/><circle cx="430" cy="120.600" r="1.800"/><circle cx="461" cy="138.500" r="1.800"/><circle cx="492" cy="156.400" r="1.800"/><circle cx="516.500" cy="170.600" r="1.800"/></g>
+
+        <!-- cord in front of the gate: broken ash up to the ember, twisted cord after it -->
+        <g transform="matrix(.866 -.5 .866 .5 22 438.500)" fill="none">
+          <path d="M4 96C50 70 96 112 150 100S262 66 350 86" stroke="#6A6A72" stroke-width="6" stroke-dasharray="17 3 5 4 26 5 8 3 11 6"/>
+          <path d="M5 100C51 74 97 116 151 104S263 70 351 90" stroke="#55555C" stroke-width="3" stroke-dasharray="6 7 19 4 10 9 4 5"/>
+          <path d="M4 94.500C50 68.500 96 110.500 150 98.500S262 64.500 350 84.500" stroke="#A2A3AB" stroke-width="1.300" stroke-dasharray="9 12 4 16 14 9 3 21"/>
+          <path d="M22 82l-5-8M58 84l7-9M97 104l-4 10M146 97l5-10M188 95l6 10M231 83l-6-9M268 78l7 8M304 78l5-8" stroke="#6A6A72" stroke-width="1.500"/>
+        </g>
+        <g transform="matrix(.866 -.5 .866 .5 22 435)" fill="none">
+          <path d="M350 86C372 91 398 86 420 86" stroke="#A2A3AB" stroke-width="10"/><path d="M350 86C372 91 398 86 420 86" stroke="#1A1A1D" stroke-width="7.400"/><path d="M350 86C372 91 398 86 420 86" stroke="#8C8D96" stroke-width="7.400" stroke-dasharray="1.300 4.200"/>
+        </g>
+
+        <!-- smoke drifts back from the ember -->
+        <path class="smoke" d="M394 286C376 264 390 242 368 218S346 172 356 142 332 92 312 70M388 290C366 272 372 250 350 232S322 196 328 168 306 126 290 112M380 296C358 286 356 268 336 258S306 230 306 210"/>
+
+        <!-- ember at u = 350, v = 86, z = 6 -->
+        <g transform="translate(399.600 302)">
+          <circle class="ember-pulse" r="25" fill="#F96808" opacity=".2"/><circle r="15" fill="#F96808" opacity=".28"/><circle r="9.500" fill="#F96808"/><circle r="4.800" fill="#FFB37A"/>
+          <g fill="#FFB37A"><circle cx="-13" cy="-22" r="1.600"/><circle cx="7" cy="-29" r="1.300"/><circle cx="20" cy="-15" r="1.700"/><circle cx="-23" cy="-9" r="1.200"/><circle cx="-6" cy="-40" r="1"/></g>
+          <path d="M-17 -15l-7-6M12 -20l5-9M22 -5l9-3" stroke="#F96808" stroke-width="1.250" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <figcaption class="fig-legend">
+        <span><i class="sw"></i>Burnt cord = spent</span>
+        <span><i class="sw gate"></i>Gate = 100% of budget</span>
+        <span><i class="sw ticket"></i>Ticket = Done, behind the gate</span>
+      </figcaption>
+    </figure>
   </div>
-  <p class="draft">Live on burnrate.atlassian.net: deploy, install, OTel ingest, issue property and fallback MCP verified 2026-12-21. Hook block, Done refusal and rovo:mcp OAuth pending. Install link: INSTALL_LINK_PLACEHOLDER (pending owner step). See <a href="#status">Status</a>.</p>
 </section>
 
-<!-- Numbers in #demo are a labelled SAMPLE scenario ($0.50-$5.00), not recorded spend.
-     Recorded local-session amounts (5 short haiku sessions, docs/evidence/local-recording.json) were fractions of a cent and are labelled recorded in Status. -->
+<!-- Numbers in #demo are the one labelled SAMPLE scenario ($2.00 / $2.37 / +$1.00 on BURN-1, with BURN-2/BURN-3 in the same sample board), not recorded spend.
+     Recorded local-session amounts (5 short haiku sessions, docs/evidence/local-recording.json) were fractions of a cent and are labelled recorded in Status.
+     All three fuses share one scale (126.5% of budget), so every gate stands on the same line at 79.05% of the track. -->
 <section id="demo" class="sec wrap rv" aria-labelledby="demo-title">
-  <div class="demo">
+  <div class="board-head">
     <h2 id="demo-title">Sample scenario</h2>
-    <p class="demo-sub">Sample numbers in the $0.50–$5.00 range, labelled sample — not recorded spend. Recorded test sessions were short haiku runs costing fractions of a cent (see Status).</p>
+    <p class="gate-head">Done gate, 100% of budget</p>
+  </div>
+  <p class="demo-sub">One sample scenario, labelled sample — not recorded spend. Recorded test sessions were short haiku runs costing fractions of a cent (see Status).</p>
 
-    <article class="issue rv" style="--d:0ms" aria-labelledby="i1">
+  <div class="board">
+    <span class="gate-line" style="left:79.05%" aria-hidden="true"></span>
+
+    <article class="issue rv" aria-labelledby="i1">
       <div class="issue-head">
         <span class="key mono">BURN-1</span>
         <span class="sum" id="i1">Explain when verdict() in budget.js returns over</span>
+        <span class="pct bad num">119%</span>
         <span class="chip over">Over budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Sample: spent $2.37 of a $2.00 budget. Bar runs to spend; tick marks the budget.">
-        <i class="fill over" style="--w:100%;--d:0ms"></i>
-        <i class="tick" style="--t:84.4%"></i>
+      <div class="fuse" role="img" aria-label="Sample: spent $2.37 of a $2.00 budget, 119%. The ember is past the gate at 100% of budget.">
+        <span class="ground"></span>
+        <span class="ashline" style="width:79.05%"></span>
+        <span class="past" style="left:79.05%;width:14.63%"></span>
+        <span class="gate shut" style="left:79.05%"></span>
+        <span class="ember over" style="left:93.68%"></span>
       </div>
       <dl class="figs">
         <div><dt>Budget (sample)</dt><dd class="num"><span data-to="2" data-final="$2.00">$2.00</span></dd></div>
@@ -238,15 +450,19 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
       <pre class="msg">Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.</pre>
     </article>
 
-    <article class="issue rv" style="--d:80ms" aria-labelledby="i2">
+    <article class="issue rv" aria-labelledby="i2">
       <div class="issue-head">
         <span class="key mono">BURN-2</span>
         <span class="sum" id="i2">List the exported functions of ingest.js and budget.js</span>
+        <span class="pct num">37%</span>
         <span class="chip within">Within budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Sample: spent $1.84 of a $5.00 budget. Bar runs to budget; tick marks the budget.">
-        <i class="fill within" style="--w:36.8%;--d:80ms"></i>
-        <i class="tick" style="--t:100%"></i>
+      <div class="fuse" role="img" aria-label="Sample: spent $1.84 of a $5.00 budget, 37%. The ember is before the gate at 100% of budget.">
+        <span class="ground"></span>
+        <span class="cord" style="left:29.09%;width:49.96%"></span>
+        <span class="ashline" style="width:29.09%"></span>
+        <span class="gate" style="left:79.05%"></span>
+        <span class="ember" style="left:29.09%"></span>
       </div>
       <dl class="figs">
         <div><dt>Budget (sample)</dt><dd class="num"><span data-to="5" data-final="$5.00">$5.00</span></dd></div>
@@ -255,15 +471,19 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
       </dl>
     </article>
 
-    <article class="issue rv" style="--d:160ms" aria-labelledby="i3">
+    <article class="issue rv" aria-labelledby="i3">
       <div class="issue-head">
         <span class="key mono">BURN-3</span>
         <span class="sum" id="i3">List the tools the MCP server in mcp.js exposes</span>
+        <span class="pct num">62%</span>
         <span class="chip within">Within budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Sample: spent $0.62 of a $1.00 budget. Bar runs to budget; tick marks the budget.">
-        <i class="fill within" style="--w:62%;--d:160ms"></i>
-        <i class="tick" style="--t:100%"></i>
+      <div class="fuse" role="img" aria-label="Sample: spent $0.62 of a $1.00 budget, 62%. The ember is before the gate at 100% of budget.">
+        <span class="ground"></span>
+        <span class="cord" style="left:49.01%;width:30.04%"></span>
+        <span class="ashline" style="width:49.01%"></span>
+        <span class="gate" style="left:79.05%"></span>
+        <span class="ember" style="left:49.01%"></span>
       </div>
       <dl class="figs">
         <div><dt>Budget (sample)</dt><dd class="num"><span data-to="1" data-final="$1.00">$1.00</span></dd></div>
@@ -271,53 +491,123 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
         <div><dt>Done gate</dt><dd class="ok">Allowed</dd></div>
       </dl>
     </article>
-
-    <dl class="totals">
-      <div><dt>Budget, all three issues (sample)</dt><dd class="num"><span data-to="8" data-final="$8.00">$8.00</span></dd></div>
-      <div><dt>Spent, all three issues (sample)</dt><dd class="num"><span data-to="4.83" data-final="$4.83">$4.83</span></dd></div>
-      <div><dt>Over budget</dt><dd class="bad">1 of 3</dd></div>
-    </dl>
-    <p class="strip-note">Each bar runs to the larger of spend or budget. The tick marks the budget.</p>
   </div>
+
+  <dl class="totals">
+    <div><dt>Budget, all three issues (sample)</dt><dd class="num"><span data-to="8" data-final="$8.00">$8.00</span></dd></div>
+    <div><dt>Spent, all three issues (sample)</dt><dd class="num"><span data-to="4.83" data-final="$4.83">$4.83</span></dd></div>
+    <div><dt>Over budget</dt><dd class="bad">1 of 3</dd></div>
+  </dl>
+  <p class="strip-note">All three fuses share one scale, so the gates line up. The gate marks 100% of budget; burnt cord is spend.</p>
 </section>
 
-<section class="sec wrap rv" aria-labelledby="journey-title">
+<section class="sec wrap" aria-labelledby="journey-title">
   <h2 id="journey-title">The five steps</h2>
-  <ol class="steps">
-    <li class="step">
-      <span class="seg" style="--d:0s" aria-hidden="true"><i></i></span>
-      <span class="dot" aria-hidden="true">1</span>
-      <div><h3>Budget set</h3><p>A person sets a budget on the issue. Sample: BURN-1 got $2.00.</p></div>
-    </li>
-    <li class="step">
-      <span class="seg" style="--d:.2s" aria-hidden="true"><i></i></span>
-      <span class="dot" aria-hidden="true">2</span>
-      <div><h3>Reserved by agent</h3><p>The agent reserves budget through MCP before expensive work. Sample: $0.50 reserved.</p></div>
-    </li>
-    <li class="step">
-      <span class="seg" style="--d:.4s" aria-hidden="true"><i></i></span>
-      <span class="dot" aria-hidden="true">3</span>
-      <div><h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry and lands on the issue. Sample: $2.37 spent.</p></div>
-    </li>
-    <li class="step">
-      <span class="seg" style="--d:.6s" aria-hidden="true"><i></i></span>
-      <span class="dot" aria-hidden="true">4</span>
-      <div><h3>Hook stop</h3><p>Over budget, the hook blocks the agent's next tool call; Done is refused too. Hook pending live verification.</p></div>
-    </li>
-    <li class="step current">
-      <span class="dot" aria-hidden="true">5</span>
-      <div><h3>Human approval</h3><p>Sample: the agent asked for +$1.00. A person approves it in the panel and work resumes.</p></div>
-    </li>
-  </ol>
+  <div class="story">
+    <figure class="story-fig" style="margin:0">
+      <div class="sf" id="story-fig" data-step="5">
+        <svg viewBox="0 56 520 196" role="img" aria-label="Sample figure of BURN-1, to scale: a $2.00 budget, $0.50 reserved by the agent, $2.37 spent past the shut gate, hook stop, then a person approves +$1.00, the gate stands at $3.00 and is open with $2.37 spent.">
+          <defs>
+            <pattern id="sf-twist" x="16" y="213" width="10" height="12" patternUnits="userSpaceOnUse"><path d="M1 12L8 0" stroke="#7C7D86" stroke-width="1.2" fill="none"/></pattern>
+            <pattern id="sf-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="#7AB8FF" stroke-width="1.5"/></pattern>
+            <clipPath id="sf-hole"><rect x="0" y="128" width="26" height="110"/></clipPath>
+          </defs>
+          <!-- ground, with a tick every $0.50 -->
+          <path d="M16 238H504M16 238v7M76 238v4M136 238v7M196 238v4M256 238v7M316 238v4M376 238v7" stroke="#46464C" stroke-width="1"/>
+          <!-- ticket, always clear of the gate: the $3.00 gate ends at 402 -->
+          <g>
+            <rect x="420" y="126" width="84" height="112" rx="4" fill="#1F1F22" stroke="#B0B1B8" stroke-width="1.5"/>
+            <path d="M436 160h52M436 180h52M436 200h34" stroke="#6A6A72" stroke-width="2"/>
+            <circle cx="441" cy="143" r="5" fill="none" stroke="#B0B1B8" stroke-width="1.5"/>
+          </g>
+          <!-- gate: $2.00, then $3.00 after approval; shut at steps 3 and 4 -->
+          <g class="gate-g">
+            <g clip-path="url(#sf-hole)"><path class="grille" d="M8.700 40V234M17.300 40V234M0 168H26M0 204H26" fill="none" stroke-width="1.5"/></g>
+            <path class="post" d="M0 238V128H26V238M-5 128H31" fill="none" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <!-- steps 1-2: the whole $2.00 fuse is unburnt -->
+          <g class="only s1 s2">
+            <rect x="16" y="213" width="240" height="12" fill="url(#sf-twist)"/>
+            <path d="M16 213H256M16 225H256" stroke="#A2A3AB" stroke-width="1.5"/>
+          </g>
+          <!-- step 2: $0.50 reserved, a quarter of the fuse -->
+          <g class="only s2">
+            <rect x="16" y="212" width="60" height="14" fill="#0D0D0E" stroke="#7AB8FF" stroke-width="1.5"/>
+            <rect x="16" y="212" width="60" height="14" fill="url(#sf-hatch)"/>
+            <path d="M16 203v32M76 203v32" stroke="#7AB8FF" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+          <!-- steps 3-4: burnt to the gate, red past it to $2.37 -->
+          <g class="only s3 s4">
+            <path d="M16 217H256" stroke="#6A6A72" stroke-width="4" stroke-dasharray="17 4 5 4 26 6 9 4"/>
+            <path d="M20 222H256" stroke="#6A6A72" stroke-width="3" stroke-dasharray="6 6 21 4 11 8 4 6"/>
+            <path d="M256 219H300.400" stroke="#FF5A4F" stroke-width="4" stroke-dasharray="16 3 9 3"/>
+          </g>
+          <!-- step 5: burnt to $2.37, new cord on to $3.00 -->
+          <g class="only s5">
+            <path d="M16 217H300.400" stroke="#6A6A72" stroke-width="4" stroke-dasharray="17 4 5 4 26 6 9 4"/>
+            <path d="M20 222H300.400" stroke="#6A6A72" stroke-width="3" stroke-dasharray="6 6 21 4 11 8 4 6"/>
+            <rect x="300.400" y="213" width="75.600" height="12" fill="url(#sf-twist)"/>
+            <path d="M300.400 213H376M300.400 225H376" stroke="#A2A3AB" stroke-width="1.5"/>
+          </g>
+          <!-- step 4: the stop sign stands over the shut gate -->
+          <g class="only s4" fill="none" stroke="#FF5A4F" stroke-width="2" stroke-linecap="round">
+            <circle cx="269" cy="90" r="14"/><path d="M259.100 99.900l19.800-19.800M269 106v14"/>
+          </g>
+          <!-- step 5: approval -->
+          <g class="only s5" fill="none" stroke="#45D483" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="389" cy="90" r="16"/><path d="M381 91l6 6 11-13M389 108v12"/>
+          </g>
+          <g class="ember-g">
+            <circle class="em-a" r="16" opacity=".22"/><circle class="em-a" r="7"/><circle class="em-b" r="3.200"/>
+          </g>
+        </svg>
+      </div>
+      <figcaption class="story-cap" id="story-cap">Sample: a person approved +$1.00. $2.37 of $3.00 is spent and the gate is open.</figcaption>
+    </figure>
+    <ol class="steps">
+      <li class="step" data-cap="Sample: BURN-1 gets a $2.00 budget. The gate stands at 100%.">
+        <span class="n">1</span>
+        <h3>Budget set</h3><p>A person sets a budget on the issue. Sample: BURN-1 got $2.00.</p>
+      </li>
+      <li class="step" data-cap="Sample: $0.50 of the fuse is reserved before expensive work.">
+        <span class="n">2</span>
+        <h3>Reserved by agent</h3><p>The agent reserves budget through MCP before expensive work. Sample: $0.50 reserved.</p>
+      </li>
+      <li class="step" data-cap="Sample: $2.37 spent. The ember is past the gate.">
+        <span class="n">3</span>
+        <h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry and lands on the issue. Sample: $2.37 spent.</p>
+      </li>
+      <li class="step" data-cap="Over budget: the hook stops the next tool call, and Done is refused.">
+        <span class="n">4</span>
+        <h3>Hook stop</h3><p>Over budget, the hook blocks the agent's next tool call; Done is refused too. Hook deny verified live 2026-12-21.</p>
+      </li>
+      <li class="step" data-cap="Sample: a person approved +$1.00. $2.37 of $3.00 is spent and the gate is open.">
+        <span class="n">5</span>
+        <h3>Human approval</h3><p>Sample: the agent asked for +$1.00. A person approves it in the panel and work resumes.</p>
+      </li>
+    </ol>
+  </div>
 </section>
 
 <section class="sec wrap rv" aria-labelledby="how-title">
   <h2 id="how-title">How it works</h2>
   <ol class="rows">
-    <li><span class="n">1</span><p>Before each tool call, the hook checks the issue ledger and blocks the tool while the issue is over budget (pending live verification). Spend already incurred or in flight between telemetry exports can pass the budget before the ledger shows it — this is a checkpoint, not a guarantee.</p></li>
-    <li><span class="n">2</span><p>The agent reserves budget through MCP before expensive work; a reservation above the unreserved remainder is refused.</p></li>
-    <li><span class="n">3</span><p>Claude Code sends real cost per request over OpenTelemetry; it lands on the issue. Moving to Done is refused while over budget (Jira workflow validator).</p></li>
-    <li><span class="n">4</span><p>A person approves an increase on the issue panel; no agent tool can approve. Then work and Done can proceed.</p></li>
+    <li>
+      <figure aria-hidden="true"><svg viewBox="0 0 120 72"><path d="M6 52h52" stroke="#6A6A72" stroke-width="3" stroke-dasharray="14 4 7 3"/><circle cx="62" cy="52" r="6" fill="#FF5A4F"/><circle cx="62" cy="52" r="2.6" fill="#FFD0CB"/><path d="M84 60V16M84 16h22v44" fill="none" stroke="#FF5A4F" stroke-width="2"/><path d="M95 60V16" stroke="#FF5A4F" stroke-width="1.5"/><path d="M6 64h108" stroke="#46464C"/></svg></figure>
+      <div><span class="n">1</span><p>Before each tool call, the hook checks the issue ledger and blocks the tool while the issue is over budget (deny verified live 2026-12-21T20:33:20Z). Spend already incurred or in flight between telemetry exports can pass the budget before the ledger shows it — this is a checkpoint, not a guarantee.</p></div>
+    </li>
+    <li>
+      <figure aria-hidden="true"><svg viewBox="0 0 120 72"><path d="M6 48h108M6 58h108" stroke="#A2A3AB" stroke-width="1.5"/><path d="M18 58l8-10M42 58l8-10M66 58l8-10M90 58l8-10" stroke="#7C7D86"/><rect x="38" y="45" width="44" height="16" fill="none" stroke="#7AB8FF" stroke-width="1.5"/><path d="M46 61l8-16M58 61l8-16M70 61l8-16" stroke="#7AB8FF"/><path d="M60 12v24M52 28l8 9 8-9" fill="none" stroke="#7AB8FF" stroke-width="2"/></svg></figure>
+      <div><span class="n">2</span><p>The agent reserves budget through MCP before expensive work; a reservation above the unreserved remainder is refused.</p></div>
+    </li>
+    <li>
+      <figure aria-hidden="true"><svg viewBox="0 0 120 72"><path d="M6 40h22l6-16 8 28 6-12h18" fill="none" stroke="#F96808" stroke-width="2"/><path d="M70 40h10" stroke="#B0B1B8" stroke-width="1.5"/><path d="M76 34l7 6-7 6" fill="none" stroke="#B0B1B8" stroke-width="1.5"/><rect x="88" y="14" width="26" height="44" rx="3" fill="#1F1F22" stroke="#B0B1B8" stroke-width="1.5"/><path d="M94 28h14M94 38h14M94 48h9" stroke="#6A6A72" stroke-width="2"/></svg></figure>
+      <div><span class="n">3</span><p>Claude Code sends real cost per request over OpenTelemetry; it lands on the issue. Moving to Done is refused while over budget (Jira workflow validator).</p></div>
+    </li>
+    <li>
+      <figure aria-hidden="true"><svg viewBox="0 0 120 72"><circle cx="26" cy="24" r="13" fill="none" stroke="#45D483" stroke-width="2"/><path d="M19 24l5 5 9-10" fill="none" stroke="#45D483" stroke-width="2.5" stroke-linecap="round"/><path d="M6 56h58" stroke="#6A6A72" stroke-width="3" stroke-dasharray="14 4 7 3"/><circle cx="68" cy="56" r="5" fill="#F96808"/><path d="M88 64V20h22v44" fill="none" stroke="#B0B1B8" stroke-width="2"/><path d="M99 34V20" stroke="#45D483" stroke-width="1.5"/><path d="M6 68h108" stroke="#46464C"/></svg></figure>
+      <div><span class="n">4</span><p>A person approves an increase on the issue panel; no agent tool can approve. Then work and Done can proceed.</p></div>
+    </li>
   </ol>
 </section>
 
@@ -336,49 +626,63 @@ export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="&lt;ingest webtrigger URL&gt;"
 export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=&lt;BURNRATE_SECRET&gt;"
 export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=PROJ-123"
 claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;APP_ID&gt;"</pre>
-  <p class="connect-note">Admin first: Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate → enable the external MCP tools (off by default), then authenticate via /mcp in Claude Code. rovo:mcp OAuth call pending live verification.</p>
+  <p class="connect-note">Admin first: Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate → enable the external MCP tools (off by default; already enabled on burnrate.atlassian.net), then authenticate via /mcp in Claude Code. rovo:mcp OAuth call still pending.</p>
   <p class="connect-note" aria-live="polite" id="copy-status"></p>
 </section>
 
 <section id="status" class="sec wrap rv" aria-labelledby="status-title">
   <h2 id="status-title">Status</h2>
-  <p class="muted">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done. Pending items are marked pending — nothing pending is claimed as working.</p>
-  <div class="status-grid">
-    <div class="h">Item</div>
-    <div class="h">Status</div>
+  <p class="status-intro">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny, external MCP enabled, install-link click-through (already-installed). Backend tests 62/62. Pending items are marked pending — nothing pending is claimed as working.</p>
 
-    <div class="item">Hook blocks the next tool call while over budget</div>
-    <div class="st open">Pending — not yet verified live</div>
+  <div class="status-group">
+    <h3>Verified live</h3>
+    <div class="status-grid">
+      <div class="item">Hook blocks the next tool call while over budget</div>
+      <div class="st tested">Verified live 2026-12-21T20:33:20Z — BURN-1 $0.001 budget, $0.00449301 spent; hook run on a PreToolUse Bash payload returned permissionDecision: deny</div>
 
-    <div class="item">Reserve, spend, verdict and approval logic</div>
-    <div class="st tested">Tested locally (npm test); fallback MCP reserve verified live</div>
+      <div class="item">Validator refuses Done while over budget; human raises budget; Done passes</div>
+      <div class="st tested">Verified live in Jira 2026-12-21</div>
 
-    <div class="item">Real Claude Code sessions against the local harness</div>
-    <div class="st tested">Recorded locally: 5 short haiku sessions, fractions of a cent; screenshots at 1280 and 390 px</div>
+      <div class="item">Admin attaches the validator to the Done transition</div>
+      <div class="st tested">Verified live 2026-12-21 (attachment and refusal)</div>
 
-    <div class="item">Panel approve (Edit Issues) and dashboard</div>
-    <div class="st">Tested locally; Forge and Jira wiring not yet verified live</div>
+      <div class="item">Install link</div>
+      <div class="st tested">Obtained; click-through showed already-installed</div>
 
-    <div class="item">Validator refuses Done while over budget</div>
-    <div class="st">Validator attached live; function tested locally; refusal inside Jira pending test</div>
+      <div class="item">External MCP tools enabled in Atlassian Admin</div>
+      <div class="st tested">Verified live 2026-12-21 (OAuth call still pending, below)</div>
 
-    <div class="item">Admin attaches the validator to the Done transition</div>
-    <div class="st tested">Verified live 2026-12-21 (attachment)</div>
+      <div class="item">OTLP ingest webtrigger receives Claude Code cost</div>
+      <div class="st tested">Verified live 2026-12-21</div>
 
-    <div class="item">OTLP ingest webtrigger receives Claude Code cost</div>
-    <div class="st tested">Verified live 2026-12-21</div>
+      <div class="item">Issue property <span class="mono">burnrate</span> mirrors the summary</div>
+      <div class="st tested">Verified live 2026-12-21</div>
+    </div>
+  </div>
 
-    <div class="item">Issue property <span class="mono">burnrate</span> mirrors the summary</div>
-    <div class="st tested">Verified live 2026-12-21</div>
+  <div class="status-group">
+    <h3>Tested locally</h3>
+    <div class="status-grid">
+      <div class="item">Reserve, spend, verdict and approval logic</div>
+      <div class="st tested">Tested locally (npm test, backend 62/62); fallback MCP reserve verified live</div>
 
-    <div class="item">Agent calls to the <span class="mono">rovo:mcp</span> module</div>
-    <div class="st open">Pending — admin enable + OAuth consent</div>
+      <div class="item">Real Claude Code sessions against the local harness</div>
+      <div class="st tested">Recorded locally: 5 short haiku sessions, fractions of a cent; 16 design-redo screens regenerated 2026-12-21 at desktop and phone widths</div>
 
-    <div class="item">Install link</div>
-    <div class="st open">INSTALL_LINK_PLACEHOLDER — pending owner step: Developer Console → app → Distribution / Sharing → "anyone with the link" → copy link here</div>
+      <div class="item">Panel approve (Edit Issues) and dashboard</div>
+      <div class="st">Budget cut/raise verified live in the Jira panel; approve-request click tested locally; dashboard screens come from the local harness</div>
+    </div>
+  </div>
 
-    <div class="item">JQL search on the <span class="mono">burnrate</span> property</div>
-    <div class="st open">Not yet verified live</div>
+  <div class="status-group">
+    <h3>Pending</h3>
+    <div class="status-grid">
+      <div class="item">Agent calls to the <span class="mono">rovo:mcp</span> module</div>
+      <div class="st open">Pending — external MCP enabled; OAuth consent/call still pending</div>
+
+      <div class="item">JQL search on the <span class="mono">burnrate</span> property</div>
+      <div class="st open">Not yet verified live</div>
+    </div>
   </div>
 </section>
 
@@ -386,7 +690,9 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
 
 <footer class="foot">
   <div class="wrap">
+    <span class="closing">The fuse burns. The gate decides.</span>
     <span>Burnrate+ · Codegeist 2026</span>
+    <a href="#demo">See the demo</a>
     <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
   </div>
 </footer>
@@ -438,13 +744,33 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
       entries.forEach(function (e) {
         if (e.isIntersecting) { show(e.target); io.unobserve(e.target); }
       });
-    }, { threshold: 0.1 });
+    }, { threshold: 0.08 });
     for (var i = 0; i < items.length; i++) io.observe(items[i]);
   } else {
     for (var j = 0; j < items.length; j++) show(items[j]);
   }
   // Safety net: anything still hidden after 1500ms is shown (no-IO browsers, screenshots, slow scroll).
   setTimeout(function () { for (var k = 0; k < items.length; k++) show(items[k]); }, 1500);
+
+  // Five steps: the sticky figure follows the step nearest the middle of the screen.
+  // Without JS, or with reduced motion, it stays in its final state and every step is readable.
+  var fig = document.getElementById('story-fig');
+  var cap = document.getElementById('story-cap');
+  var steps = document.querySelectorAll('.step');
+  if (fig && steps.length && 'IntersectionObserver' in window && !reduce) {
+    var sio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var idx = Array.prototype.indexOf.call(steps, e.target);
+        fig.setAttribute('data-step', String(idx + 1));
+        if (cap) cap.textContent = e.target.getAttribute('data-cap') || cap.textContent;
+        for (var i = 0; i < steps.length; i++) steps[i].classList.toggle('on', i === idx);
+      });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    for (var s = 0; s < steps.length; s++) sio.observe(steps[s]);
+  } else {
+    for (var t = 0; t < steps.length; t++) steps[t].classList.add('on');
+  }
 
   // Copy button: async clipboard API, textarea fallback for file:// and older browsers.
   function fallbackCopy(text) {

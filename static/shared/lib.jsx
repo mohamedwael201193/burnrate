@@ -1,67 +1,104 @@
 import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
-import { Num, useMounted, useSettled } from './motion.jsx';
+import { Num } from './motion.jsx';
+import { Glyph } from './Glyphs.jsx';
+
 export { Num };
+export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
+export { default as Fuse, usedPct, pctText, sharedScale, gateLeft } from './Fuse.jsx';
+export { default as Slip } from './Slip.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));
-export const when = (iso) => { if (!iso) return '—'; const d = new Date(iso); return Number.isNaN(+d) ? '—' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+
+const fmtDate = (iso, opts) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(+d) ? '—' : d.toLocaleString(undefined, opts);
+};
+const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
+export const when = (iso) => fmtDate(iso, { month: 'short', day: 'numeric', ...TIME });
+export const clock = (iso) => fmtDate(iso, TIME);
+export const day = (iso) => fmtDate(iso, { month: 'short', day: 'numeric' });
+
 export const LABEL = { within: 'Within budget', 'at-risk': 'At risk', over: 'Over budget' };
-export const KIND = { spend: 'Spend', reserve: 'Reserved', release: 'Released', 'increase-request': 'Increase asked', approve: 'Approved', budget: 'Budget set' };
+export const KIND = {
+  spend: 'Spend',
+  reserve: 'Reserved',
+  release: 'Released',
+  'increase-request': 'Increase asked',
+  approve: 'Approved',
+  budget: 'Budget set',
+  expire: 'Reservation expired',
+};
+
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// Amount of an event as printed: spend is added to the ledger, the others name a sum.
+export function eventAmount(e) {
+  const amt = e.kind === 'spend' ? e.deltaUsd : e.amountUsd;
+  return amt == null ? '' : `${e.kind === 'spend' ? '+' : ''}${usd(amt)}`;
+}
+
+// Second line of an event: model or actor, tokens, and the request or reservation id.
+export function EventMeta({ e }) {
+  const parts = [
+    e.model,
+    e.who,
+    e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
+    e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
+  ].filter(Boolean);
+  const ref = e.requestId || e.id;
+  return (
+    <>
+      {parts.map((p) => <span key={p}>{p}</span>)}
+      {ref && <span className="mono">{ref}</span>}
+    </>
+  );
+}
 
 export function Chip({ verdict }) {
   return <span className={`chip ${verdict}`}>{LABEL[verdict] || '—'}</span>;
 }
 
-// Hairline strip: spent | reserved against the budget. Used large (meter) and small (tables).
-// Fills grow from 0 on first mount (optionally staggered by row index `i`), then follow live updates.
-export function Strip({ x, large = false, i = 0 }) {
-  const go = useMounted();
-  const settled = useSettled(1400);
-  const total = Math.max(x.budgetUsd, x.spentUsd + x.reservedUsd, 1e-6);
-  const p = (v) => `${Math.max(0, Math.min(100, (v / total) * 100))}%`;
-  const delay = settled ? undefined : `${Math.min(i * 50, 350)}ms`;
-  const t = delay ? { transitionDelay: delay } : null;
-  const over = x.spentUsd + x.reservedUsd > x.budgetUsd;
-  return (
-    <div className={`strip${large ? ' lg' : ''}`} role="img" aria-label={`Spent ${usd(x.spentUsd)}, reserved ${usd(x.reservedUsd)} of ${usd(x.budgetUsd)} budget`}>
-      <i className={`spent ${x.verdict}`} style={{ left: 0, width: go ? p(x.spentUsd) : 0, ...t }} />
-      <i className="reserved" style={{ left: go ? p(x.spentUsd) : 0, width: go ? p(Math.min(x.reservedUsd, total - x.spentUsd)) : 0, ...t }} />
-      {over && <i className="tick" style={{ left: p(x.budgetUsd), opacity: go ? 1 : 0 }} />}
-    </div>
-  );
-}
-
-export function Meter(x) {
-  const pct = x.budgetUsd > 0 ? Math.round((x.spentUsd / x.budgetUsd) * 100) : null;
-  return (
-    <div>
-      <Strip x={x} large />
-      {pct != null && <div className="pct num">{pct}% of budget spent{x.spentUsd + x.reservedUsd > x.budgetUsd ? ', tick marks the budget' : ''}</div>}
-      <div className="legend">
-        <div><small>Spent</small><span className="v"><Num value={x.spentUsd} fmt={usd} /></span></div>
-        <div><small>Reserved</small><span className="v"><Num value={x.reservedUsd} fmt={usd} /></span></div>
-        <div><small>Remaining of <Num value={x.budgetUsd} fmt={usd} /></small><span className="v" style={x.remainingUsd < 0 ? { color: 'var(--bad)' } : undefined}><Num value={x.remainingUsd} fmt={usd} /></span></div>
-      </div>
-    </div>
-  );
-}
-
 export async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* iframe may block clipboard */ }
   try {
-    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-    document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
-  } catch { return false; }
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* the iframe may block the clipboard */ }
+  try {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
-export function CopyBlock({ text, label }) {
-  const [s, setS] = useState('Copy');
+// The copy button sits in its own bar above the text, so it can never cover a command.
+export function CopyBlock({ text, label, title }) {
+  const [state, setState] = useState('Copy');
+  const copy = async () => {
+    setState((await copyText(text)) ? 'Copied' : 'Select and copy');
+    setTimeout(() => setState('Copy'), 1800);
+  };
   return (
-    <div className="copywrap">
-      <pre className="code" aria-label={label}>{text}</pre>
-      <button className="btn" type="button" onClick={async () => { setS((await copyText(text)) ? 'Copied' : 'Select and copy'); setTimeout(() => setS('Copy'), 1800); }}>{s}</button>
+    <div className="code">
+      <div className="code-bar">
+        <span>{title}</span>
+        <button className="btn small" type="button" onClick={copy} aria-live="polite">
+          <Glyph name={state === 'Copied' ? 'check' : 'copy'} size={16} />
+          {state}
+        </button>
+      </div>
+      <pre tabIndex={0} aria-label={label}>{text}</pre>
     </div>
   );
 }
@@ -94,22 +131,38 @@ export function ConnectBlocks({ issueKey, info }) {
   const { env, forgeMcp, hookMcp } = connectText({ issueKey, ...(info || {}) });
   const noRovo = !info?.rovoMcpUrl;
   return (
-    <div className="stack">
-      <p className="note">Spend reaches this ticket only from a real Claude Code session. Set these before you start <span className="mono">claude</span>. <span className="mono">&lt;BURNRATE_SECRET&gt;</span> is the value an admin set with <span className="mono">forge variables set --encrypt BURNRATE_SECRET</span>.</p>
-      <div className="b">1. Telemetry: real cost per request</div>
-      <CopyBlock text={env} label="Claude Code OpenTelemetry environment variables" />
-      <div className="b">2. Budget tools for the agent: Forge MCP (recommended)</div>
-      <CopyBlock text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
-      <p className="note">Then run <span className="mono">/mcp</span> in Claude Code and sign in with Atlassian (OAuth); no secret goes in this command. An admin enables the app&apos;s tools once in Atlassian Administration, under the site&apos;s connected apps. Tools run with the signed-in user&apos;s permissions.{noRovo && ' The app id was not available here, so replace <APP_ID> with the id from the app manifest.'}</p>
-      <div className="b">Fallback: webtrigger MCP with a shared secret</div>
-      <CopyBlock text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
-      {!info?.ingestUrl && <p className="note err">Webtrigger URLs were not provided by the backend; replace the bracketed placeholders.</p>}
+    <div className="steps">
+      <p className="note">
+        Spend reaches this ticket only from a real Claude Code session. Set these before you start <span className="mono">claude</span>.{' '}
+        <span className="mono">&lt;BURNRATE_SECRET&gt;</span> is the value an admin set with <span className="mono">forge variables set --encrypt BURNRATE_SECRET</span>.
+      </p>
+      <section className="step">
+        <h3>1. Telemetry: real cost per request</h3>
+        <CopyBlock title="Shell, 8 variables" text={env} label="Claude Code OpenTelemetry environment variables" />
+      </section>
+      <section className="step">
+        <h3>2. Budget tools for the agent: Forge MCP (recommended)</h3>
+        <CopyBlock title="Shell" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
+        <p className="note">
+          Then run <span className="mono">/mcp</span> in Claude Code and sign in with Atlassian (OAuth); no secret goes in this command.
+          An admin enables the app&apos;s tools once in Atlassian Administration, under the site&apos;s connected apps.
+          Tools run with the signed-in user&apos;s permissions.
+          {noRovo && ' The app id was not available here, so replace <APP_ID> with the id from the app manifest.'}
+        </p>
+      </section>
+      <section className="step">
+        <h3>Fallback: webtrigger MCP with a shared secret</h3>
+        <CopyBlock title="Shell" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
+        {!info?.ingestUrl && <p className="note err">Webtrigger URLs were not provided by the backend; replace the bracketed placeholders.</p>}
+      </section>
     </div>
   );
 }
 
 export async function enableTheme(view) {
-  try { await view.theme.enable(); } catch { /* not in Forge (dev) */ }
+  try {
+    await view.theme.enable();
+  } catch { /* not in Forge (dev) */ }
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the

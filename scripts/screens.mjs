@@ -5,9 +5,9 @@
 //    issue panels (3) at desktop and mobile sizes. Each asserts the harness banner text.
 //  - 2 landing shots: static/landing/index.html opened from file:// (no harness). Desktop 1280x800 and mobile
 //    390x844 at dpr 2. Scrolled to the bottom and back first so scroll reveals run. Each asserts the text
-//    "Recorded local session" instead of the banner.
-// Every shot: no horizontal overflow, no console or page errors, settle 2000ms before the capture (count-ups and
-// strip fills take up to ~1.4s). The Approve flow runs last, after the harness shots, and mutates only the temp store.
+//    "Sample scenario" instead of the banner.
+// Every shot: no horizontal overflow, no console or page errors, no visible text under 12px, settle 2000ms before the
+// capture (count-ups, fuses and the receipt take up to ~1.4s). The Approve flow runs last, after the harness shots, and mutates only the temp store.
 // The repo's .build/local is never touched.
 //
 // Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)
@@ -28,7 +28,8 @@ const OUT = path.join(ROOT, '.build', 'screens');
 const EVIDENCE = path.join(ROOT, 'docs', 'evidence', 'local-recording.json');
 const HARNESS = path.join(ROOT, 'scripts', 'local-harness.mjs');
 const LANDING = path.join(ROOT, 'static', 'landing', 'index.html');
-const LANDING_TEXT = 'Recorded local session';
+const LANDING_TEXT = 'Sample scenario';
+const MIN_FONT_PX = 12;
 const SETTLE_MS = 2000;
 
 const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
@@ -70,6 +71,23 @@ async function postValidate() {
   return `${r.status} ${await r.text()}`;
 }
 
+// Runs in the page. Every element that directly holds visible text and is set smaller than `min` px, as "tag.class 11px "text"".
+function smallText(min) {
+  const found = new Map();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    const text = node.textContent.trim();
+    if (!text || !el || found.has(el) || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(el.tagName)) continue;
+    const css = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const hidden = css.display === 'none' || css.visibility !== 'visible' || box.width <= 1 || box.height <= 1; // <=1px: screen-reader-only
+    if (hidden || parseFloat(css.fontSize) >= min) continue;
+    found.set(el, `${el.tagName.toLowerCase()}.${el.getAttribute('class') || ''} ${css.fontSize} "${text.slice(0, 30)}"`);
+  }
+  return [...found.values()];
+}
+
 const failures = [];
 let shotCount = 0;
 
@@ -79,7 +97,7 @@ let shotCount = 0;
 //   file    output file name inside .build/screens (default local-recording-<name>-<view>.png)
 //   expect  text that must be on the page (default: the harness BANNER)
 //   scrollReveal  scroll to the bottom and back to the top before the settle wait, so scroll reveals run
-async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action }) {
+async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action, firstScreen }) {
   const v = VIEWS[view];
   const isPanel = name.startsWith('panel');
   const ctx = await browser.newContext({ viewport: isPanel ? v.panel : v.size, deviceScaleFactor: v.deviceScaleFactor, isMobile: v.isMobile });
@@ -95,6 +113,16 @@ async function shoot(browser, { name, view, route, url, file: fileName, expect: 
   const problems = [];
   try {
     await page.goto(url || `${BASE}${route}`, { waitUntil: 'networkidle' });
+    if (firstScreen) {
+      // The named controls must be fully inside the first viewport, before any scrolling.
+      await page.waitForTimeout(600);
+      const vh = (isPanel ? v.panel : v.size).height;
+      for (const label of firstScreen) {
+        const box = await page.getByRole('button', { name: label }).or(page.getByRole('link', { name: label })).first().boundingBox().catch(() => null);
+        if (!box) problems.push(`first-screen control not found: ${label}`);
+        else if (box.y < 0 || box.y + box.height > vh) problems.push(`first-screen control "${label}" at y=${Math.round(box.y)}..${Math.round(box.y + box.height)} outside viewport height ${vh}`);
+      }
+    }
     if (action) await action(page, problems);
     if (scrollReveal) {
       await page.evaluate(async () => {
@@ -114,6 +142,8 @@ async function shoot(browser, { name, view, route, url, file: fileName, expect: 
     if (!text.includes(expectText)) problems.push(`expected text missing: "${expectText}"`);
     const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     if (sw > cw) problems.push(`horizontal overflow scrollWidth ${sw} > clientWidth ${cw}`);
+    const small = await page.evaluate(smallText, MIN_FONT_PX);
+    if (small.length) problems.push(`${small.length} text element(s) under ${MIN_FONT_PX}px: ${small.slice(0, 5).join(', ')}`);
     if (errors.length) problems.push(`${errors.length} console/page error(s): ${errors.join(' | ')}`);
     await page.screenshot({ path: file, fullPage: true });
     shotCount += 1;
@@ -151,7 +181,7 @@ async function main() {
       await shoot(browser, { name: 'dashboard-issues', view, route: '/dashboard/', action: dash('Issues') });
       await shoot(browser, { name: 'dashboard-activity', view, route: '/dashboard/', action: dash('Activity') });
       await shoot(browser, { name: 'dashboard-setup', view, route: '/dashboard/', action: dash('Setup') });
-      await shoot(browser, { name: 'panel-over', view, route: '/panel/?issue=BURN-1' });
+      await shoot(browser, { name: 'panel-over', view, route: '/panel/?issue=BURN-1', firstScreen: [/^Approve \+/] });
       await shoot(browser, { name: 'panel-within', view, route: '/panel/?issue=BURN-3' });
     }
 
@@ -164,6 +194,7 @@ async function main() {
         file: `landing-${view}.png`,
         expect: LANDING_TEXT,
         scrollReveal: true,
+        firstScreen: ['See the demo', 'Read the code'],
       });
     }
 
