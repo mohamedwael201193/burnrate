@@ -11,8 +11,8 @@
 // The repo's .build/local is never touched.
 //
 // Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)
-// Output: .build/screens/local-recording-<name>-<desktop|mobile>.png (harness)
-//         .build/screens/landing-<desktop|mobile>.png (landing)
+// Output: docs/screens/local-recording-<name>-<desktop|mobile>.png (harness)
+//         docs/screens/landing-<desktop|mobile>.png (landing)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4748;
 const BASE = `http://127.0.0.1:${PORT}`;
 const BANNER = 'Local harness, recorded Claude Code spend. Not a live Forge site.';
-const OUT = path.join(ROOT, '.build', 'screens');
+const OUT = path.join(ROOT, 'docs', 'screens');
 const EVIDENCE = path.join(ROOT, 'docs', 'evidence', 'local-recording.json');
 const HARNESS = path.join(ROOT, 'scripts', 'local-harness.mjs');
 const LANDING = path.join(ROOT, 'static', 'landing', 'index.html');
@@ -94,7 +94,7 @@ let shotCount = 0;
 // Options:
 //   route   harness path appended to BASE (default for harness shots)
 //   url     full URL to open instead of BASE + route (landing: file:// URL)
-//   file    output file name inside .build/screens (default local-recording-<name>-<view>.png)
+//   file    output file name inside docs/screens (default local-recording-<name>-<view>.png)
 //   expect  text that must be on the page (default: the harness BANNER)
 //   scrollReveal  scroll to the bottom and back to the top before the settle wait, so scroll reveals run
 async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action, firstScreen, colorScheme = 'light', width }) {

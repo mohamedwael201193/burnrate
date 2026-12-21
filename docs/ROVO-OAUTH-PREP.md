@@ -2,7 +2,7 @@
 
 > **Done 2026-12-21T22:28Z.** The OAuth call this file prepared for was
 > verified live on burnrate.atlassian.net; evidence in
-> `.build/ROVO-OAUTH-LIVE.md`. Everything below is the historical plan.
+> `docs/evidence/ROVO-OAUTH-LIVE.md`. Everything below is the historical plan.
 
 Purpose: complete the one pending live proof — a real `rovo:mcp` OAuth call from
 Claude Code against Burnrate — and capture evidence that can replace the
@@ -10,7 +10,7 @@ Claude Code against Burnrate — and capture evidence that can replace the
 values in this file; none are needed for this path (OAuth, not the shared
 secret).
 
-## Known state going in (from README/JUDGES/`.build/LIVE-PROOF.md`)
+## Known state going in (from README/JUDGES/`docs/evidence/LIVE-PROOF.md`)
 
 - App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c` (also in `manifest.yml` `app.id`
   and JUDGES "Links").
@@ -171,7 +171,7 @@ live remaining differs from the JUDGES sample.
 ## Step 5 — Evidence capture
 
 Save under `.build/` (or wherever the parent directs) a single evidence note,
-e.g. `.build/ROVO-OAUTH-LIVE.md`, containing:
+e.g. `docs/evidence/ROVO-OAUTH-LIVE.md`, containing:
 
 - Date/time (UTC) of consent and of each call; site picked
   (`burnrate.atlassian.net`); account shown only as "owner account" (no email,

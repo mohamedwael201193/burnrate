@@ -1,6 +1,6 @@
 # Dashboard live proof — parent browser checklist
 
-Status: NOT yet captured live. Dashboard screens in `.build/screens/` are local-harness.
+Status: NOT yet captured live. Dashboard screens in `docs/screens/` are local-harness.
 Panel budget cut/raise and Done refusal were verified live in Jira 2026-12-21.
 This file is the exact capture sequence for the parent agent's browser (user Chrome).
 

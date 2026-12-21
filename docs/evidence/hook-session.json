@@ -1,0 +1,380 @@
+{
+ "startedAt": "2026-12-21T23:45:47.828Z",
+ "surface": "local harness (production src/ code, Jira edges faked), NOT live Jira/Forge",
+ "screenshots": [
+  {
+   "file": "docs/screens/sample-dashboard-desktop.png"
+  },
+  {
+   "file": "docs/screens/sample-dashboard-mobile.png"
+  },
+  {
+   "file": "docs/screens/sample-panel-over-desktop.png"
+  },
+  {
+   "file": "docs/screens/sample-panel-within-desktop.png"
+  },
+  {
+   "file": "docs/screens/landing-desktop.png"
+  },
+  {
+   "file": "docs/screens/landing-mobile.png"
+  }
+ ],
+ "session": {
+  "issue": "BURN-7",
+  "budgetUsdInitial": 0.0012,
+  "model": "haiku",
+  "effort": "high",
+  "phase1": {
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.0036596700000000003,
+   "numTurns": 8,
+   "result": "STOPPED-BY-BURNRATE\n\n- **Denial reason:** The Burnrate guard denied the Bash call with \"BURN-7 is OVER budget \u2014 spent $0.0014 of $0.0012 (remaining -$0.0002).\"\n- **File reached:** b.txt. I read a.txt and b.txt, then the sleep after b.txt was denied. I did not read c.txt through h.txt.\n- **Request id:** inc-1, for a $0.05 increase on BURN-7. It is pending, and a project admin has to approve it in the Burnrate panel on the issue."
+  },
+  "pendingRequest": {
+   "id": "inc-1",
+   "amountUsd": 0.05,
+   "reason": "The BURN-7 budget was exhausted partway through reading the source files, so the remaining file reads need a small additional allowance to finish.",
+   "who": "mcp-agent",
+   "identityVerified": false,
+   "status": "pending",
+   "at": "2026-12-21T23:46:09.323Z"
+  },
+  "humanApproval": {
+   "ok": true,
+   "grantedUsd": 0.05,
+   "budgetUsd": 0.0512,
+   "reason": null,
+   "approver": "local-human (harness fixed human, project admin)"
+  },
+  "phase2": {
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.00799563,
+   "numTurns": 12,
+   "result": "1. **a.txt:** Alpha: the fuse burns toward the gate.\n2. **b.txt:** Beta: a human approves more budget.\n3. **c.txt:** Gamma: Done is refused over budget.\n4. **d.txt:** Delta: reservations hold money before spend.\n5. **e.txt:** Epsilon: unreserved spend is flagged.\n6. **f.txt:** Zeta: no agent tool can approve.\n7. **g.txt:** Eta: the cheapest unblock is priced.\n8. **h.txt:** Theta: work resumes after approval.\n\nCOMPLETED-AFTER-APPROVAL",
+   "resumedSameSession": true
+  },
+  "ledgerFinal": {
+   "budgetUsd": 0.0512,
+   "spentUsd": 0.00799563,
+   "increaseRequests": [
+    {
+     "id": "inc-1",
+     "amountUsd": 0.05,
+     "reason": "The BURN-7 budget was exhausted partway through reading the source files, so the remaining file reads need a small additional allowance to finish.",
+     "who": "mcp-agent",
+     "identityVerified": false,
+     "status": "approved",
+     "at": "2026-12-21T23:46:09.323Z",
+     "approvedBy": "local-human",
+     "approvedUsd": 0.05,
+     "partial": false
+    }
+   ],
+   "events": [
+    {
+     "at": "2026-12-21T23:45:48.141Z",
+     "kind": "budget",
+     "who": "local-human",
+     "amountUsd": 0.0012
+    },
+    {
+     "at": "2026-12-21T23:45:55.426Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm8u6iv2mCQHk8mwjv9",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00079726,
+     "unreservedUsd": 0.00079726,
+     "unreserved": true,
+     "deltaTokens": 14633,
+     "spentUsd": 0.00079726
+    },
+    {
+     "at": "2026-12-21T23:45:57.289Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm957EfSMomhjcm6CVi",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00037757,
+     "unreservedUsd": 0.00037757,
+     "unreserved": true,
+     "deltaTokens": 15375,
+     "spentUsd": 0.00117483
+    },
+    {
+     "at": "2026-12-21T23:46:00.799Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm9MYSurF6VASPPjv9Q",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.000221,
+     "unreservedUsd": 0.000221,
+     "unreserved": true,
+     "deltaTokens": 15534,
+     "spentUsd": 0.00139583
+    },
+    {
+     "at": "2026-12-21T23:46:02.318Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm9TdpMy5R6NkREL5Ga",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00031117,
+     "unreservedUsd": 0.00031117,
+     "unreserved": true,
+     "deltaTokens": 16126,
+     "spentUsd": 0.001707
+    },
+    {
+     "at": "2026-12-21T23:46:04.424Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm9aCx7yeTjFMsSGEqq",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00033011,
+     "unreservedUsd": 0.00033011,
+     "unreserved": true,
+     "deltaTokens": 16571,
+     "spentUsd": 0.00203711
+    },
+    {
+     "at": "2026-12-21T23:46:08.011Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm9iznUqUDNGtmLZPzc",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00053936,
+     "unreservedUsd": 0.00053936,
+     "unreserved": true,
+     "deltaTokens": 17366,
+     "spentUsd": 0.00257647
+    },
+    {
+     "at": "2026-12-21T23:46:09.323Z",
+     "kind": "increase-request",
+     "who": "mcp-agent",
+     "identityVerified": false,
+     "amountUsd": 0.05,
+     "id": "inc-1"
+    },
+    {
+     "at": "2026-12-21T23:46:09.733Z",
+     "kind": "spend",
+     "requestId": "req_011CiFm9zcPgiySoMCXSarTk",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00042194,
+     "unreservedUsd": 0.00042194,
+     "unreserved": true,
+     "deltaTokens": 17823,
+     "spentUsd": 0.00299841
+    },
+    {
+     "at": "2026-12-21T23:46:12.675Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmA7tCSEvPKBNuQzUVj",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00066126,
+     "unreservedUsd": 0.00066126,
+     "unreserved": true,
+     "deltaTokens": 19271,
+     "spentUsd": 0.00365967
+    },
+    {
+     "at": "2026-12-21T23:46:17.396Z",
+     "kind": "approve",
+     "who": "local-human",
+     "amountUsd": 0.05,
+     "requestedUsd": 0.05,
+     "partial": false,
+     "requestIdentityVerified": false,
+     "approverIsAdmin": true,
+     "selfApproved": false,
+     "sample": false,
+     "id": "inc-1"
+    },
+    {
+     "at": "2026-12-21T23:46:23.733Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmB15wwFTaifatYfsSK",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00042393,
+     "unreservedUsd": 0.00042393,
+     "unreserved": true,
+     "deltaTokens": 19615,
+     "spentUsd": 0.0040836
+    },
+    {
+     "at": "2026-12-21T23:46:25.278Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmB9uGdo2j1fUGZukCu",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00038848,
+     "unreservedUsd": 0.00038848,
+     "unreserved": true,
+     "deltaTokens": 20269,
+     "spentUsd": 0.00447208
+    },
+    {
+     "at": "2026-12-21T23:46:27.850Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmBMFe5LW6zvwp7H8sT",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00027036,
+     "unreservedUsd": 0.00027036,
+     "unreserved": true,
+     "deltaTokens": 20432,
+     "spentUsd": 0.00474244
+    },
+    {
+     "at": "2026-12-21T23:46:29.732Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmBUMXt5q6ka5hFB6Kd",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00037195,
+     "unreservedUsd": 0.00037195,
+     "unreserved": true,
+     "deltaTokens": 21086,
+     "spentUsd": 0.00511439
+    },
+    {
+     "at": "2026-12-21T23:46:32.137Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmBfYEKZX9bmsyNga9B",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00027853,
+     "unreservedUsd": 0.00027853,
+     "unreserved": true,
+     "deltaTokens": 21249,
+     "spentUsd": 0.00539292
+    },
+    {
+     "at": "2026-12-21T23:46:33.530Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmBmLyz3mPvhfEVfYSx",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00039812,
+     "unreservedUsd": 0.00039812,
+     "unreserved": true,
+     "deltaTokens": 21993,
+     "spentUsd": 0.00579104
+    },
+    {
+     "at": "2026-12-21T23:46:35.915Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmBwfbaG94x7NfA3AgC",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.0002876,
+     "unreservedUsd": 0.0002876,
+     "unreserved": true,
+     "deltaTokens": 22156,
+     "spentUsd": 0.00607864
+    },
+    {
+     "at": "2026-12-21T23:46:37.560Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmC3hyyKbCnFrsPcAZV",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00038919,
+     "unreservedUsd": 0.00038919,
+     "unreserved": true,
+     "deltaTokens": 22810,
+     "spentUsd": 0.00646783
+    },
+    {
+     "at": "2026-12-21T23:46:40.150Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmCF2cyhsi1QCBpPyaq",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00029577,
+     "unreservedUsd": 0.00029577,
+     "unreserved": true,
+     "deltaTokens": 22973,
+     "spentUsd": 0.0067636
+    },
+    {
+     "at": "2026-12-21T23:46:41.676Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmCMwbZk7HTJL4VoTwP",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00040936,
+     "unreservedUsd": 0.00040936,
+     "unreserved": true,
+     "deltaTokens": 23687,
+     "spentUsd": 0.00717296
+    },
+    {
+     "at": "2026-12-21T23:46:44.163Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmCYeH1kr9EjpgC66W7",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00030454,
+     "unreservedUsd": 0.00030454,
+     "unreserved": true,
+     "deltaTokens": 23850,
+     "spentUsd": 0.0074775
+    },
+    {
+     "at": "2026-12-21T23:46:46.234Z",
+     "kind": "spend",
+     "requestId": "req_011CiFmCfQpdwFrLbcqx4eLa",
+     "model": "claude-haiku-5-5",
+     "sample": false,
+     "deltaUsd": 0.00051813,
+     "unreservedUsd": 0.00051813,
+     "unreserved": true,
+     "deltaTokens": 24692,
+     "spentUsd": 0.00799563
+    }
+   ]
+  }
+ },
+ "seed": {
+  "ok": true,
+  "seeded": [
+   {
+    "issueKey": "BURN-1",
+    "role": "over budget, increase pending",
+    "alreadySeeded": false,
+    "verdict": "over",
+    "budgetUsd": 2,
+    "spentUsd": 2.37,
+    "pendingIncreases": 1
+   },
+   {
+    "issueKey": "BURN-2",
+    "role": "within budget",
+    "alreadySeeded": false,
+    "verdict": "within",
+    "budgetUsd": 5,
+    "spentUsd": 1.84,
+    "pendingIncreases": 0
+   },
+   {
+    "issueKey": "BURN-3",
+    "role": "within budget",
+    "alreadySeeded": false,
+    "verdict": "within",
+    "budgetUsd": 1,
+    "spentUsd": 0.62,
+    "pendingIncreases": 0
+   }
+  ],
+  "skipped": [],
+  "note": "SAMPLE data written to the ledger, badged SAMPLE everywhere; no Jira comment is posted. Try both checks (refused), approve the pending SAMPLE increase, try again (both pass), then clear the sample."
+ }
+}

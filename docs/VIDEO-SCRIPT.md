@@ -3,7 +3,7 @@
 Output: `burnrate-demo.mp4` (1920×1080, 2:52, under the 5-minute limit).
 Captions are burned into every scene; there is no voice track (silent audio
 track only), so the video reads correctly muted. Built with ffmpeg from the
-existing screens in `.build/screens/` plus the landing hero crop. The landing
+existing screens in `docs/screens/` plus the landing hero crop. The landing
 screenshot is cropped to the hero only. NOTE: this cut predates the live hook
 deny (2026-12-21T20:33:20Z) and the design-redo screens (regenerated
 2026-12-21); its on-screen "hook pending" wording is stale and scenes 1 and 9
@@ -23,9 +23,9 @@ banner; captions say so too.
   Done passing, external MCP tools enabled in Atlassian Admin, install link
   obtained (click-through: already-installed), backend tests 112/112, the
   `PreToolUse` hook deny at 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent
-  $0.00449301, `permissionDecision: deny`; `.build/HOOK-DENY-LIVE.md`), and
+  $0.00449301, `permissionDecision: deny`; `docs/evidence/HOOK-DENY-LIVE.md`), and
   the `rovo:mcp` OAuth call verified live 2026-12-21T22:28Z
-  (`.build/ROVO-OAUTH-LIVE.md`).
+  (`docs/evidence/ROVO-OAUTH-LIVE.md`).
 - Still pending, stated as pending and never claimed: the YouTube upload of
   this video and a production-environment deploy. This video cut predates
   the hook and OAuth proofs, so its on-screen pending wording must be recut
@@ -49,10 +49,10 @@ banner; captions say so too.
 
 ## Rebuild notes
 
-Slides were composed at 1920×1080 from `.build/screens/*.png` (landing hero
+Slides were composed at 1920×1080 from `docs/screens/*.png` (landing hero
 crop, panel-over, panel-approved, dashboard overview and setup) with headline
 and caption text, then concatenated with ffmpeg (`libx264`, CRF 20, 30 fps,
 0.4 s fades, silent AAC track, faststart). The hook block is now verified live
 (2026-12-21T20:33:20Z) and design-redo screens are regenerated, so rebuild
-from the new `.build/screens/` and update scenes 1 and 9 before upload; the `rovo:mcp` OAuth call has since landed (2026-12-21T22:28Z), so the
+from the new `docs/screens/` and update scenes 1 and 9 before upload; the `rovo:mcp` OAuth call has since landed (2026-12-21T22:28Z), so the
 status scene must show it verified. Do not reuse this cut as-is.
