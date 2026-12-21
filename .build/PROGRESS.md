@@ -29,3 +29,16 @@ Discard: `seedSample` (brief: NO mock data anywhere); UI Kit panel (can't carry 
 - T2 REAL CAPTURE done with claude 2.1.353 on this VM: metrics (delta, aggregationTemporality 1) AND logs (`claude_code.api_request` with cost_usd/request_id). Fixtures test/fixtures/otlp-real-*.json (PII attrs redacted; originals gitignored in .build/raw*).
 - T3 DONE: temporality-aware metrics accumulation; logs path with request_id dedupe (primary); one source per session (no double count); shared-secret (BURNRATE_SECRET env var, fail-closed); issue key from jira.issue/burnrate.issue/userPath; reservations consumed FIFO by real spend + release; seedSample removed; webtrigger MCP backup (src/mcp.js) + rovo:mcp with 5 tools incl. release-budget. `npm test`: 13/13 pass.
 - T4 BLOCKED on owner: `forge whoami` → NOT_LOGGED_IN; env file has 0 FORGE_* keys. Owner: create API token at https://id.atlassian.com/manage-profile/security/api-tokens (account owning burnrate.atlassian.net), add `FORGE_EMAIL=` and `FORGE_API_TOKEN=` to the env file. Also an admin click (enable external MCP tools) + OAuth consent. Sequence: .build/KILLGATE.md. Note ~/.config/@forge EPERM on this VM → use XDG_CONFIG_HOME=/var/tmp/forgecfg.
+
+## ~21:25 EET — supervisor review of core builder (HEAD d24a1a8, private repo mohamedwael201193/burnrate)
+- Independently re-ran: `npm test` 13/13 pass, 0 fail. Secret scan (ghp_/github_pat_/vcp_/rnd_/ATATT/owner email) empty on committed tree. Fixture PII fields = "REDACTED"; raw originals gitignored (.build/raw*). Author = owner noreply. Repo PRIVATE.
+- ACCEPTED. Live gate items (a)-(d) still NOT run: blocked on owner FORGE_EMAIL + FORGE_API_TOKEN. Runbook: .build/KILLGATE.md (needs XDG_CONFIG_HOME=/var/tmp/forgecfg).
+- Owner manual steps after login: enable external MCP (Apps > Sites > Connected apps), OAuth consent in Claude Code, attach validator to Done transition in workflow editor (REST attach unsupported).
+
+## 2026-12-21 ~21:30 EET: supervisor session 3 (UI, permissions, local evidence)
+- Review fixes: `rovo:mcp` actions now check the calling user (Browse for reads, Edit Issues for writes, fail closed, same refusal for any issue); MCP batches run in sequence (two reserves in one batch lost an update before); blank/null budget refused (was saved as $0); property-mirror HTTP errors logged; fallback MCP server named `burnrate-backup`; `app.rovo.keywords` is a list as documented.
+- Already on disk, reviewed and kept: Edit Issues check on approve/set budget, dashboard browse filter, monotonic res-N/inc-N ids, `jira:entityProperty` JQL aliases.
+- `npm test`: 30/30 pass. `npm run build:ui` passes; no harness code in production dist.
+- Local evidence (NOT Forge): 5 real Claude Code haiku sessions in docs/evidence/local-recording.json; 14 screens in .build/screens/ (banner on each, no horizontal overflow, no console errors). Approval in the screens was clicked by the script.
+- Manifest checked against the CLI 16.2.0 JSON schema: only `app.id` (written by `forge register`) and `app.rovo` (documented, not in that schema) are reported. This is not `forge lint`.
+- STILL BLOCKED on owner: FORGE_EMAIL and FORGE_API_TOKEN are not in the env file. No kill-gate item has run live: webtrigger POST, issue property/JQL, validator refusal, `rovo:mcp` call. Next: .build/KILLGATE.md step 0.

@@ -1,0 +1,216 @@
+# Burnrate+
+
+Burnrate+ gives every Jira issue an AI spend budget: Claude Code reserves budget through MCP before it works, its real OpenTelemetry cost lands on the ticket, and Done is refused while the issue is over budget.
+
+> **Draft.** Nothing has run on a live Forge site yet. Read the Status table before you rely on a claim.
+
+## Status
+
+Nothing has run on a live Forge site yet: no deploy, no install, no validator refusal in Jira, no live `rovo:mcp` call.
+
+"Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
+
+| Claim | Where in code | Verified how | State |
+|---|---|---|---|
+| Real Claude Code `api_request` logs parse (`cost_usd`, `request_id`, issue key) | `src/otel.js` `parseOtlpLogs` | `npm test` on `test/fixtures/otlp-real-logs.json`, captured from a local Claude Code run | tested locally |
+| Retries never double count | `src/budget.js` `applyPoints` | `npm test` | tested locally |
+| Metrics honour delta and cumulative temporality | `src/otel.js`, `src/budget.js` | `npm test` | tested locally |
+| Logs and metrics for one session never double count | `src/budget.js` `applyPoints` | `npm test` | tested locally |
+| Reserve refuses amounts above the unreserved remainder; spend consumes reservations; release works | `src/budget.js` `reserve`, `release` | `npm test` | tested locally |
+| Verdict is `within`, `at-risk` or `over` | `src/budget.js` `verdict` | `npm test` | tested locally |
+| Ingest and MCP fallback fail closed without the correct secret | `src/ingest.js` `checkSecret` | `npm test` | tested locally |
+| Agent tools include no approve tool | `src/mcp.js` `TOOLS`; `manifest.yml` `rovo:mcp` | `npm test` checks the fallback list; the `rovo:mcp` list was read from `manifest.yml` | tested locally |
+| Human approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
+| Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
+| `rovo:mcp` tools check the caller: reads need Browse, writes need Edit Issues; a refusal reveals nothing about the issue | `src/resolvers.js` `runAction` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
+| Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | `npm test` and the local recording cover the function result; the refusal inside Jira has not run | tested locally; Forge/Jira wiring not yet verified live |
+| Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | not run | not yet verified live |
+| Agent calls reach the `rovo:mcp` module | `manifest.yml` `rovo:mcp` and action modules | not run | not yet verified live |
+| Issue property `burnrate` mirrors the summary | `src/index.js` `save` | not run | not yet verified live |
+| Dashboard and issue panel (Custom UI) | `src/resolvers.js`, `static/` | Production build passes; `scripts/screens.mjs` drives a dev build in a browser at desktop and phone widths against the local harness | tested locally; Forge/Jira wiring not yet verified live |
+| Dashboard lists only issues the viewer can browse (fails closed if Jira does not answer) | `src/resolvers.js` `getDashboard` | `npm test` with a stubbed Jira answer | tested locally; Forge/Jira wiring not yet verified live |
+| JQL search on the `burnrate` property (search aliases `burnrateVerdict`, `burnrateSpentUsd`, ...) | `manifest.yml` `jira:entityProperty` | module passes the JSON schema in Forge CLI 16.2.0; no query has run | not yet verified live |
+| Real Claude Code sessions reserve, spend, go over budget and ask for an increase, using the same handlers | `scripts/local-harness.mjs`, `scripts/record-local.mjs` | 5 real sessions on 2026-12-21, recorded in `docs/evidence/local-recording.json`. Jira is faked in the harness. | tested locally |
+| No external egress | `manifest.yml` (no `permissions.external`) | read `manifest.yml` | not yet verified live |
+
+## Local recording (not Forge)
+
+These screens come from the local harness, not a Jira site. The spend is real: five Claude Code sessions sent it over OpenTelemetry. Issue titles, permissions and the approving person are stand-ins. The approval was clicked by the screenshot script.
+
+| Over budget, agent asked for more | After approval |
+|---|---|
+| ![Local recording: panel over budget](.build/screens/local-recording-panel-over-desktop.png) | ![Local recording: panel after approval](.build/screens/local-recording-panel-approved-desktop.png) |
+
+![Local recording: dashboard overview](.build/screens/local-recording-dashboard-overview-desktop.png)
+
+All 14 screens (desktop and phone) are in `.build/screens/`.
+
+## How it works
+
+```
+Claude Code --get-budget / reserve-budget (MCP)----------> Forge rovo:mcp
+Claude Code --OTLP api_request (cost_usd, request_id)----> webtrigger otel-ingest
+                                                            |
+                                  ledger in KVS + issue property "burnrate"
+Done transition --> workflow validator --> refuse while spent > budget
+Human --> Burnrate panel, "Approve +$X" --> budget rises
+```
+
+1. A user with Edit Issues sets the budget for an issue in the Burnrate panel. The default is $5.
+2. Before expensive work, Claude Code calls `get-budget`, then `reserve-budget`. A reservation above the unreserved remainder is refused.
+3. Claude Code exports OpenTelemetry to the `otel-ingest` webtrigger. Each `claude_code.api_request` event carries `cost_usd` and `request_id`. The webtrigger checks the shared secret, adds each request's cost once, and consumes open reservations first in, first out.
+4. The ledger writes a summary to the issue property `burnrate`.
+5. The validator on the Done transition refuses the move while spend is above budget.
+6. A person clicks Approve in the panel. Only then does the budget rise. No agent tool can approve.
+
+## Setup for admins
+
+Use the Forge CLI logged in to the owning Atlassian account. The app is Jira only. Do not add Confluence (see Limitations).
+
+1. **Deploy and install.**
+
+   ```
+   npm ci
+   npm --prefix static ci && npm run build:ui
+   npx forge register burnrate      # first time only: writes app.id
+   npx forge lint
+   npx forge deploy -e development
+   npx forge install --site <your-site>.atlassian.net --product jira -e development
+   ```
+
+   - The UI build is required: `static/*/dist` is not in the repo.
+   - Install link: TODO (needs live deploy).
+   - App ID: TODO (needs live deploy).
+
+2. **Set the shared secret.** Without it, both webtriggers return 503.
+
+   ```
+   npx forge variables set --encrypt BURNRATE_SECRET "<random value>" -e development
+   npx forge deploy -e development
+   ```
+
+   Generate the value with `openssl rand -hex 24`. Keep it out of the repo. A missing or wrong secret gets 401.
+
+3. **Attach the validator to Done.** An admin does this in the workflow editor. Project settings, then Workflows, edit the workflow, select the transition into Done, then Rules, then Validators, then "Burnrate budget validator", then Publish. No REST attach is documented. Not yet verified live.
+
+4. **Enable external MCP (optional).** This is needed for Claude Code to reach `rovo:mcp`. Atlassian Administration, then Apps, then Sites, then your site, then Connected apps, then Burnrate. Enable the tools. External clients are off by default.
+
+Dashboard: the Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity and Setup.
+
+## Setup for Claude Code users
+
+Set these variables before you start Claude Code. The Setup tab shows the real values. Replace the angle-bracket placeholders.
+
+```
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="<ingestUrl>"
+export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="<ingestUrl>"
+export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=<BURNRATE_SECRET>"
+export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=BURN-1"
+```
+
+- The issue key attribute can be `burnrate.issue` (shown above) or `jira.issue`. Use one issue key per session.
+- Budget numbers update on the metrics export interval, 60 s by default. Set `OTEL_METRIC_EXPORT_INTERVAL` (milliseconds) to change it.
+
+Connect Claude Code to the app's MCP tools (the path that counts for the MCP bonus). Finish admin step 4 first.
+
+```
+claude mcp add --transport http burnrate https://mcp.atlassian.com/forge/<APP_ID>
+```
+
+In Claude Code, run `/mcp`, choose `burnrate`, and authenticate. Pick the site in the OAuth consent. The Setup tab shows the `<APP_ID>` URL.
+
+Fallback only (does not count for the MCP bonus):
+
+```
+claude mcp add --transport http burnrate-backup "<mcpUrl>" --header "x-burnrate-secret: <BURNRATE_SECRET>"
+```
+
+## MCP tools
+
+These are the `rovo:mcp` tools, defined in `manifest.yml`. Agents see these names.
+
+| Tool | Verb | What it does | Writes |
+|---|---|---|---|
+| `get-budget` | GET | Budget, spent, reserved, remaining, verdict | no |
+| `reserve-budget` | CREATE | Reserves USD from the unreserved remainder. Refused if the amount does not fit. | reservation |
+| `release-budget` | UPDATE | Releases the unused part of a reservation | reservation |
+| `request-increase` | CREATE | Asks a human for more budget. Creates a pending request. | request |
+| `spend-report` | GET | Totals, open reservations, recent events, requests | no |
+
+There is no approve tool. A person approves in the issue panel.
+
+The webtrigger fallback (`mcp-endpoint`) runs the same logic with underscore names: `get_budget`, `reserve_budget`, `release_budget`, `request_increase`, `spend_report`.
+
+## JQL examples
+
+Not yet verified live. The search aliases come from the `jira:entityProperty` module in `manifest.yml` (property key `burnrate`): `burnrateVerdict` (string), `burnrateSpentUsd`, `burnrateRemainingUsd`, `burnrateBudgetUsd` (numbers).
+
+```
+burnrateVerdict = "over"
+burnrateVerdict = "at-risk" AND project = BURN
+burnrateSpentUsd > 4
+burnrateRemainingUsd < 0
+```
+
+## Development
+
+| Command | What it does | Needs an Atlassian account |
+|---|---|---|
+| `npm test` | Runs the unit tests and the captured-payload tests | no |
+| `npm --prefix static install && npm run build:ui` | Builds the panel and dashboard into `static/issue-panel/dist` and `static/dashboard/dist` | no |
+| `cd static && npm run build:shim` | Dev-only build with a fake bridge. Never deploy it. | no |
+| `npm run harness` | Dev-only local server that runs the same handlers (`scripts/local-harness.mjs`). Needs `build:shim` for the UI. | no |
+| `node scripts/screens.mjs` | Dev-only screenshots of the local recording. Needs playwright-core and Chromium in `$PW_DIR`. | no |
+| `node scripts/otlp-capture.mjs [dir] [port]` | Local OTLP receiver that writes each POST body to a fixture file (default port 4318) | no |
+
+`npm test` runs without `npm ci`. The tests import only files in `src/`.
+
+## Architecture and file map
+
+| Path | Role |
+|---|---|
+| `manifest.yml` | Modules, scopes, runtime. No external egress. |
+| `src/index.js` | Forge wiring: webtriggers, `rovo:mcp` actions, the issue property mirror, KVS and Jira calls |
+| `src/resolvers.js` | Forge-free panel and dashboard resolvers, the validator `validate`, and the Edit Issues and browse checks |
+| `src/budget.js` | Pure ledger: reserve, release, apply spend, verdict, set budget, approve, money formatting |
+| `src/otel.js` | Parses OTLP http/json logs and metrics |
+| `src/ingest.js` | Webtrigger handlers and the shared-secret check |
+| `src/mcp.js` | Stateless MCP JSON-RPC handler for the fallback endpoint |
+| `static/issue-panel`, `static/dashboard`, `static/shared` | Custom UI sources (built by `npm run build:ui`) |
+| `scripts/` | Dev only: `local-harness.mjs`, `record-local.mjs`, `screens.mjs`, `otlp-capture.mjs` |
+| `test/*.test.js`, `test/fixtures/` | Tests and redacted captured Claude Code payloads |
+| `.build/VERIFIED.md`, `.build/KILLGATE.md` | Live-doc checks and the runbook for the first live run |
+
+## Data and security
+
+**Stored per issue** (one KVS key, `ledger:<KEY>`): budget, spent, reservations (id, amount, remaining, status, and a label for who reserved), spend events (model, cost, tokens), session totals keyed by Claude Code session id, recent request and datapoint ids for dedupe, increase requests (amount, reason up to 500 characters), and the approver's Atlassian account id on approval. The `burnrate` issue property holds a summary of the same numbers.
+
+**Not stored:** prompts, responses, code, or file contents. The parser reads only the fields named in `src/otel.js`. Account and email attributes in Claude Code telemetry are not read. The test fixtures have those values redacted.
+
+**Shared secret.** `BURNRATE_SECRET` is a Forge encrypted variable. Requests send it as `x-burnrate-secret` or as a Bearer token. It is compared as hashes in constant time. With no secret set, the endpoints fail closed (503). A wrong secret gets 401. The webtrigger URLs are public. The secret is the only check on them, and anyone with it can post spend to any issue key on that site.
+
+**Egress.** `manifest.yml` declares no `permissions.external`, so the app makes no outbound requests.
+
+**Scopes:** `storage:app`, `read:jira-work` (browse check and titles as the viewing user, and the Edit Issues check), `write:jira-work` (the app writes the `burnrate` issue property).
+
+## Limitations
+
+- **Lost updates.** Each issue's ledger is one KVS key, updated by read-modify-write. Two writers on the same issue at the same time can lose an update. One agent session per ticket is the assumed use.
+- **Reservations are advisory.** Real spend arrives after the fact. Budget updates arrive on the telemetry export interval. The hard stop is the Done transition, not the reserve call.
+- **Validator attach is manual.** An admin must attach the validator to the Done transition in the workflow editor. No REST attach is documented, and an earlier REST attempt is reported to fail on the forum.
+- **External MCP is off** until an admin enables it on the site.
+- **`rovo:mcp` is Preview.**
+- **The fallback MCP endpoint has no Jira user.** The shared secret is its only check, so whoever holds it can read and reserve on any issue key. The `rovo:mcp` path checks Jira permissions.
+- **Jira only.** Jira plus Confluence `rovo:mcp` installs hit open forum bugs (46161, and related 103670 and 104088). Keep the install Jira only.
+- **Validator function reads KVS.** The function form of the validator has not been tested live.
+- **`app.rovo` metadata.** The docs require it from 2027-01-05, but the manifest schema in Forge CLI 16.2.0 does not list it, so `forge lint` may reject it.
+- **Runtime.** `manifest.yml` sets `nodejs24.x`. `forge lint` must confirm it.
+- **Webtrigger size limits** are not stated in the docs. Payloads seen so far are about 1 to 8 KB.
+
+## Use of AI tools
+
+Burnrate+ was built with Claude Code. Agents wrote and reviewed parts of the code and docs. `.build/PROGRESS.md` and `.build/VERIFIED.md` record what was checked and when.

@@ -7,7 +7,8 @@ ENV=~/workspace/user/files/env-80ae9980.txt
 export FORGE_EMAIL=$(grep '^FORGE_EMAIL=' $ENV | head -1 | cut -d= -f2- | tr -d '\r\n')
 export FORGE_API_TOKEN=$(grep '^FORGE_API_TOKEN=' $ENV | head -1 | cut -d= -f2- | tr -d '\r\n')
 export XDG_CONFIG_HOME=/var/tmp/forgecfg TMPDIR=/var/tmp   # ~/.config/@forge is EPERM on this VM
-npm ci && npx forge whoami            # expect: the owner's account name/email
+npm ci && npm --prefix static ci && npm run build:ui   # dist/ is gitignored; deploy needs it
+npx forge whoami            # expect: the owner's account name/email
 ```
 ## 0. Register + deploy + install
 1. `npx forge register burnrate` → rewrites `app.id` in manifest.yml to `ari:cloud:ecosystem::app/<uuid>`. (Supervisor merges the UI resource/module entries first.)
@@ -16,6 +17,8 @@ npm ci && npx forge whoami            # expect: the owner's account name/email
 4. `npx forge install --site burnrate.atlassian.net --product jira -e development` → "Install complete". Scopes prompt: accept. (Jira only — do NOT add Confluence: forum bugs 103670/104088.)
 5. Secret: `SECRET=$(openssl rand -hex 24); npx forge variables set --encrypt BURNRATE_SECRET "$SECRET" -e development; npx forge deploy -e development`. Save SECRET into the env file as `BURNRATE_SECRET=` (never print/commit).
 6. Webtrigger URLs: `npx forge webtrigger -e development -f ingest -s burnrate.atlassian.net` and `-f mcp` → each prints `https://<uuid>.webtrigger.atlassian.app/...`. Store as INGEST_URL / MCP_URL.
+
+   Known lint risk: `app.rovo` is documented (required from 2027-01-05) but the schema in CLI 16.2.0 / @forge/manifest 13.11.0 rejects it as an additional property. If lint or deploy fails on it, comment out the `rovo:` block under `app:` for that deploy and record it. `keywords` must be a list.
 
 ## 1. Gate (b): real OTel POST → webtrigger → ledger (+ issue property)
 ```
@@ -51,7 +54,7 @@ Push BURN-1 over budget (budget default $5 → first lower it: panel "Set budget
 curl -s -u "$AUTH" -X POST $SITE/rest/api/3/issue/BURN-1/transitions -H 'content-type: application/json' -d '{"transition":{"id":"<Done id>"}}'
 curl -s -u "$AUTH" $SITE/rest/api/3/issue/BURN-1/transitions   # to read the Done id
 ```
-Expect HTTP 400 with errorMessages containing `Burnrate: BURN-1 has spent $0.00 of its $0.00 AI budget...`. Then in the panel: request via MCP (step 5), human clicks Approve, retry the transition → HTTP 204.
+Expect HTTP 400 with errorMessages containing `Burnrate: BURN-1 has spent $0.0002 of its $0.0001 AI budget...`. Then in the panel: request via MCP (step 5), human clicks Approve, retry the transition → HTTP 204.
 
 ## 5. Gate (c)/(d): MCP
 (c) Backup webtrigger MCP:
