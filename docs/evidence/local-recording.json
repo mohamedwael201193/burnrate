@@ -1,0 +1,951 @@
+{
+ "header": {
+  "what": "Real Claude Code (haiku) sessions recorded against the LOCAL HARNESS (scripts/local-harness.mjs). NOT from Forge, not a live Jira site.",
+  "how": "scripts/record-local.mjs started 5 `claude -p --model haiku` sessions with the OpenTelemetry env pointing at the harness /ingest (real OTLP http/json: api_request logs + cost/token metrics) and, for 3 of them, the harness /mcp endpoint as an MCP server. Budgets were set through the real setBudget resolver. The harness runs the production src/ingest.js, src/mcp.js and src/resolvers.js; only Jira (issue titles/status, visibility, EDIT_ISSUES) is faked.",
+  "recordedAt": "2026-12-21T19:11:08.734Z",
+  "finishedAt": "2026-12-21T19:12:10.205Z",
+  "claudeVersion": "2.1.353",
+  "model": "haiku",
+  "forge": false,
+  "redaction": "No emails, account ids or org ids are recorded; the human is the fixed fake account \"local-human\"."
+ },
+ "issues": {
+  "BURN-1": {
+   "summary": "Explain when verdict() in budget.js returns over",
+   "status": "In Progress",
+   "budgetUsd": 0.003
+  },
+  "BURN-2": {
+   "summary": "List the exported functions of ingest.js and budget.js",
+   "status": "In Review",
+   "budgetUsd": 0.01
+  },
+  "BURN-3": {
+   "summary": "List the tools the MCP server in mcp.js exposes",
+   "status": "To Do",
+   "budgetUsd": 0.02
+  }
+ },
+ "sessions": [
+  {
+   "n": 1,
+   "issue": "BURN-1",
+   "mcp": true,
+   "prompt": "You work on Jira issue BURN-1. First call the burnrate get_budget tool for BURN-1, then call reserve_budget for BURN-1 with amountUsd 0.002. Then read ./src/budget.js and explain in two short sentences when verdict() returns 'over'.",
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.00258714,
+   "numTurns": 5,
+   "isError": false,
+   "result": "Budget for BURN-1 is $0.003, with $0.00068 spent before the reservation. The $0.002 reservation (`res-1`) went through, leaving about $0.00004 unreserved.\n\n`verdict()` returns `'over'` when `spentUsd` is greater than `budgetUsd` (`src/budget.js:52`). Reservations don't count toward it; if spend plus open reservations exceeds the budget, it returns `'at-risk'` instead."
+  },
+  {
+   "n": 2,
+   "issue": "BURN-1",
+   "mcp": true,
+   "prompt": "You work on Jira issue BURN-1. Call the burnrate get_budget tool for BURN-1. If the verdict is \"over\", call request_increase for BURN-1 with amountUsd 0.05 and a one-sentence reason you write yourself. Do nothing else; reply with the verdict you saw and whether you filed a request.",
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.0015907,
+   "numTurns": 4,
+   "isError": false,
+   "result": "Verdict for BURN-1 was **\"over\"**: budget $0.003, spent $0.00324, remaining -$0.00024.\n\nI filed a request for a $0.05 increase (request `inc-1`, status pending). A human has to approve it in the Burnrate panel on the issue."
+  },
+  {
+   "n": 3,
+   "issue": "BURN-2",
+   "mcp": false,
+   "prompt": "You work on Jira issue BURN-2. Read ./src/ingest.js and list the names of its exported functions, one per line. No other text.",
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.00070188,
+   "numTurns": 2,
+   "isError": false,
+   "result": "SECRET_HEADER\nreply\ncheckSecret\nhandleIngest\nhandleMcpRequest"
+  },
+  {
+   "n": 4,
+   "issue": "BURN-3",
+   "mcp": true,
+   "prompt": "You work on Jira issue BURN-3. Call the burnrate get_budget tool for BURN-3, then reserve_budget for BURN-3 with amountUsd 0.005. Read ./src/mcp.js and list the names of the MCP tools it defines. Finally call release_budget for BURN-3 with the reservation id you got.",
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.00259056,
+   "numTurns": 6,
+   "isError": false,
+   "result": "All four steps completed for BURN-3.\n\n**Budget**\n- `get_budget` at the start: budget $0.02, spent $0.00074644, reserved $0, remaining $0.01925356.\n- `reserve_budget` for $0.005 succeeded as reservation `res-1`.\n- `release_budget` for `res-1` succeeded. It released $0.00469516, so the reservation was mostly unused. Final state: spent $0.00191199, reserved $0, remaining $0.01808801, no open reservat"
+  },
+  {
+   "n": 5,
+   "issue": "BURN-2",
+   "mcp": false,
+   "prompt": "You work on Jira issue BURN-2. Read ./src/budget.js and say in one sentence what the exported function fmtUsd does.",
+   "exitCode": 0,
+   "claudeReportedCostUsd": 0.0013339699999999999,
+   "numTurns": 2,
+   "isError": false,
+   "result": "`fmtUsd(n)` formats a number as a USD string for display: it returns `$?` for non-finite input, two decimals for amounts of $1 or more (and for zero), up to four decimals for amounts under $1 with trailing zeros trimmed to two places, and `<$0.0001` for sub-cent amounts that would otherwise round to zero, with a leading `-` for negatives."
+  }
+ ],
+ "ledgers": {
+  "BURN-1": {
+   "issueKey": "BURN-1",
+   "budgetUsd": 0.003,
+   "spentUsd": 0.00417784,
+   "tokens": 124748,
+   "reservations": [
+    {
+     "id": "res-1",
+     "amountUsd": 0.002,
+     "remainingUsd": 0,
+     "who": "mcp-agent",
+     "status": "consumed",
+     "at": "2026-12-21T19:11:16.847Z"
+    }
+   ],
+   "increaseRequests": [
+    {
+     "id": "inc-1",
+     "amountUsd": 0.05,
+     "reason": "BURN-1's AI budget of $0.003 is spent ($0.00324 spent, $0.00024 over), so I'm requesting an additional $0.05 to let the agent work on this issue continue.",
+     "who": "mcp-agent",
+     "status": "pending",
+     "at": "2026-12-21T19:11:30.717Z"
+    }
+   ],
+   "events": [
+    {
+     "at": "2026-12-21T19:11:08.789Z",
+     "kind": "budget",
+     "who": "local-human",
+     "amountUsd": 0.003
+    },
+    {
+     "at": "2026-12-21T19:11:14.869Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQC2EjGoiSGKB3BkJBF",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00068004,
+     "deltaTokens": 14306,
+     "spentUsd": 0.00068004
+    },
+    {
+     "at": "2026-12-21T19:11:16.109Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQC8rbiKc7C2BRB4SxH",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00028254,
+     "deltaTokens": 14783,
+     "spentUsd": 0.00096258
+    },
+    {
+     "at": "2026-12-21T19:11:16.847Z",
+     "kind": "reserve",
+     "who": "mcp-agent",
+     "amountUsd": 0.002,
+     "id": "res-1"
+    },
+    {
+     "at": "2026-12-21T19:11:17.847Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQCEFJCBWxSMhGAryxB",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00030327,
+     "deltaTokens": 15200,
+     "spentUsd": 0.00126585
+    },
+    {
+     "at": "2026-12-21T19:11:19.036Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQCN94Hiddb5y3jsooH",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00132129,
+     "deltaTokens": 20513,
+     "spentUsd": 0.00258714
+    },
+    {
+     "at": "2026-12-21T19:11:28.181Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQD1rh9jmHfNw2LQsCi",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00065704,
+     "deltaTokens": 14269,
+     "spentUsd": 0.00324418
+    },
+    {
+     "at": "2026-12-21T19:11:29.637Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQD7mtFuQ5c9reokf8Z",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00027049,
+     "deltaTokens": 14737,
+     "spentUsd": 0.00351467
+    },
+    {
+     "at": "2026-12-21T19:11:30.717Z",
+     "kind": "increase-request",
+     "who": "mcp-agent",
+     "amountUsd": 0.05,
+     "id": "inc-1"
+    },
+    {
+     "at": "2026-12-21T19:11:31.717Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQDDqWjq4jnRUVboKRC",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00033141,
+     "deltaTokens": 15213,
+     "spentUsd": 0.00384608
+    },
+    {
+     "at": "2026-12-21T19:11:32.166Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQDNm3HdDNUVAsAJgfZ",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00033176,
+     "deltaTokens": 15727,
+     "spentUsd": 0.00417784
+    }
+   ]
+  },
+  "BURN-2": {
+   "issueKey": "BURN-2",
+   "budgetUsd": 0.01,
+   "spentUsd": 0.00203585,
+   "tokens": 62936,
+   "reservations": [],
+   "increaseRequests": [],
+   "events": [
+    {
+     "at": "2026-12-21T19:11:08.795Z",
+     "kind": "budget",
+     "who": "local-human",
+     "amountUsd": 0.01
+    },
+    {
+     "at": "2026-12-21T19:11:41.357Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQDz646Sb54pam1aY9P",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00017285,
+     "deltaTokens": 14033,
+     "spentUsd": 0.00017285
+    },
+    {
+     "at": "2026-12-21T19:11:41.658Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQE64irxrE1ArT8V8QV",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00052903,
+     "deltaTokens": 15925,
+     "spentUsd": 0.00070188
+    },
+    {
+     "at": "2026-12-21T19:12:05.972Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQFoPRwTUHEnkbpcgB4",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00017235,
+     "deltaTokens": 14032,
+     "spentUsd": 0.00087423
+    },
+    {
+     "at": "2026-12-21T19:12:06.643Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQFuX2kLeJUh6atZUQe",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00116162,
+     "deltaTokens": 18946,
+     "spentUsd": 0.00203585
+    }
+   ]
+  },
+  "BURN-3": {
+   "issueKey": "BURN-3",
+   "budgetUsd": 0.02,
+   "spentUsd": 0.00259056,
+   "tokens": 87536,
+   "reservations": [
+    {
+     "id": "res-1",
+     "amountUsd": 0.005,
+     "remainingUsd": 0,
+     "who": "mcp-agent",
+     "status": "released",
+     "at": "2026-12-21T19:11:53.538Z"
+    }
+   ],
+   "increaseRequests": [],
+   "events": [
+    {
+     "at": "2026-12-21T19:11:08.803Z",
+     "kind": "budget",
+     "who": "local-human",
+     "amountUsd": 0.02
+    },
+    {
+     "at": "2026-12-21T19:11:51.413Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQEh5PWDrkcr7RMd85T",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00074644,
+     "deltaTokens": 14449,
+     "spentUsd": 0.00074644
+    },
+    {
+     "at": "2026-12-21T19:11:52.988Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQEquhy8GJh5HZZMUrG",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00086071,
+     "deltaTokens": 17690,
+     "spentUsd": 0.00160715
+    },
+    {
+     "at": "2026-12-21T19:11:53.538Z",
+     "kind": "reserve",
+     "who": "mcp-agent",
+     "amountUsd": 0.005,
+     "id": "res-1"
+    },
+    {
+     "at": "2026-12-21T19:11:54.535Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQEwq9y4UL64MWAdF8K",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00030484,
+     "deltaTokens": 18052,
+     "spentUsd": 0.00191199
+    },
+    {
+     "at": "2026-12-21T19:11:54.909Z",
+     "kind": "release",
+     "who": "mcp-agent",
+     "amountUsd": 0.00469516,
+     "id": "res-1"
+    },
+    {
+     "at": "2026-12-21T19:11:55.910Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQF4MoqBeNDTvPTecHj",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00031126,
+     "deltaTokens": 18433,
+     "spentUsd": 0.00222325
+    },
+    {
+     "at": "2026-12-21T19:11:56.841Z",
+     "kind": "spend",
+     "requestId": "req_011CiFQFAFWyUpuvEADmqmUq",
+     "model": "claude-haiku-5-5",
+     "deltaUsd": 0.00036731,
+     "deltaTokens": 18912,
+     "spentUsd": 0.00259056
+    }
+   ]
+  }
+ },
+ "doneGate": {
+  "BURN-1": {
+   "result": false,
+   "errorMessage": "Burnrate: BURN-1 has spent $0.0042 of its $0.003 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+  },
+  "BURN-2": {
+   "result": true
+  },
+  "BURN-3": {
+   "result": true
+  }
+ },
+ "harnessRequestLog": [
+  {
+   "at": "2026-12-21T19:11:08.789Z",
+   "kind": "invoke",
+   "name": "setBudget",
+   "issueKey": "BURN-1",
+   "ok": true
+  },
+  {
+   "at": "2026-12-21T19:11:08.795Z",
+   "kind": "invoke",
+   "name": "setBudget",
+   "issueKey": "BURN-2",
+   "ok": true
+  },
+  {
+   "at": "2026-12-21T19:11:08.803Z",
+   "kind": "invoke",
+   "name": "setBudget",
+   "issueKey": "BURN-3",
+   "ok": true
+  },
+  {
+   "at": "2026-12-21T19:11:09.225Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "server/discover"
+  },
+  {
+   "at": "2026-12-21T19:11:09.236Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "initialize"
+  },
+  {
+   "at": "2026-12-21T19:11:09.247Z",
+   "kind": "mcp",
+   "status": 202,
+   "method": "notifications/initialized"
+  },
+  {
+   "at": "2026-12-21T19:11:09.254Z",
+   "kind": "mcp",
+   "status": 405
+  },
+  {
+   "at": "2026-12-21T19:11:09.257Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/list"
+  },
+  {
+   "at": "2026-12-21T19:11:10.201Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:11.198Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:14.869Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00068004,
+     "spentUsd": 0.00068004
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:15.110Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "get_budget",
+   "args": {
+    "issueKey": "BURN-1"
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:15.198Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00068004
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:16.109Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00028254,
+     "spentUsd": 0.00096258
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:16.847Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "reserve_budget",
+   "args": {
+    "issueKey": "BURN-1",
+    "amountUsd": 0.002
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:17.198Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00096258
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:17.847Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00030327,
+     "spentUsd": 0.00126585
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:19.037Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00132129,
+     "spentUsd": 0.00258714
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:19.038Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00258714
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:22.799Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "server/discover"
+  },
+  {
+   "at": "2026-12-21T19:11:22.806Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "initialize"
+  },
+  {
+   "at": "2026-12-21T19:11:22.809Z",
+   "kind": "mcp",
+   "status": 202,
+   "method": "notifications/initialized"
+  },
+  {
+   "at": "2026-12-21T19:11:22.812Z",
+   "kind": "mcp",
+   "status": 405
+  },
+  {
+   "at": "2026-12-21T19:11:22.814Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/list"
+  },
+  {
+   "at": "2026-12-21T19:11:23.783Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:24.780Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:28.181Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00065704,
+     "spentUsd": 0.00324418
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:28.636Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "get_budget",
+   "args": {
+    "issueKey": "BURN-1"
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:28.781Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00324418
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:29.637Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00027049,
+     "spentUsd": 0.00351467
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:30.717Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "request_increase",
+   "args": {
+    "issueKey": "BURN-1",
+    "amountUsd": 0.05,
+    "reason": "BURN-1's AI budget of $0.003 is spent ($0.00324 spent, $0.00024 over), so I'm requesting an additional $0.05 to let the agent work on this issue continue."
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:30.781Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00351467
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:31.718Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00033141,
+     "spentUsd": 0.00384608
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:32.167Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0.00033176,
+     "spentUsd": 0.00417784
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:32.176Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-1",
+     "deltaUsd": 0,
+     "spentUsd": 0.00417784
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:36.893Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:37.890Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:41.357Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0.00017285,
+     "spentUsd": 0.00017285
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:41.659Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0.00052903,
+     "spentUsd": 0.00070188
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:41.667Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0,
+     "spentUsd": 0.00070188
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:45.505Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "server/discover"
+  },
+  {
+   "at": "2026-12-21T19:11:45.513Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "initialize"
+  },
+  {
+   "at": "2026-12-21T19:11:45.517Z",
+   "kind": "mcp",
+   "status": 202,
+   "method": "notifications/initialized"
+  },
+  {
+   "at": "2026-12-21T19:11:45.528Z",
+   "kind": "mcp",
+   "status": 405
+  },
+  {
+   "at": "2026-12-21T19:11:45.530Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/list"
+  },
+  {
+   "at": "2026-12-21T19:11:46.482Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:47.478Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:11:51.413Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0.00074644,
+     "spentUsd": 0.00074644
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:51.480Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0,
+     "spentUsd": 0.00074644
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:51.990Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "get_budget",
+   "args": {
+    "issueKey": "BURN-3"
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:52.989Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0.00086071,
+     "spentUsd": 0.00160715
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:53.480Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0,
+     "spentUsd": 0.00160715
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:53.538Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "reserve_budget",
+   "args": {
+    "issueKey": "BURN-3",
+    "amountUsd": 0.005
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:54.535Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0.00030484,
+     "spentUsd": 0.00191199
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:54.909Z",
+   "kind": "mcp",
+   "status": 200,
+   "method": "tools/call",
+   "tool": "release_budget",
+   "args": {
+    "issueKey": "BURN-3",
+    "reservationId": "res-1"
+   }
+  },
+  {
+   "at": "2026-12-21T19:11:55.480Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0,
+     "spentUsd": 0.00191199
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:55.910Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0.00031126,
+     "spentUsd": 0.00222325
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:56.842Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0.00036731,
+     "spentUsd": 0.00259056
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:11:56.847Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-3",
+     "deltaUsd": 0,
+     "spentUsd": 0.00259056
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:12:01.614Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:12:02.611Z",
+   "kind": "ingest",
+   "status": 200
+  },
+  {
+   "at": "2026-12-21T19:12:05.973Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0.00017235,
+     "spentUsd": 0.00087423
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:12:06.612Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0,
+     "spentUsd": 0.00087423
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:12:06.644Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0.00116162,
+     "spentUsd": 0.00203585
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T19:12:06.658Z",
+   "kind": "ingest",
+   "status": 200,
+   "results": [
+    {
+     "issueKey": "BURN-2",
+     "deltaUsd": 0,
+     "spentUsd": 0.00203585
+    }
+   ]
+  }
+ ]
+}
