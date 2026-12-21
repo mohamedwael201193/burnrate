@@ -1,6 +1,6 @@
 # Burnrate+ for judges
 
-> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 80/80. Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Pending:** `rovo:mcp` OAuth call, demo video YouTube upload. Each step below is marked with its state.
+> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 98/98. Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Pending:** `rovo:mcp` OAuth call, demo video YouTube upload. Each step below is marked with its state.
 
 ## Summary
 
@@ -16,7 +16,7 @@ Links: App ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: https://develo
 | Real Claude Code cost parses and is idempotent | `src/otel.js`, `src/budget.js` | `npm test` on captured fixtures | tested locally |
 | Approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
 | Refusal at Done when over budget | `src/resolvers.js` `validate` (wired in `src/index.js`) | Live Jira 2026-12-21: refused at $0.0045 spent / $0.001 budget, passed after human raise to $5 | verified live |
-| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (80/80) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (98/98) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
 | Reserve through `rovo:mcp` from Claude Code | `manifest.yml` `rovo:mcp`; `reserve()` in `src/budget.js` | reserve logic tested via the fallback endpoint; `rovo:mcp` not run | not yet verified live |
 
 The full table is in README.md.
@@ -29,7 +29,7 @@ Assumes the owner has pre-seeded the sample issue (BURN-1: sample $2.00 budget, 
 |---|---|---|---|
 | 0:00–0:45 | **MCP admin enable** (already enabled on burnrate.atlassian.net 2026-12-21; on a fresh site: Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate → enable the external MCP tools, off by default). Then `claude mcp add --transport http burnrate https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`, run `/mcp` in Claude Code, authenticate, pick the site. | Tools `get-budget`, `reserve-budget`, `release-budget`, `request-increase`, `spend-report` listed. No approve tool. | pending — `rovo:mcp` OAuth call not yet verified live (Preview) |
 | 0:45–1:45 | **Hook stop + Done refusal.** Ask Claude Code to work on BURN-1 (sample $2.37 spent of $2.00). Then try moving BURN-1 to Done in Jira. | Hook blocks the agent's next tool call with the over-budget message; Jira refuses Done: roughly "Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on." | Done refusal + raise + pass and hook deny both verified live 2026-12-21 (hook 20:33:20Z, $0.001 / $0.00449301) |
-| 1:45–2:30 | **Human approve.** In the Burnrate panel on BURN-1, click "Approve +$1.00" (needs Edit Issues). Move BURN-1 to Done again. | Budget reads $3.00 (sample), approve event shows your account, Done succeeds. The agent could not approve itself. | panel budget set/raise verified live in Jira 2026-12-21 |
+| 1:45–2:30 | **Human approve.** In the Burnrate panel on BURN-1, click "Approve +$1.00" (needs Edit Issues). Move BURN-1 to Done again. | Budget reads $3.00 (sample), approve event shows your account, Done succeeds. No agent tool approves; the approver must differ from the requester, and an unverified (fallback) request needs a project admin. | panel budget set/raise verified live in Jira 2026-12-21 |
 | 2:30–3:00 | **MCP reserve check.** Ask Claude Code: "Call burnrate get-budget for BURN-1, then reserve-budget for 0.50 USD, then reserve-budget for 5 USD." | First reservation `ok: true` with an id such as `res-1`; the $5.00 request is refused (above the unreserved remainder) with a message to call `request-increase` and wait. | reserve logic tested locally and via fallback MCP live; `rovo:mcp` path pending |
 
 Fallback if external MCP cannot be enabled in the room (not the bonus path): the webtrigger MCP endpoint runs the same logic with underscore names, e.g. `request_increase` via curl with the shared secret — see README "MCP tools". Fallback reserve was verified live 2026-12-21.
@@ -42,7 +42,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 80/80 by `npm test` | logic tested locally (80/80); deploy/install/ingest/validator/hook verified live; `rovo:mcp` OAuth pending |
+| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 98/98 by `npm test` | logic tested locally (98/98); deploy/install/ingest/validator/hook verified live; `rovo:mcp` OAuth pending |
 | Design | Custom UI in `static/`; 16 design-redo screens in `.build/screens/` (14 local-recording harness screens, plus 2 landing screens, regenerated 2026-12-21) | seen locally at desktop and phone widths; panel budget set/raise used live in Jira |
 | Potential impact | A control on AI spend per ticket. No savings figure is claimed. None has been measured. | not measured |
 | Innovation | Hook checkpoint before the next tool call, Done validator as second gate, reservations through MCP, human approval with no agent approve tool | Done refusal + raise + pass and hook deny verified live 2026-12-21 |
@@ -52,7 +52,7 @@ Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger
 
 ## Reproduce locally (no Atlassian account)
 
-1. `npm test` (80/80). It needs no install. Confirms the logic and the captured Claude Code payloads.
+1. `npm test` (98/98). It needs no install. Confirms the logic and the captured Claude Code payloads.
 2. `npm --prefix static install && npm run build:ui`. Builds the two Custom UI apps.
 3. `cd static && npm run build:shim && cd .. && npm run harness`. Dev-only server on `http://127.0.0.1:4747` with the same handlers. Default secret: `local-harness-secret`. Ingest is at `/ingest`, the fallback MCP endpoint at `/mcp`, the panel at `/panel/?issue=BURN-1`. The fallback curls work against it. In place of moving the issue, ask the validator function directly:
 
@@ -64,4 +64,4 @@ Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger
 
 What this does not cover: the live Forge/Jira proofs above (hook deny, Done refusal + raise + pass) and the still-pending `rovo:mcp` OAuth call.
 
-Hook wiring for the 3-minute path: copy `.claude/settings.example.json` to `.claude/settings.json` and set `BURNRATE_MCP_URL`/`BURNRATE_SECRET`/`BURNRATE_ISSUE` (fallback endpoint, fail-closed by default). Approver must differ from requester; raising a budget needs project admin; validator fails open on app error. Unreserved spend is flagged on the ledger (`unreservedUsd`).
+Hook wiring for the 3-minute path: copy `.claude/settings.example.json` to `.claude/settings.json` and set `BURNRATE_MCP_URL`/`BURNRATE_SECRET`/`BURNRATE_ISSUE` (fallback endpoint, fail-closed by default). Approver must differ from requester; an unverified fallback request needs a project admin; raising a budget needs project admin; validator fails open on app error and checks the issue budget, not the project cap. Unreserved spend is flagged on the ledger (`unreservedUsd`). Trust model: spend is agent-reported telemetry, secret-authenticated — the guarantee is the stop plus human-only approval, not metering integrity. Environment: burnrate.atlassian.net runs the development environment; production deploy of current HEAD is pending.

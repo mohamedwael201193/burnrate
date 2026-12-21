@@ -117,6 +117,7 @@ a { color: var(--info); }
 .tag { display: inline-flex; align-items: center; gap: 8px; width: max-content; padding: 0 8px; min-height: 22px; border: 1px solid var(--hair-strong); border-radius: 8px; color: var(--muted); font: 600 12px/1 var(--mono); text-transform: uppercase; white-space: nowrap; }
 .tag.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: blink 1.6s ease-in-out infinite; }
 .tag.stale { color: var(--warn); border-color: var(--warn); }
+.tag.sample { color: var(--warn); border-color: var(--warn); }
 @keyframes blink { 50% { opacity: .35; } }
 
 /* travelling ember light on the border of the one card that needs a person (over budget only) */

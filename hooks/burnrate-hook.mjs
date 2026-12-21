@@ -8,9 +8,13 @@
 // The two tools an over-budget agent still needs are always allowed through, unchecked:
 //   get-budget / get_budget            (read the verdict)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
-// The server segment must look like Burnrate/Atlassian/Rovo (mcp__burnrate__get_budget,
-// mcp__atlassian__request-increase) or the bare tool name: an unrelated MCP server that
-// happens to expose a tool called get_budget must not bypass the guard.
+// The server segment must match a known Burnrate server name EXACTLY
+// (mcp__burnrate__get_budget, mcp__burnrate-backup__request_increase,
+// mcp__atlassian__request-increase, mcp__rovo__get-budget). Substring matches
+// do not pass: mcp__burnrate-evil__get_budget is checked like any other tool,
+// and a bare get_budget (no server segment) does not bypass either. If you
+// registered the server under a different name, set BURNRATE_MCP_SERVER to
+// that exact name.
 //
 // Environment (set before starting Claude Code, or in .claude/settings.json "env"):
 //   BURNRATE_MCP_URL       fallback MCP webtrigger URL (the mcp-endpoint URL from the Setup tab)
@@ -20,6 +24,8 @@
 //                          network error, bad reply) the tool call is denied. Set to "false"
 //                          (or "0" / "open") to fail open and let work continue unchecked.
 //   BURNRATE_HOOK_TIMEOUT_MS  optional, default 4000.
+//   BURNRATE_MCP_SERVER    optional. Exact MCP server name if you registered Burnrate
+//                          under a name other than burnrate / burnrate-backup / atlassian / rovo.
 //
 // Allow means NO output and exit 0: the hook makes no permission decision, so Claude Code's
 // normal permission prompts still apply. It never auto-approves a tool call.
@@ -28,16 +34,24 @@
 // Wiring: copy .claude/settings.example.json to .claude/settings.json (see that file).
 
 const ALLOWLISTED = new Set(['get-budget', 'get_budget', 'request-increase', 'request_increase']);
+// Exact server names only. 'burnrate' is the rovo:mcp registration in the docs,
+// 'burnrate-backup' the fallback registration; 'atlassian'/'rovo' cover clients
+// that name the Forge MCP server that way. Anything else must be named
+// explicitly via BURNRATE_MCP_SERVER (exact match, never substring).
+export const ALLOWLISTED_SERVERS = new Set(['burnrate', 'burnrate-backup', 'atlassian', 'rovo']);
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 
 // Tool names arrive as e.g. "Bash", "mcp__burnrate__get_budget", "mcp__burnrate__get-budget".
-export function isAllowlistedTool(toolName) {
+// extraServer: optional exact server name (or list) from BURNRATE_MCP_SERVER.
+export function isAllowlistedTool(toolName, extraServer) {
   if (typeof toolName !== 'string' || !toolName) return false;
   const parts = toolName.split('__').map((x) => x.trim().toLowerCase());
-  if (!ALLOWLISTED.has(parts[parts.length - 1])) return false;
-  if (parts.length === 1) return true; // bare get_budget / request-increase
-  const server = parts.slice(1, -1).join('__');
-  return /burnrate|atlassian|rovo/.test(server);
+  if (parts.length !== 3 || parts[0] !== 'mcp') return false; // bare names never bypass
+  if (!ALLOWLISTED.has(parts[2])) return false;
+  if (ALLOWLISTED_SERVERS.has(parts[1])) return true;
+  const extra = (Array.isArray(extraServer) ? extraServer : [extraServer])
+    .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
+  return extra.includes(parts[1]);
 }
 
 export function failClosed(env = {}) {
@@ -143,7 +157,7 @@ async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
 // Returns { action: 'allow' } | { action: 'allow', context } | { action: 'deny', reason }.
 export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
   if (input.hook_event_name && input.hook_event_name !== 'PreToolUse') return { action: 'allow' };
-  if (isAllowlistedTool(input.tool_name)) return { action: 'allow' };
+  if (isAllowlistedTool(input.tool_name, env.BURNRATE_MCP_SERVER)) return { action: 'allow' };
 
   const closed = failClosed(env);
   const cannotCheck = (why) => (closed

@@ -153,6 +153,17 @@ section { scroll-margin-top: 16px; min-width: 0; }
 .slip dd { margin: 0; }
 .stamp { display: block; width: max-content; margin: 14px auto 0; padding: 4px 12px; border: 4px double #17593A; color: #17593A; font: 600 14px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; transform: rotate(-6deg); }
 
+
+/* playable fuse: drag spend past the gate, approve, gate opens (sample) */
+.play-figs { display:flex; flex-wrap:wrap; gap:10px 28px; margin:18px 0 4px; }
+.play-figs dt { color:var(--muted); font-size:14px; }
+.play-figs dd { margin:0; font-size:22px; font-weight:600; }
+.play input[type="range"] { width:100%; min-height:44px; accent-color:var(--ember); cursor:pointer; }
+.play-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; }
+.play-actions .btn:disabled { opacity:.45; cursor:default; }
+.play-status { margin-top:16px; max-width:46em; }
+.play-status .msg { margin-top:10px; }
+
 /* sample scenario: the burn board, no card */
 .demo-sub { margin-top: 6px; max-width: 46em; color: var(--muted); }
 .issue { padding: 20px 0 24px; border-top: 1px solid var(--hair); min-width: 0; }
@@ -331,10 +342,11 @@ pre.snippet { margin: 0; padding: 16px; max-width: 820px; background: var(--surf
   <div class="hero-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div>
-      <h1 id="hero-title">The fuse burns. The gate decides.</h1>
+      <p class="tag">The fuse burns. The gate decides.</p>
+      <h1 id="hero-title">The agent is stopped by a hook before its next tool call.</h1>
       <p class="lede">Burnrate+ puts an AI budget on a Jira issue. When spend passes it, a hook stops Claude Code before the next tool call and Done is refused until a person approves more.</p>
       <div class="ctas">
-        <a class="btn primary" href="#demo">See the demo</a>
+        <a class="btn primary" href="#play">Try the gate</a>
         <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
       </div>
       <p class="draft">Hook stop verified live 2026-12-21. The rovo:mcp OAuth call is still pending. <a href="#status">Status</a></p>
@@ -531,6 +543,37 @@ pre.snippet { margin: 0; padding: 16px; max-width: 820px; background: var(--surf
   <p class="strip-note">One wall: the gate stands at 100% of budget on every fuse. Past it, the scale is compressed (100% to 200%).</p>
 </section>
 
+
+<section id="play" class="sec wrap rv play" aria-labelledby="play-title">
+  <div class="board-head">
+    <h2 id="play-title">Try the gate</h2>
+    <span class="tag">Sample</span>
+  </div>
+  <p class="demo-sub">Drag the spend past the $2.00 gate. The hook stops the next tool call, the agent asks for +$1.00, and only a person approving opens the gate. Sample numbers, no login, nothing is sent anywhere.</p>
+  <dl class="play-figs num">
+    <div><dt>Budget (sample)</dt><dd id="play-budget">$2.00</dd></div>
+    <div><dt>Spent (sample)</dt><dd id="play-spent">$1.40</dd></div>
+    <div><dt>State</dt><dd><span class="chip within" id="play-chip">Within budget</span></dd></div>
+  </dl>
+  <div class="fuse focal" role="img" id="play-fuse" aria-label="Sample fuse: spent $1.40 of a $2.00 budget, before the gate.">
+    <span class="cord" id="play-cord" style="left:40%;width:17.14%"></span>
+    <span class="ashline" id="play-ash" style="width:40%"></span>
+    <span class="past" id="play-past" style="left:57.14%;width:0"></span>
+    <span class="gate" id="play-gate" style="left:57.14%"></span>
+    <span class="ember" id="play-ember" style="left:40%"></span>
+  </div>
+  <label for="play-range">Sample spend, $0 to $3.50</label>
+  <input type="range" id="play-range" min="0" max="3.5" step="0.01" value="1.4" aria-describedby="play-status">
+  <div class="play-actions">
+    <button type="button" class="btn primary" id="play-approve" disabled>Approve +$1.00</button>
+    <button type="button" class="btn outline" id="play-reset">Reset sample</button>
+  </div>
+  <div class="play-status" aria-live="polite">
+    <p id="play-status">Within budget. The next tool call is allowed.</p>
+    <pre class="msg" id="play-msg" hidden></pre>
+  </div>
+</section>
+
 <section class="sec wrap" aria-labelledby="journey-title">
   <h2 id="journey-title">The five steps</h2>
   <div class="story">
@@ -661,7 +704,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
 
 <section id="status" class="sec wrap rv" aria-labelledby="status-title">
   <h2 id="status-title">Status</h2>
-  <p class="status-intro">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny, external MCP enabled, install-link click-through (already-installed). Backend tests 80/80. Pending items are marked pending — nothing pending is claimed as working.</p>
+  <p class="status-intro">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny, external MCP enabled, install-link click-through (already-installed). Backend tests 98/98. Pending items are marked pending — nothing pending is claimed as working.</p>
 
   <details class="status-group" open>
     <summary><h3>Verified live</h3></summary>
@@ -693,7 +736,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
     <summary><h3>Tested locally</h3></summary>
     <div class="status-grid">
       <div class="item">Reserve, spend, verdict and approval logic</div>
-      <div class="st tested">Tested locally (npm test, backend 80/80); fallback MCP reserve verified live</div>
+      <div class="st tested">Tested locally (npm test, backend 98/98); fallback MCP reserve verified live</div>
 
       <div class="item">Real Claude Code sessions against the local harness</div>
       <div class="st tested">Recorded locally: 5 short haiku sessions, fractions of a cent; 16 design-redo screens regenerated 2026-12-21 at desktop and phone widths</div>
@@ -808,6 +851,61 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
     for (var s = 0; s < steps.length; s++) sio.observe(steps[s]);
   } else {
     for (var t = 0; t < steps.length; t++) steps[t].classList.add('on');
+  }
+
+
+  // Playable fuse (sample): drag spend past the gate -> hook stop -> approve -> gate opens.
+  var playRange = document.getElementById('play-range');
+  if (playRange) {
+    var playBudget = 2, playApproved = false;
+    var el = function (id) { return document.getElementById(id); };
+    var money = function (n) { return '$' + n.toFixed(2); };
+    function playRender() {
+      var spent = Number(playRange.value);
+      var scale = 3.5, pct = function (n) { return (n / scale * 100) + '%'; };
+      var over = spent > playBudget;
+      el('play-budget').textContent = money(playBudget);
+      el('play-spent').textContent = money(spent);
+      el('play-ash').style.width = pct(Math.min(spent, playBudget));
+      el('play-past').style.left = pct(playBudget);
+      el('play-past').style.width = over ? pct(spent - playBudget) : '0';
+      el('play-cord').style.left = pct(spent);
+      el('play-cord').style.width = pct(Math.max(0, playBudget - spent));
+      el('play-gate').style.left = pct(playBudget);
+      el('play-gate').className = 'gate' + (over ? ' shut' : '');
+      el('play-ember').style.left = pct(spent);
+      el('play-ember').className = 'ember' + (over ? ' over' : '');
+      var chip = el('play-chip');
+      chip.className = 'chip ' + (over ? 'over' : 'within');
+      chip.textContent = over ? 'Over budget' : 'Within budget';
+      el('play-fuse').setAttribute('aria-label', 'Sample fuse: spent ' + money(spent) + ' of a ' + money(playBudget) + ' budget, ' + (over ? 'past the shut gate.' : 'before the gate.'));
+      el('play-approve').disabled = !(over && !playApproved);
+      var msg = el('play-msg');
+      if (over && !playApproved) {
+        el('play-status').textContent = 'Hook stop: the next tool call is denied. The agent asked for +$1.00 (sample) and waits — no agent tool can approve it.';
+        msg.hidden = false;
+        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied so no more money is spent. (Sample wording.)';
+      } else if (over && playApproved) {
+        el('play-status').textContent = 'Over the raised budget too. The hook stops the next tool call again; another human decision is needed. Reset to replay the sample.';
+        msg.hidden = false;
+        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied. (Sample wording.)';
+      } else if (playApproved) {
+        el('play-status').textContent = 'Approved +$1.00 (sample). Budget is now $3.00, the gate is open, and work resumes.';
+        msg.hidden = true;
+      } else {
+        el('play-status').textContent = 'Within budget. The next tool call is allowed. Drag past $2.00 to trip the gate.';
+        msg.hidden = true;
+      }
+    }
+    playRange.addEventListener('input', playRender);
+    el('play-approve').addEventListener('click', function () {
+      if (playApproved) return;
+      playApproved = true; playBudget = 3; playRender();
+    });
+    el('play-reset').addEventListener('click', function () {
+      playApproved = false; playBudget = 2; playRange.value = '1.4'; playRender();
+    });
+    playRender();
   }
 
   // Copy button: async clipboard API, textarea fallback for file:// and older browsers.

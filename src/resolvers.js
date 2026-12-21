@@ -317,7 +317,9 @@ export async function validate(args, deps) {
   let seen = null;
   try {
     const out = await mutate(deps, issueKey, (l) => {
-      if (!l.gateSeenAt) l.gateSeenAt = new Date().toISOString();
+      const ranAt = new Date().toISOString();
+      if (!l.gateSeenAt) l.gateSeenAt = ranAt;
+      l.gateLastSeenAt = ranAt; // every run, so the UI can say when the gate last ran
       syncOverBudget(l); // stamp the crossing if spend landed before this field existed
       seen = { verdict: verdict(l), spentUsd: l.spentUsd, budgetUsd: l.budgetUsd, issueKey, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
       if (seen.verdict === 'over') {

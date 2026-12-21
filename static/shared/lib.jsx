@@ -50,6 +50,7 @@ export function eventAmount(e) {
 // human deciding, and the amount, actor and time already identify the row.
 export function EventMeta({ e }) {
   const parts = [
+    (e.sample === true || /\(SAMPLE\)/i.test(String(e.model || '')) || String(e.requestId || '').startsWith('sample-')) ? 'SAMPLE' : null,
     e.model,
     e.who,
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
@@ -61,6 +62,24 @@ export function EventMeta({ e }) {
 
 export function Chip({ verdict }) {
   return <span className={`chip ${verdict}`}>{LABEL[verdict] || '—'}</span>;
+}
+
+// Seeded sample money must never read as real spend. The backend tracks
+// sampleSpendUsd/hasSampleSpend on every summary; events are the fallback
+// for payloads that predate the counter.
+export function hasSample(x) {
+  if (!x) return false;
+  if (x.hasSampleSpend === true || Number(x.sampleSpendUsd) > 0) return true;
+  return (x.events || []).some((e) => e.sample === true || /\(SAMPLE\)/i.test(String(e.model || '')) || String(e.requestId || '').startsWith('sample-'));
+}
+export function SampleBadge({ x, amount }) {
+  if (x && !hasSample(x)) return null;
+  const amt = amount ?? x?.sampleSpendUsd;
+  return (
+    <span className="tag sample" title="Seeded sample spend, not real agent cost">
+      Sample{Number(amt) > 0 ? ` ${usd(amt)}` : ''}
+    </span>
+  );
 }
 
 export async function copyText(text) {
@@ -197,6 +216,14 @@ export function gateText({ verdict, doneGate }) {
   }
   if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
   return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget. Done gate: not attached yet.';
+}
+
+// When the validator last actually ran. "Attached" alone would keep claiming
+// a gate forever after an admin detaches it; the last-run time is the honest
+// version of that claim.
+export function gateLastText(x) {
+  const at = x?.gateLastSeenAt || x?.gateSeenAt;
+  return at ? `Done gate last ran ${when(at)}.` : null;
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the

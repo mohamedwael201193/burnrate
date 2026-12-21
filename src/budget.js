@@ -24,9 +24,47 @@ export function increaseIdentityVerified(req) {
   return req.identityVerified !== false;
 }
 const MAX_EVENTS = 200;
-const MAX_SEEN = 300;
-const MAX_REQ = 400;
-const MAX_SESSIONS = 40;
+// Dedupe windows store short hashes (see dedupeKey), so they can hold far more
+// ids than the raw strings did: a retry is dropped while its id is among the
+// last 5,000 request ids / datapoint ids on the issue. Past that window a
+// replayed id would count again — that bound is stated in README Limitations,
+// not hidden behind a "never double counts" claim.
+export const MAX_SEEN = 5000;
+export const MAX_REQ = 5000;
+const MAX_SESSIONS = 40; // display totals only; source separation lives in sessionSrc
+// sessionId -> 'logs'|'metrics', kept apart from the display-capped sessions map
+// so evicting a session's totals never lets the other source recount it.
+// Bounded at 1,000 sessions per issue (oldest evicted, stated in Limitations).
+export const MAX_SESSION_SRC = 1000;
+
+// cyrb53: small deterministic hash, no Node/browser dependency (this module is
+// imported by the Custom UI too). 53 bits makes accidental collisions between
+// distinct request ids negligible at these window sizes.
+export function dedupeKey(id) {
+  const s = String(id ?? '');
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `h${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+}
+// A stored window may hold legacy raw ids (pre-hash ledgers) beside hashes:
+// check both so an upgrade never recounts an id already recorded raw.
+const seenHas = (list, id) => list.includes(id) || list.includes(dedupeKey(id));
+
+// Seeded sample spend is labelled at the source (scripts/seed-sample.mjs):
+// model "… (SAMPLE)", request ids "sample-…", session ids "sample-…".
+// Anything matching is sample money and must be badged as such in the UI.
+export function isSampleSpend(x) {
+  if (!x || typeof x !== 'object') return false;
+  return /\(SAMPLE\)/i.test(String(x.model || ''))
+    || String(x.requestId || '').startsWith('sample-')
+    || String(x.sessionId || '').startsWith('sample-');
+}
 const round = (n) => Math.round(n * 1e8) / 1e8;
 const now = () => new Date().toISOString();
 
@@ -59,16 +97,19 @@ export function emptyLedger(issueKey, budgetUsd = DEFAULT_BUDGET_USD) {
     unreservedUsd: 0, // cumulative spend that landed with no open reservation covering it
     tokens: 0,
     reservations: [], // {id, amountUsd, remainingUsd, who, status: open|consumed|released, at}
-    sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only)
+    sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only, capped)
+    sessionSrc: {}, // sessionId -> 'logs'|'metrics' (first source wins; outlives display eviction)
+    sampleSpendUsd: 0, // cumulative seeded SAMPLE spend included in spentUsd (labelled in UI)
     acc: {}, // "session|metric|type" -> cumulative high-water mark (cumulative temporality only)
-    reqSeen: [], // recent request_ids from api_request log events
-    seen: [], // recent datapoint ids → exporter retries never double count
+    reqSeen: [], // hashed recent request_ids from api_request log events (last MAX_REQ)
+    seen: [], // hashed recent datapoint ids (last MAX_SEEN) → exporter retries dedupe
     events: [],
     increaseRequests: [],
     resSeq: 0, // monotonic counters for res-N / inc-N ids
     incSeq: 0,
     updatedAt: null,
-    gateSeenAt: null, // set when workflow validator actually runs
+    gateSeenAt: null, // first time the workflow validator actually ran
+    gateLastSeenAt: null, // most recent validator run (proves it ran then, not that it is still attached)
     overBudgetAt: null, // set on the crossing into over-budget (drives one Jira comment), cleared when back within
     overBudgetCommentedAt: null,
   };
@@ -79,9 +120,17 @@ export function normalizeLedger(l, issueKey) {
   const base = emptyLedger(issueKey || l?.issueKey);
   if (!l || typeof l !== 'object') return base;
   const out = { ...base, ...l, issueKey: base.issueKey };
-  for (const k of ['budgetUsd', 'spentUsd', 'unreservedUsd', 'tokens']) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = base[k];
+  for (const k of ['budgetUsd', 'spentUsd', 'unreservedUsd', 'sampleSpendUsd', 'tokens']) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = base[k];
   for (const k of ['reservations', 'reqSeen', 'seen', 'events', 'increaseRequests']) if (!Array.isArray(out[k])) out[k] = [];
-  for (const k of ['sessions', 'acc']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  for (const k of ['sessions', 'sessionSrc', 'acc']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  // Legacy ledgers: derive session sources from the display map, and sample
+  // spend from any SAMPLE spend events still on the ledger.
+  for (const [sid, s] of Object.entries(out.sessions)) if (s && typeof s === 'object' && !out.sessionSrc[sid]) out.sessionSrc[sid] = s.src || 'metrics';
+  if (!out.sampleSpendUsd) {
+    out.sampleSpendUsd = round(out.events.filter((e) => e.kind === 'spend' && isSampleSpend(e)).reduce((sum, e) => sum + (Number.isFinite(e.deltaUsd) ? e.deltaUsd : 0), 0));
+  }
+  for (const k of ['gateSeenAt', 'gateLastSeenAt']) if (typeof out[k] !== 'string') out[k] = null;
+  if (!out.gateLastSeenAt && out.gateSeenAt) out.gateLastSeenAt = out.gateSeenAt;
   out.projectKey = projectKeyOf(out.issueKey); // derived, never trusted from storage
   for (const k of ['overBudgetAt', 'overBudgetCommentedAt']) if (typeof out[k] !== 'string') out[k] = null;
   return out;
@@ -111,18 +160,30 @@ export function syncOverBudget(l, at = now()) {
   return l.overBudgetAt;
 }
 
-// Burn-rate forecast from spend events: rate = event spend / elapsed days from the first
-// spend event to `at` (window floored at 1h so a burst cannot imply an infinite rate).
-// No spend events (or a zero rate) -> nulls, never a fabricated date. Already exhausted ->
-// daysToExhaustion 0 and projectedExhaustionAt = at.
+// Burn-rate forecast from spend events: rate = event spend / elapsed days from
+// the first spend event to `at`. A projection is only emitted when the record
+// can carry it: at least 3 spend events spanning at least 1 day and at least
+// $0.05 of spend. Below that (a one-minute burst, fractions of a cent) the
+// forecast is suppressed — nulls plus suppressed:'insufficient-data' — never
+// "burning $X a day, runs out in about 0 days" extrapolated from a burst.
+// Already exhausted is a fact, not a forecast: daysToExhaustion 0 only when
+// the data threshold is met; the verdict itself carries the over-budget state.
+export const FORECAST_MIN_EVENTS = 3;
+export const FORECAST_MIN_WINDOW_DAYS = 1;
+export const FORECAST_MIN_SPEND_USD = 0.05;
 export function forecastFromEvents(events, remainingUsd, at = now()) {
   const spends = (events || []).filter((e) => e.kind === 'spend' && Number.isFinite(e.deltaUsd) && e.deltaUsd > 0 && Number.isFinite(Date.parse(e.at)));
-  const none = { burnRateUsdPerDay: null, daysToExhaustion: null, projectedExhaustionAt: null, basedOnEvents: spends.length, windowDays: null };
-  if (!spends.length) return none;
-  const first = Math.min(...spends.map((e) => Date.parse(e.at)));
   const atMs = Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
-  const windowDays = Math.max((atMs - first) / 86400000, 1 / 24);
-  const rate = spends.reduce((s, e) => s + e.deltaUsd, 0) / windowDays;
+  const first = spends.length ? Math.min(...spends.map((e) => Date.parse(e.at))) : null;
+  const windowDays = first === null ? null : Math.max(0, (atMs - first) / 86400000);
+  const totalUsd = spends.reduce((s, e) => s + e.deltaUsd, 0);
+  const none = {
+    burnRateUsdPerDay: null, daysToExhaustion: null, projectedExhaustionAt: null,
+    basedOnEvents: spends.length, windowDays: windowDays === null ? null : round(windowDays),
+    suppressed: 'insufficient-data',
+  };
+  if (spends.length < FORECAST_MIN_EVENTS || windowDays < FORECAST_MIN_WINDOW_DAYS || totalUsd < FORECAST_MIN_SPEND_USD) return none;
+  const rate = totalUsd / windowDays;
   if (!(rate > 0)) return none;
   const remaining = Number.isFinite(remainingUsd) ? remainingUsd : 0;
   const days = remaining <= 0 ? 0 : remaining / rate;
@@ -132,6 +193,7 @@ export function forecastFromEvents(events, remainingUsd, at = now()) {
     projectedExhaustionAt: new Date(atMs + days * 86400000).toISOString(),
     basedOnEvents: spends.length,
     windowDays: round(windowDays),
+    suppressed: null,
   };
 }
 export function forecast(l, at = now()) {
@@ -161,8 +223,13 @@ export function summary(l, projectOpts = null) {
     overBudgetAt: l.overBudgetAt || null,
     sessions: Object.keys(l.sessions || {}).length,
     openReservations: (l.reservations || []).filter((r) => r.status === 'open').map((r) => ({ id: r.id, remainingUsd: r.remainingUsd })),
+    // 'attached' means the validator has run at least once; gateLastSeenAt is
+    // when it last ran. Neither proves it is still attached to the workflow.
     doneGate: l.gateSeenAt ? 'attached' : 'not-attached',
     gateSeenAt: l.gateSeenAt || null,
+    gateLastSeenAt: l.gateLastSeenAt || l.gateSeenAt || null,
+    sampleSpendUsd: round(l.sampleSpendUsd || 0),
+    hasSampleSpend: (l.sampleSpendUsd || 0) > 0,
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
     updatedAt: l.updatedAt,
     // Project-cap fields only when cap info was supplied (see projectCapInfo):
@@ -289,25 +356,36 @@ function consumeReservations(l, usd) {
 // delta: value is added. cumulative: only growth over the per-(session,metric,type) high-water mark is added.
 export function applyPoints(l, points, at = now()) {
   expireReservations(l, at);
-  let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null, mUnreserved = 0, dUnreserved = 0;
+  let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null, mUnreserved = 0, dUnreserved = 0, dSample = 0, mSample = 0;
   let reservedPool = reservedUsd(l); // spend beyond open reservations is flagged unreserved
   const flagUnreserved = (usd) => { const covered = Math.min(reservedPool, usd); reservedPool = round(reservedPool - covered); const un = round(usd - covered); dUnreserved = round(dUnreserved + un); return un; };
   l.reqSeen = l.reqSeen || [];
+  l.seen = l.seen || [];
+  l.sessions = l.sessions || {};
+  l.sessionSrc = l.sessionSrc || {};
+  for (const [sid, sess] of Object.entries(l.sessions)) if (!l.sessionSrc[sid] && sess && typeof sess === 'object') l.sessionSrc[sid] = sess.src || 'metrics';
   for (const p of points) {
-    const s = (l.sessions[p.sessionId] = l.sessions[p.sessionId] || { costUsd: 0, tokens: 0, model: null, at, src: p.source || 'metrics' });
-    // A session is fed by ONE source (first seen wins) so enabling both exporters never double counts.
-    if ((s.src || 'metrics') !== (p.source || 'metrics')) { skipped++; continue; }
+    const source = p.source || 'metrics';
+    // A session is fed by ONE source (first seen wins) so enabling both exporters
+    // never double counts. The source map outlives the display-capped sessions
+    // map, so evicting a session's totals cannot let the other source recount it.
+    const knownSrc = l.sessionSrc[p.sessionId];
+    if (knownSrc && knownSrc !== source) { skipped++; continue; }
+    if (!knownSrc) l.sessionSrc[p.sessionId] = source;
+    const s = (l.sessions[p.sessionId] = l.sessions[p.sessionId] || { costUsd: 0, tokens: 0, model: null, at, src: source });
     let incUsd = 0, incTok = 0;
     if (p.source === 'logs') {
-      if (l.reqSeen.includes(p.requestId)) { dups++; continue; }
-      l.reqSeen = [...l.reqSeen, p.requestId].slice(-MAX_REQ);
+      if (seenHas(l.reqSeen, p.requestId)) { dups++; continue; }
+      l.reqSeen.push(dedupeKey(p.requestId));
       incUsd = Number.isFinite(p.costUsd) ? Math.max(0, p.costUsd) : 0; // NaN must never poison spentUsd
       incTok = Number.isFinite(p.tokens) ? Math.max(0, p.tokens) : 0;
+      const sample = isSampleSpend(p);
+      if (sample) dSample = round(dSample + incUsd);
       // One spend event per api_request (exact, with request id).
-      if (incUsd > 0 || incTok > 0) { const unreservedUsd = flagUnreserved(incUsd); pushEvent(l, { at, kind: 'spend', requestId: p.requestId, model: p.model || null, deltaUsd: round(incUsd), unreservedUsd, unreserved: unreservedUsd > 0, deltaTokens: incTok, spentUsd: round(l.spentUsd + dUsd + incUsd) }); }
+      if (incUsd > 0 || incTok > 0) { const unreservedUsd = flagUnreserved(incUsd); pushEvent(l, { at, kind: 'spend', requestId: p.requestId, model: p.model || null, sample, deltaUsd: round(incUsd), unreservedUsd, unreserved: unreservedUsd > 0, deltaTokens: incTok, spentUsd: round(l.spentUsd + dUsd + incUsd) }); }
     } else {
       const id = [p.sessionId, p.metric, p.type, p.startNano, p.timeNano, p.value].join('|');
-      if (p.timeNano && (l.seen || []).includes(id)) { dups++; continue; }
+      if (p.timeNano && seenHas(l.seen, id)) { dups++; continue; }
       let inc;
       if (p.temporality === 'cumulative') {
         const k = `${p.sessionId}|${p.metric}|${p.type}`;
@@ -317,8 +395,8 @@ export function applyPoints(l, points, at = now()) {
       } else {
         inc = Number.isFinite(p.value) ? Math.max(0, p.value) : 0;
       }
-      if (p.timeNano) l.seen = [...(l.seen || []), id].slice(-MAX_SEEN);
-      if (p.metric === 'cost') { incUsd = inc; mUsd += inc; mUnreserved = round(mUnreserved + flagUnreserved(inc)); } else { incTok = inc; mTok += inc; }
+      if (p.timeNano) l.seen.push(dedupeKey(id));
+      if (p.metric === 'cost') { incUsd = inc; mUsd += inc; mUnreserved = round(mUnreserved + flagUnreserved(inc)); if (isSampleSpend(p)) mSample = round(mSample + inc); } else { incTok = inc; mTok += inc; }
       if (p.model && !mModel) mModel = p.model;
     }
     if (p.model) s.model = p.model;
@@ -328,19 +406,24 @@ export function applyPoints(l, points, at = now()) {
     dUsd += incUsd;
     dTok += incTok;
   }
+  if (l.reqSeen.length > MAX_REQ) l.reqSeen = l.reqSeen.slice(-MAX_REQ);
+  if (l.seen.length > MAX_SEEN) l.seen = l.seen.slice(-MAX_SEEN);
+  const srcKeys = Object.keys(l.sessionSrc);
+  if (srcKeys.length > MAX_SESSION_SRC) for (const k of srcKeys.slice(0, srcKeys.length - MAX_SESSION_SRC)) delete l.sessionSrc[k];
   const keys = Object.keys(l.sessions);
   if (keys.length > MAX_SESSIONS) for (const k of keys.sort((a, b) => l.sessions[a].at.localeCompare(l.sessions[b].at)).slice(0, keys.length - MAX_SESSIONS)) delete l.sessions[k];
   dUsd = round(dUsd);
   l.spentUsd = round(l.spentUsd + dUsd);
+  l.sampleSpendUsd = round((l.sampleSpendUsd || 0) + dSample + mSample);
   l.unreservedUsd = round((l.unreservedUsd || 0) + dUnreserved);
   l.tokens += dTok;
   l.updatedAt = at;
   if (dUsd > 0) consumeReservations(l, dUsd);
   // Metrics carry no per-request identity: one aggregated event per batch.
-  if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), unreservedUsd: mUnreserved, unreserved: mUnreserved > 0, deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
+  if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), sample: mSample > 0, unreservedUsd: mUnreserved, unreserved: mUnreserved > 0, deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
   const wasOver = Boolean(l.overBudgetAt);
   syncOverBudget(l, at);
-  return { deltaUsd: dUsd, unreservedUsd: dUnreserved, deltaTokens: dTok, duplicates: dups, skippedOtherSource: skipped, crossedOverBudget: !wasOver && Boolean(l.overBudgetAt) };
+  return { deltaUsd: dUsd, sampleDeltaUsd: round(dSample + mSample), unreservedUsd: dUnreserved, deltaTokens: dTok, duplicates: dups, skippedOtherSource: skipped, crossedOverBudget: !wasOver && Boolean(l.overBudgetAt) };
 }
 
 // Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
@@ -483,7 +566,7 @@ export function projectTotals(ledgers, caps = {}, at = now()) {
       overCap: capUsd !== null && spentUsd > capUsd,
       pendingIncreases: rows.reduce((s, l) => s + (l.increaseRequests || []).filter((r) => r.status === 'pending').length, 0),
       forecast: capUsd === null
-        ? { burnRateUsdPerDay: null, daysToExhaustion: null, projectedExhaustionAt: null, basedOnEvents: 0, windowDays: null }
+        ? { burnRateUsdPerDay: null, daysToExhaustion: null, projectedExhaustionAt: null, basedOnEvents: 0, windowDays: null, suppressed: 'insufficient-data' }
         : forecastFromEvents(rows.flatMap((l) => l.events || []), remainingUsd, at),
     };
   });
@@ -495,7 +578,7 @@ const csvCell = (v) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export function exportCsv(rows) {
-  const cols = ['issueKey', 'projectKey', 'title', 'status', 'budgetUsd', 'spentUsd', 'reservedUsd', 'unreservedUsd', 'remainingUsd', 'tokens', 'verdict', 'pctUsed', 'alert80', 'pendingIncreases', 'updatedAt'];
+  const cols = ['issueKey', 'projectKey', 'title', 'status', 'budgetUsd', 'spentUsd', 'reservedUsd', 'unreservedUsd', 'remainingUsd', 'tokens', 'verdict', 'pctUsed', 'alert80', 'pendingIncreases', 'updatedAt', 'sampleSpendUsd'];
   const lines = [cols.join(',')];
   for (const r of rows || []) {
     const s = r && Array.isArray(r.events) && Array.isArray(r.increaseRequests) ? summary(r) : r; // ledger -> summary; summary row as-is

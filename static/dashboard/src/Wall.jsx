@@ -1,5 +1,5 @@
 import React from 'react';
-import { Fuse, Ruler, pctText, usd } from '../../shared/lib.jsx';
+import { Fuse, Ruler, SampleBadge, pctText, usd } from '../../shared/lib.jsx';
 
 // The wall: a ruler and a stack of lanes with no vertical gap, so the gate posts form one continuous barrier.
 // `after` (the dock on phones) goes directly beneath the focal lane.
@@ -15,6 +15,7 @@ export default function Wall({ rows, onOpen, after }) {
               <li className={`lane${focal ? ' focal' : ''}`} onClick={() => onOpen(x.issueKey)}>
                 <span className="lane-label">
                   <button type="button" className="lane-key mono">{x.issueKey}</button>
+                  <SampleBadge x={x} />
                   {x.title && <span className="lane-title">{x.title}</span>}
                 </span>
                 <span className="lane-field"><Fuse {...x} size={focal ? 'focal' : 'row'} i={i} /></span>

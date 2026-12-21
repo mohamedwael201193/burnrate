@@ -368,10 +368,11 @@ test('projectKey, alert80, forecast, CSV export data', () => {
   const f = emptyLedger('BURN-3', 5);
   const pt = (id) => ({ source: 'logs', sessionId: 's', requestId: id, costUsd: 1, tokens: 1, model: 'm' });
   applyPoints(f, [pt('a')], '2026-01-01T00:00:00Z');
-  applyPoints(f, [pt('b')], '2026-01-02T00:00:00Z');
-  const fc = forecast(f, '2026-01-02T00:00:00Z'); // $2 over 1 day, $3 left
+  applyPoints(f, [pt('b')], '2026-01-01T12:00:00Z');
+  applyPoints(f, [pt('c')], '2026-01-02T00:00:00Z');
+  const fc = forecast(f, '2026-01-02T00:00:00Z'); // $3 over 1 day, $2 left
   assert.deepEqual([fc.burnRateUsdPerDay, fc.daysToExhaustion, fc.projectedExhaustionAt, fc.basedOnEvents],
-    [2, 1.5, '2026-01-03T12:00:00.000Z', 2]);
+    [3, 0.66666667, '2026-01-02T16:00:00.000Z', 3]);
   assert.equal(forecast(emptyLedger('BURN-4', 5)).projectedExhaustionAt, null); // no events, no fabricated date
 
   const csv = exportCsv([{ ...summary(l), title: 'Fix "a", b', status: 'In Progress' }, emptyLedger('BURN-9', 5)]);

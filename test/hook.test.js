@@ -20,15 +20,26 @@ const rpcReply = (summary) => ({
 const OVER = { issueKey: 'BURN-3', budgetUsd: 5, spentUsd: 5.63, reservedUsd: 0, remainingUsd: -0.63, verdict: 'over' };
 const WITHIN = { issueKey: 'BURN-3', budgetUsd: 5, spentUsd: 2.4, reservedUsd: 0.6, remainingUsd: 2, verdict: 'within' };
 
-test('allowlist: get-budget and request-increase pass under every naming, nothing else does', () => {
+test('allowlist: exact server names only — substring and bare names do not bypass', () => {
   for (const name of [
-    'get-budget', 'get_budget', 'request-increase', 'request_increase',
     'mcp__burnrate__get_budget', 'mcp__burnrate__get-budget',
     'mcp__burnrate-backup__request_increase', 'mcp__atlassian__request-increase',
+    'mcp__rovo__get-budget',
   ]) assert.equal(isAllowlistedTool(name), true, name);
-  for (const name of ['Bash', 'Edit', 'mcp__burnrate__reserve_budget', 'mcp__burnrate__spend_report', 'mcp__burnrate__release_budget', '', undefined]) {
+  for (const name of [
+    'Bash', 'Edit', 'mcp__burnrate__reserve_budget', 'mcp__burnrate__spend_report',
+    'mcp__burnrate__release_budget', '', undefined,
+    // The blind-judge bypasses: substring server names and bare tool names.
+    'mcp__burnrate-evil__get_budget', 'mcp__evil-burnrate__request_increase',
+    'mcp__atlassianx__get_budget', 'mcp__rovo2__get_budget', 'mcp__myburnrate__get_budget',
+    'get_budget', 'get-budget', 'request_increase', 'request-increase',
+    'mcp__burnrate__extra__get_budget', 'burnrate__get_budget',
+  ]) {
     assert.equal(isAllowlistedTool(name), false, String(name));
   }
+  // A custom registration name passes only when named exactly.
+  assert.equal(isAllowlistedTool('mcp__team-budget__get_budget', 'team-budget'), true);
+  assert.equal(isAllowlistedTool('mcp__team-budget-evil__get_budget', 'team-budget'), false);
 });
 
 test('fail-closed is the default and configurable', () => {

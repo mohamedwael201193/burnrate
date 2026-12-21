@@ -121,15 +121,17 @@ function Status({ err, hasData, at }) {
 }
 
 function Setup({ d, refresh }) {
-  const spent = (d.events || []).some((e) => e.kind === 'spend');
+  const spent = (d.events || []).some((e) => e.kind === 'spend' && !e.sample);
   const gate = d.ledgers.some((x) => x.doneGate === 'attached');
+  const gateLast = d.ledgers.map((x) => x.gateLastSeenAt || x.gateSeenAt).filter(Boolean).sort().at(-1);
   return (
     <>
       <header className="page-head">
         <h1>Connect Claude Code</h1>
         <p>
           Set the issue key per terminal session (<span className="mono">burnrate.issue</span>). Every real API request then lands on that
-          ticket as spend. No sample data is ever generated.
+          ticket as spend. Sample spend only exists if an admin seeds it with <span className="mono">scripts/seed-sample.mjs</span>,
+          and it is badged SAMPLE wherever it appears.
         </p>
       </header>
       <div className="setup">
@@ -141,7 +143,7 @@ function Setup({ d, refresh }) {
             <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
           </Step>
           <Step n="3" title="Gate attached" done={gate}>
-            <p className="muted">{gate ? 'A ledger reports the validator attached to Done.' : 'Ticks when the Burnrate validator on Done has run at least once.'}</p>
+            <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once.'}</p>
           </Step>
         </ol>
         <IsoGate />

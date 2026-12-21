@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BurnCurve, Chip, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, Slip, Stage, eventAmount, gateText, pctText, plural, slipRows, sourceTag, usd, when } from '../../shared/lib.jsx';
+import { BurnCurve, Chip, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, Slip, Stage, eventAmount, gateLastText, gateText, pctText, plural, slipRows, sourceTag, usd, when } from '../../shared/lib.jsx';
 import { useMedia } from '../../shared/motion.jsx';
 import { byUse, openIssue, sum, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
@@ -44,7 +44,7 @@ export default function Issues({ d, at, stale, selected, select, refresh }) {
           {flat.map((r, i) => (r.head ? <li key={r.head} className="group">{r.head}</li> : (
             <li key={r.x.issueKey} className={r.x.issueKey === current?.issueKey ? 'on' : ''}>
               <button type="button" onClick={() => pick(r.x.issueKey)} aria-expanded={inline ? r.x.issueKey === current?.issueKey : undefined} aria-current={!inline && r.x.issueKey === current?.issueKey ? 'true' : undefined}>
-                <span className="list-top"><span className="mono b">{r.x.issueKey}</span><span className={`num b ${r.x.verdict}`}>{pctText(r.x)}</span></span>
+                <span className="list-top"><span className="mono b">{r.x.issueKey}</span><SampleBadge x={r.x} /><span className={`num b ${r.x.verdict}`}>{pctText(r.x)}</span></span>
                 <span className="list-title">{r.x.title}</span>
                 {r.x.pendingIncreases > 0 && <span className="wait">{plural(r.x.pendingIncreases, 'increase request')} waiting</span>}
                 <Fuse {...r.x} size="sm" i={i} />
@@ -72,10 +72,10 @@ function Detail({ x, d, tag, refresh, pin, heading }) {
       <Stage tag={tag} beam={x.verdict === 'over' && !receipt}>
         <header className="stage-head">
           {heading && <h2>{x.title || x.issueKey}</h2>}
-          <p className="detail-key"><span className="mono">{x.issueKey}{x.status ? `, ${x.status}` : ''}</span><Chip verdict={x.verdict} /></p>
+          <p className="detail-key"><span className="mono">{x.issueKey}{x.status ? `, ${x.status}` : ''}</span><SampleBadge x={x} /><Chip verdict={x.verdict} /></p>
         </header>
         <div><Ruler /><Fuse {...x} size="lg" /></div>
-        <p>{gateText(x)}</p>
+        <p>{gateText(x)}{gateLastText(x) ? ` ${gateLastText(x)}` : ''}</p>
         <dl className="facts num">
           <div><dt>Spent</dt><dd><Num value={x.spentUsd} fmt={usd} /></dd></div>
           <div><dt>Budget</dt><dd><Num value={x.budgetUsd} fmt={usd} /></dd></div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Fuse, Glyph, KIND, KIND_GLYPH, Ruler, Seismo, Slip, Stage, clock, slipRows, sourceTag } from '../../shared/lib.jsx';
+import { Fuse, Glyph, KIND, KIND_GLYPH, Ruler, SampleBadge, Seismo, Slip, Stage, clock, slipRows, sourceTag } from '../../shared/lib.jsx';
 import { useMedia } from '../../shared/motion.jsx';
 import { byUse, decisions, focalKey, headline, KeyLink, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
@@ -15,6 +15,7 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
   const rows = byUse(d.ledgers);
   const tag = sourceTag(at, stale);
 
+  const [sample, setSample] = useState(false);
   if (!rows.length) {
     return (
       <Stage tag={tag} className="empty">
@@ -22,7 +23,13 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
         <p className="muted">Set a budget on an issue, then connect Claude Code.</p>
         <div><Ruler /><Fuse budgetUsd={0} spentUsd={0} size="focal" /></div>
         <p className="muted">Budget set, then reserved by the agent, then real spend, then the Done gate, then a person approves.</p>
-        <p><button type="button" className="btn primary" onClick={goSetup}>Connect Claude Code</button></p>
+        <p>
+          <button type="button" className="btn primary" onClick={goSetup}>Connect Claude Code</button>{' '}
+          <button type="button" className="btn" aria-expanded={sample} onClick={() => setSample(!sample)}>
+            {sample ? 'Hide sample' : 'Load sample'}
+          </button>
+        </p>
+        {sample && <SamplePreview />}
       </Stage>
     );
   }
@@ -106,5 +113,24 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
         </section>
       </div>
     </>
+  );
+}
+
+
+// One-click labelled sample for a cold install: the same three-issue scenario
+// scripts/seed-sample.mjs seeds ($2.00/$2.37/+$1.00 over, $5.00/$1.84 within,
+// $1.00/$0.62 within), rendered locally. Preview only — nothing is written to
+// Jira or the ledger; seeding real issues stays an explicit admin script run.
+const SAMPLE_ROWS = [
+  { issueKey: 'BURN-1', title: 'Sample: over budget, +$1.00 increase pending', budgetUsd: 2, spentUsd: 2.37, reservedUsd: 0, verdict: 'over', sampleSpendUsd: 2.37, hasSampleSpend: true },
+  { issueKey: 'BURN-2', title: 'Sample: within budget', budgetUsd: 5, spentUsd: 1.84, reservedUsd: 0, verdict: 'within', sampleSpendUsd: 1.84, hasSampleSpend: true },
+  { issueKey: 'BURN-3', title: 'Sample: within budget', budgetUsd: 1, spentUsd: 0.62, reservedUsd: 0, verdict: 'within', sampleSpendUsd: 0.62, hasSampleSpend: true },
+];
+function SamplePreview() {
+  return (
+    <div>
+      <p><SampleBadge amount={4.83} /> <span className="muted">Sample preview — not recorded spend, nothing written. Expected: BURN-1 over its $2.00 budget at $2.37 with a +$1.00 request pending; BURN-2 $1.84 of $5.00; BURN-3 $0.62 of $1.00. To seed these numbers onto real issues, an admin runs scripts/seed-sample.mjs.</span></p>
+      <Wall rows={SAMPLE_ROWS} onOpen={() => {}} />
+    </div>
   );
 }

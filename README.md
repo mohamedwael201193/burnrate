@@ -2,11 +2,11 @@
 
 **The agent is stopped by a hook before its next tool call when its Jira issue is over its AI budget.** Sample: a $2.00 budget, $2.37 spent — the Claude Code `PreToolUse` hook checks the issue ledger and blocks the next tool until a person approves more in the Burnrate panel. Real OpenTelemetry cost lands on the ticket, the agent reserves through MCP before expensive work, and a workflow validator also refuses Done while over budget.
 
-> **Honest state:** hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done and Done refusal + human raise + Done pass verified live in Jira 2026-12-21 (budget cut to $0.001, Done refused, human raised budget, Done passed); external MCP tools enabled in Atlassian Admin; install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 80/80 (`npm test`). Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. Still pending: `rovo:mcp` OAuth call.
+> **Honest state:** hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done and Done refusal + human raise + Done pass verified live in Jira 2026-12-21 (budget cut to $0.001, Done refused, human raised budget, Done passed); external MCP tools enabled in Atlassian Admin; install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 98/98 (`npm test`). Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. Still pending: `rovo:mcp` OAuth call.
 
 ## Status
 
-Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; the sample scenario used in these docs is $2.00 budget / $2.37 spent / +$1.00 request), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done, Done refusal + human raise + Done pass verified live in Jira 2026-12-21, hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`), external MCP enabled, install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed, backend tests 80/80, design-redo screens regenerated (16 screens in `.build/screens/`). Pending: live `rovo:mcp` OAuth call, demo video YouTube upload.
+Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; the sample scenario used in these docs is $2.00 budget / $2.37 spent / +$1.00 request), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done, Done refusal + human raise + Done pass verified live in Jira 2026-12-21, hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`), external MCP enabled, install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed, backend tests 98/98, design-redo screens regenerated (16 screens in `.build/screens/`). Pending: live `rovo:mcp` OAuth call, demo video YouTube upload.
 
 "Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
 
@@ -14,15 +14,15 @@ Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real
 |---|---|---|---|
 | `PreToolUse` hook blocks the agent's next tool call while the issue is over budget | `hooks/burnrate-hook.mjs` | Live 2026-12-21T20:33:20Z: BURN-1 budget $0.001, spent $0.00449301, PreToolUse Bash payload returned `permissionDecision: deny` JSON (`.build/HOOK-DENY-LIVE.md`, `.build/hook-deny-live.json`) | verified live |
 | Real Claude Code `api_request` logs parse (`cost_usd`, `request_id`, issue key) | `src/otel.js` `parseOtlpLogs` | `npm test` on `test/fixtures/otlp-real-logs.json`, captured from a local Claude Code run | tested locally |
-| Retries never double count | `src/budget.js` `applyPoints` | `npm test` | tested locally |
+| Exporter retries dedupe within the last 5,000 request/datapoint ids per issue (hashed window) | `src/budget.js` `applyPoints` | `npm test` incl. retry-after-401-requests probe | tested locally |
 | Metrics honour delta and cumulative temporality | `src/otel.js`, `src/budget.js` | `npm test` | tested locally |
-| Logs and metrics for one session never double count | `src/budget.js` `applyPoints` | `npm test` | tested locally |
+| Logs and metrics for one session do not double count (first source wins; source memory outlives display eviction, bounded at 1,000 sessions/issue) | `src/budget.js` `applyPoints` | `npm test` incl. session-eviction replay probe | tested locally |
 | Reserve refuses amounts above the unreserved remainder; spend consumes reservations; release works | `src/budget.js` `reserve`, `release` | `npm test` | tested locally |
 | Verdict is `within`, `at-risk` or `over` | `src/budget.js` `verdict` | `npm test` | tested locally |
 | Ingest and MCP fallback fail closed without the correct secret | `src/ingest.js` `checkSecret` | `npm test` | tested locally |
 | Agent tools include no approve tool | `src/mcp.js` `TOOLS`; `manifest.yml` `rovo:mcp` | `npm test` checks the fallback list; the `rovo:mcp` list was read from `manifest.yml` | tested locally |
 | Human approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
-| Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` (80/80) with a stubbed Jira permission answer; budget cut to $0.001 and human raise done in the live panel 2026-12-21 | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` (98/98) with a stubbed Jira permission answer; budget cut to $0.001 and human raise done in the live panel 2026-12-21 | set-budget/raise verified live; approve-request click tested locally |
 | `rovo:mcp` tools check the caller: reads need Browse, writes need Edit Issues; a refusal reveals nothing about the issue | `src/resolvers.js` `runAction` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
 | Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | Live in Jira 2026-12-21: budget $0.001 vs spent $0.0045, Done refused with Burnrate message; budget raised to $5 by human, Done passed | verified live |
 | Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | attached + refusal verified on burnrate.atlassian.net, 2026-12-21 | verified live |
@@ -87,7 +87,7 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
 
    - The UI build is required: `static/*/dist` is not in the repo.
    - App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c.
-   - **Install link: https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira — generated once 2026-12-21, do not regenerate (regenerating invalidates it). Production build verified installing on fresh demo site one-atlas-x0t0v.atlassian.net via Forge CLI; signed-link click-through done: showed already-installed.
+   - **Install link: https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira — generated once 2026-12-21, do not regenerate (regenerating invalidates it). Fresh-site install on one-atlas-x0t0v.atlassian.net via Forge CLI was verified 2026-12-21; signed-link click-through showed already-installed. Environment, plainly: burnrate.atlassian.net runs the **development** environment and the deployed build predates current HEAD; a production-environment deploy of current HEAD plus a production sharing install link are still pending, so do not read the link above as a production install link.
 
 2. **Set the shared secret.** Without it, both webtriggers return 503.
 
@@ -174,7 +174,7 @@ burnrateRemainingUsd < 0
 | `node scripts/screens.mjs` | Dev-only screenshots of the local recording. Needs playwright-core and Chromium in `$PW_DIR`. | no |
 | `node scripts/otlp-capture.mjs [dir] [port]` | Local OTLP receiver that writes each POST body to a fixture file (default port 4318) | no |
 
-`npm test` runs without `npm ci`. Backend tests: 80/80 passing (2026-12-21).
+`npm test` runs without `npm ci`. Backend tests: 98/98 passing (2026-12-21).
 
 ## Architecture and file map
 
@@ -188,7 +188,9 @@ burnrateRemainingUsd < 0
 | `src/ingest.js` | Webtrigger handlers and the shared-secret check |
 | `src/mcp.js` | Stateless MCP JSON-RPC handler for the fallback endpoint |
 | `static/issue-panel`, `static/dashboard`, `static/shared` | Custom UI sources (built by `npm run build:ui`) |
-| `scripts/` | Dev only: `local-harness.mjs`, `record-local.mjs`, `screens.mjs`, `otlp-capture.mjs` |
+| `hooks/burnrate-hook.mjs` | Claude Code `PreToolUse` hook: exact-match allowlist, fail-closed budget check |
+| `src/transact.js` | Per-issue ledger transactions: in-process chain + cross-instance KVS lock |
+| `scripts/` | Dev only: `local-harness.mjs`, `record-local.mjs`, `screens.mjs`, `otlp-capture.mjs`, `seed-sample.mjs` (labelled sample), `rogue-agent-drill.mjs` |
 | `test/*.test.js`, `test/fixtures/` | Tests and redacted captured Claude Code payloads |
 | `.build/VERIFIED.md`, `.build/KILLGATE.md` | Live-doc checks and the runbook for the first live run |
 
@@ -199,6 +201,8 @@ burnrateRemainingUsd < 0
 **Not stored:** prompts, responses, code, or file contents. The parser reads only the fields named in `src/otel.js`. Account and email attributes in Claude Code telemetry are not read. The test fixtures have those values redacted.
 
 **Shared secret.** `BURNRATE_SECRET` is a Forge encrypted variable. Requests send it as `x-burnrate-secret` or as a Bearer token. It is compared as hashes in constant time. With no secret set, the endpoints fail closed (503). A wrong secret gets 401. The webtrigger URLs are public. The secret is the only check on them, and anyone with it can post spend to any issue key on that site.
+
+**Trust model, plainly.** Spend is *agent-reported telemetry, secret-authenticated* — not unforgeable metering. Claude Code reports `cost_usd`; the shared secret proves the reporter holds the secret, not that the number is true. Anyone holding the secret (which lives in the agent's own environment for the hook and telemetry) can post spend to any issue key, and the hook is opt-in local config: remove it, or set `BURNRATE_FAIL_CLOSED=false`, and the stop is gone, leaving after-the-fact unreserved-spend flagging. What Burnrate guarantees is narrower and real: once spend is on the ledger, the hook denies the next tool call, Done is refused, and no agent tool can approve more — a person must. Unreserved spend (no reservation covering it) is flagged, never silently accepted as reserved.
 
 **Egress.** `manifest.yml` declares no `permissions.external`, so the app makes no outbound requests.
 
@@ -213,16 +217,23 @@ Spend that lands with no open reservation covering it is flagged: per-event `unr
 
 ## Limitations
 
-- **Lost updates.** Each issue's ledger is one KVS key, updated by read-modify-write. Two writers on the same issue at the same time can lose an update. One agent session per ticket is the assumed use.
+- **Concurrency.** Ledger writes are serialized per issue (`src/transact.js`: in-process chain + cross-instance KVS create-if-absent lock with logical expiry). Residual races remain around expired-lock takeover (documented in that file); strict mutual exclusion would need conditional KVS entities. One agent session per ticket is still the assumed use.
 - **Reservations are advisory, and the hook is a checkpoint, not a guarantee.** Real spend arrives after the fact and budget updates arrive on the telemetry export interval, so an issue can go past its budget before the hook or the Done validator sees the cost. The hook blocks the next tool call once the ledger shows over budget; it does not undo cost already incurred.
 - **Validator attach is manual.** An admin must attach the validator to the Done transition in the workflow editor. No REST attach is documented, and an earlier REST attempt is reported to fail on the forum.
 - **External MCP is off by default** until an admin enables it on a site; it is enabled on burnrate.atlassian.net (2026-12-21). The `rovo:mcp` OAuth call itself is still pending.
 - **`rovo:mcp` is Preview.**
 - **The fallback MCP endpoint has no Jira user.** The shared secret is its only check, so whoever holds it can read and reserve on any issue key. The `rovo:mcp` path checks Jira permissions.
 - **Jira only.** Jira plus Confluence `rovo:mcp` installs hit open forum bugs (46161, and related 103670 and 104088). Keep the install Jira only.
-- **`app.rovo` metadata.** The docs require it from 2027-01-05, but the manifest schema in Forge CLI 16.2.0 does not list it, so `forge lint` may reject it.
+- **`app.rovo` metadata.** `manifest.yml` includes the `app.rovo` block (required from 2027-01-05). Whether `forge lint` in CLI 16.2.0 accepts it has not been verified in this environment; check before a production deploy.
 - **Runtime.** `manifest.yml` sets `nodejs24.x`. `forge lint` must confirm it.
 - **Webtrigger size limits** are not stated in the docs. Payloads seen so far are about 1 to 8 KB.
+
+- **Dedupe and session bounds.** Retries dedupe within the last 5,000 hashed request ids and 5,000 datapoint ids per issue; a replay older than that window would count again. Session source separation (logs vs metrics) is remembered for the last 1,000 sessions per issue. Cumulative-metric high-water marks (`acc`) are not pruned, so a very long-lived issue's ledger grows.
+- **Forecast suppression.** No burn-rate projection is shown until there are at least 3 spend events spanning at least 1 day and at least $0.05 of spend (`suppressed: 'insufficient-data'`); a one-minute burst never becomes "runs out in about 0 days".
+- **Sample spend.** Seeded sample spend (scripts/seed-sample.mjs) is tracked as `sampleSpendUsd`, badged SAMPLE in the panel and dashboard, and included in totals/verdict until removed — it is labelled, not excluded. The dashboard empty state also has a one-click labelled sample *preview* that writes nothing.
+- **Validator scope.** The Done validator checks the issue budget only, not the project cap, and fails open when Burnrate itself errors (an outage must not freeze Jira). `gateLastSeenAt` records when it last ran; "attached" means it has run, not proof it is still attached.
+- **Project cap races.** Reserve/approve enforce the cap per issue transaction; two issues reserving concurrently can jointly pass it, and ingest spend is recorded even past the cap (the hook then stops further tool calls). Dashboard project totals count only issues the viewer can browse.
+- **Hook allowlist.** Only exact server names pass unchecked (`burnrate`, `burnrate-backup`, `atlassian`, `rovo`, or `BURNRATE_MCP_SERVER` set to your exact registration name). Substring lookalikes such as `mcp__burnrate-evil__get_budget` and bare `get_budget` are checked like any other tool.
 
 ## Use of AI tools
 

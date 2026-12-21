@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, ShimBanner, Slip, Stage,
-  eventAmount, gateText, pctText, slipRows, sourceTag, usd, when,
+  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage,
+  eventAmount, gateLastText, gateText, pctText, slipRows, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
 
 const SHORT = 5;
@@ -108,6 +108,7 @@ export default function Panel() {
       <ShimBanner />
       <header className="head">
         <h2>AI budget</h2>
+        <SampleBadge x={l} />
         <Chip verdict={l.verdict} />
       </header>
       {err && <p className="err" role="alert">Burnrate could not refresh: {err} <button type="button" className="link" onClick={load}>Retry</button></p>}
@@ -124,6 +125,7 @@ export default function Panel() {
           <Fuse {...l} size="lg" />
         </div>
         <p className="consequence" role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}</p>
+        {gateLastText(l) && <p className="muted">{gateLastText(l)}</p>}
 
         {slip ? (
           <div className="receipt">
