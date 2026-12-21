@@ -35,6 +35,7 @@ export const KIND = {
   reject: 'Rejected',
   budget: 'Budget set',
   expire: 'Reservation expired',
+  'sample-clear': 'Sample cleared',
 };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -137,24 +138,41 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
     'export OTEL_EXPORTER_OTLP_PROTOCOL=http/json',
     `export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="${ingest}"`,
     `export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="${ingest}"`,
-    'export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=<BURNRATE_SECRET>"',
+    'export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=<install secret from Setup>"',
     `export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=${issueKey || 'PROJ-123'}"`,
   ].join('\n');
+  const hookEnv = [
+    `export BURNRATE_MCP_URL="${mcpUrl || PH_MCP}"`,
+    'export BURNRATE_SECRET="<install secret from Setup>"',
+    `export BURNRATE_ISSUE="${issueKey || 'PROJ-123'}"`,
+    'export BURNRATE_FAIL_CLOSED="true"',
+  ].join('\n');
+  const hookSettings = JSON.stringify({
+    hooks: {
+      PreToolUse: [{
+        matcher: '.*',
+        hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"' }],
+      }],
+    },
+  }, null, 2);
   return {
     env,
     forgeMcp: `claude mcp add --transport http burnrate "${rovoMcpUrl || PH_ROVO}"`,
-    hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <BURNRATE_SECRET>"`,
+    hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <install secret from Setup>"`,
+    hookEnv,
+    hookSettings,
   };
 }
 
 export function ConnectBlocks({ issueKey, info }) {
-  const { env, forgeMcp, hookMcp } = connectText({ issueKey, ...(info || {}) });
+  const { env, forgeMcp, hookMcp, hookEnv, hookSettings } = connectText({ issueKey, ...(info || {}) });
   const noRovo = !info?.rovoMcpUrl;
   return (
     <div className="steps">
       <p className="note">
         Spend reaches this ticket only from a real Claude Code session. Set these before you start <span className="mono">claude</span>.{' '}
-        <span className="mono">&lt;BURNRATE_SECRET&gt;</span> is the value an admin set with <span className="mono">forge variables set --encrypt BURNRATE_SECRET</span>.
+        <span className="mono">&lt;install secret from Setup&gt;</span> is generated in this app: a site admin reveals or rotates it in the
+        dashboard Setup tab (no Forge variable or terminal needed; a legacy <span className="mono">BURNRATE_SECRET</span> variable is still accepted if set).
       </p>
       <section className="step">
         <h3>Telemetry: real cost per request</h3>
@@ -174,6 +192,26 @@ export function ConnectBlocks({ issueKey, info }) {
         <h3>Fallback: webtrigger MCP with a shared secret</h3>
         <CopyBlock title="Shell" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
         {!info?.ingestUrl && <p className="note err">Webtrigger URLs were not provided by the backend; replace the bracketed placeholders.</p>}
+      </section>
+      <section className="step">
+        <h3>Hard stop: install the PreToolUse hook</h3>
+        <p className="note">
+          The hook is what stops the agent mid-session: before every tool call it checks this issue&apos;s budget and denies the call
+          while over budget (get-budget and request-increase, including the <span className="mono">_development</span>/<span className="mono">_production</span> suffixed
+          Forge MCP names, always pass so the agent can ask a human). It never auto-approves.
+        </p>
+        <ol className="note">
+          <li>Copy <span className="mono">hooks/burnrate-hook.mjs</span> from the Burnrate repo into your project at the same path.</li>
+          <li>Merge this into <span className="mono">.claude/settings.json</span> (or copy <span className="mono">.claude/settings.example.json</span> from the repo):</li>
+        </ol>
+        <CopyBlock title=".claude/settings.json (merge)" text={hookSettings} label="Claude Code PreToolUse hook settings" />
+        <p className="note">Then set the hook environment before starting <span className="mono">claude</span> (same install secret as above; keep it out of git — use <span className="mono">.claude/settings.local.json</span> or your shell):</p>
+        <CopyBlock title="Shell, hook variables" text={hookEnv} label="Burnrate hook environment variables" />
+        <p className="note">
+          Fail-closed is the default: if the budget cannot be checked, tool calls are denied. Set <span className="mono">BURNRATE_FAIL_CLOSED=false</span> only
+          if you would rather work continue unchecked. Verify: seed the sample (Setup), point <span className="mono">BURNRATE_ISSUE</span> at the over-budget
+          sample issue, and ask Claude Code to run any tool — it is denied with the over-budget message, while request-increase still works.
+        </p>
       </section>
     </div>
   );
@@ -204,6 +242,7 @@ export function slipRows(out) {
     { k: 'Spent', v: out.spentUsd == null ? null : usd(out.spentUsd) },
     { k: 'Remaining', v: out.remainingUsd == null ? null : usd(out.remainingUsd) },
     { k: 'Approved', v: out.updatedAt ? when(out.updatedAt) : null },
+    { k: 'Self-approved', v: (out.selfApproved || a.selfApproved) ? 'Yes — project admin, solo-site exception' : null },
   ].filter((row) => row.v);
 }
 

@@ -60,11 +60,19 @@ test('approveIncrease: generic approver refused; unverified requester needs admi
   assert.equal(approveIncrease(l, 'inc-1', 'acct-admin', undefined, { approverIsAdmin: true }).ok, true);
   assert.equal(l.budgetUsd, 7);
 
-  // Verified requester: a different editor may approve, the requester may not.
+  // Verified requester: a different editor may approve; the requester as a
+  // plain editor may not self-approve. Solo-site exception: the requester as
+  // project admin may, labelled selfApproved (an admin could raise directly).
   const l2 = emptyLedger('BURN-1', 5);
   requestIncrease(l2, 1, 'x', 'acct-requester');
-  assert.equal(approveIncrease(l2, 'inc-1', 'acct-requester', undefined, { approverIsAdmin: true }).ok, false);
-  assert.equal(approveIncrease(l2, 'inc-1', 'acct-editor').ok, true);
+  assert.equal(approveIncrease(l2, 'inc-1', 'acct-requester').ok, false);
+  const solo = approveIncrease(l2, 'inc-1', 'acct-requester', undefined, { approverIsAdmin: true });
+  assert.deepEqual([solo.ok, solo.selfApproved, solo.approved.selfApproved], [true, true, true]);
+  assert.equal(l2.events.at(-1).selfApproved, true);
+  const l3 = emptyLedger('BURN-1', 5);
+  requestIncrease(l3, 1, 'x', 'acct-requester');
+  assert.equal(approveIncrease(l3, 'inc-1', 'acct-editor').ok, true);
+  assert.equal(l3.events.at(-1).selfApproved, false);
 
   // Legacy requests without identityVerified derive it from the recorded who.
   const legacyAgent = emptyLedger('BURN-1', 5);
@@ -249,7 +257,7 @@ test('resolvers: approve/setBudget respect the wired project cap; cap error fail
 test('index.js wires listLedgers + getProjectCap into the MCP deps, not only resolvers', () => {
   const src = fs.readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
   assert.match(src, /const deps = \{[^}]*listLedgers,[^}]*getProjectCap,/s);
-  assert.match(src, /export const mcp = \(request\) => handleMcpRequest\(request, deps, secret\(\)\);/);
+  assert.match(src, /export const mcp = \(request\) => handleMcpRequest\(request, deps, secret\);/);
 });
 
 // --- Hook ---------------------------------------------------------------------

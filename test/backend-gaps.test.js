@@ -291,7 +291,9 @@ test('dashboard queue: approveForIssue partial + rejectForIssue, Edit gate first
   assert.equal(deniedDeps.loads(), 0); // permission checked before any load
   assert.equal((await approveForIssue({ payload: { issueKey: 'nope', id: 'inc-1' }, ...dashCtx() }, deps)).ok, false);
 
-  assert.equal((await approveForIssue({ payload: { issueKey: 'BURN-1', id: 'inc-2', amountUsd: 1 }, ...dashCtx() }, deps)).ok, false); // self-approval
+  deps.jira.canAdmin = async () => false;
+  assert.equal((await approveForIssue({ payload: { issueKey: 'BURN-1', id: 'inc-2', amountUsd: 1 }, ...dashCtx() }, deps)).ok, false); // editor self-approval refused
+  deps.jira.canAdmin = async () => true;
   const ok = await approveForIssue({ payload: { issueKey: 'BURN-1', id: 'inc-1', amountUsd: 1 }, ...dashCtx() }, deps);
   assert.deepEqual([ok.ok, ok.grantedUsd, ok.partial, ok.budgetUsd], [true, 1, true, 6]);
   assert.equal(deps.comments.length, 1);

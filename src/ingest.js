@@ -1,5 +1,5 @@
 // Pure webtrigger request handlers (OTLP ingest + MCP) — Forge request shape in, {statusCode, headers, body} out.
-import crypto from 'node:crypto';
+import { secretMatches } from './secret.js';
 import { parseOtlp } from './otel.js';
 import { applyPoints, summary } from './budget.js';
 import { handleMcpBody, ISSUE_KEY_RE } from './mcp.js';
@@ -19,23 +19,32 @@ const header = (request, name) => {
   return undefined;
 };
 
-// Shared secret from the Forge env var BURNRATE_SECRET (forge variables set --encrypt BURNRATE_SECRET <value>).
-// Accepted as `x-burnrate-secret: <s>` or `Authorization: Bearer <s>`. Fails CLOSED when no secret is configured.
-export function checkSecret(request, secret) {
-  if (!secret) return { ok: false, status: 503, reason: 'BURNRATE_SECRET is not configured on this installation' };
+// Shared secret, accepted as `x-burnrate-secret: <s>` or `Authorization: Bearer <s>`.
+// `secret` may be: a legacy plaintext string (the BURNRATE_SECRET Forge
+// variable), an array of plaintexts, { hashes: [sha256hex], secrets: [...] }
+// (the in-app per-install secret is stored hashed, see src/secret.js), or an
+// async function returning any of those (index.js loads the hash from KVS).
+// Fails CLOSED when nothing is configured.
+export async function checkSecret(request, secret) {
+  let cfg = typeof secret === 'function' ? await secret() : secret;
+  if (typeof cfg === 'string') cfg = { secrets: [cfg] };
+  if (Array.isArray(cfg)) cfg = { secrets: cfg };
+  const hashes = (cfg?.hashes || []).filter(Boolean);
+  const secrets = (cfg?.secrets || []).filter(Boolean);
+  if (!hashes.length && !secrets.length) {
+    return { ok: false, status: 503, reason: 'No install secret is configured yet: a site admin generates one in the Burnrate Setup tab (or sets the BURNRATE_SECRET Forge variable)' };
+  }
   let given = header(request, SECRET_HEADER);
   const auth = header(request, 'authorization');
   if (!given && auth && /^Bearer /i.test(auth)) given = auth.slice(7).trim();
   if (!given) return { ok: false, status: 401, reason: `missing ${SECRET_HEADER} header` };
-  const a = crypto.createHash('sha256').update(String(given)).digest();
-  const b = crypto.createHash('sha256').update(String(secret)).digest();
-  return crypto.timingSafeEqual(a, b) ? { ok: true } : { ok: false, status: 401, reason: 'bad secret' };
+  return secretMatches(String(given), { hashes, secrets }) ? { ok: true } : { ok: false, status: 401, reason: 'bad secret' };
 }
 
 // OTLP/HTTP JSON ingest. Issue key: resource/datapoint attribute burnrate.issue (OTEL_RESOURCE_ATTRIBUTES),
 // falling back to a /ISSUE-KEY userPath suffix or ?issue= query parameter.
 export async function handleIngest(request, deps, secret) {
-  const auth = checkSecret(request, secret);
+  const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
   if (request.method && request.method !== 'POST') return reply(405, { error: 'POST OTLP http/json metrics here' });
   let payload;
@@ -69,7 +78,7 @@ export async function handleIngest(request, deps, secret) {
 }
 
 export async function handleMcpRequest(request, deps, secret) {
-  const auth = checkSecret(request, secret);
+  const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
   if (request.method === 'GET' || request.method === 'DELETE') return { statusCode: 405, headers: { Allow: ['POST'], 'Content-Type': ['application/json'] }, body: JSON.stringify({ error: 'stateless server: POST JSON-RPC only' }) };
   const { status, body } = await handleMcpBody(request.body, deps);

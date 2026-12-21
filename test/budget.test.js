@@ -144,7 +144,7 @@ test('webtrigger MCP + ingest require the shared secret (fail closed)', async ()
   assert.equal((await handleMcpRequest({ method: 'POST', headers: {}, body: JSON.stringify(body) }, deps, SECRET)).statusCode, 401);
   assert.equal((await handleMcpRequest({ method: 'POST', headers: { 'x-burnrate-secret': ['wrong'] }, body: JSON.stringify(body) }, deps, SECRET)).statusCode, 401);
   assert.equal((await handleMcpRequest(req(body), deps, SECRET)).statusCode, 200);
-  assert.equal(checkSecret({ headers: { Authorization: [`Bearer ${SECRET}`] } }, SECRET).ok, true);
+  assert.equal((await checkSecret({ headers: { Authorization: [`Bearer ${SECRET}`] } }, SECRET)).ok, true);
   assert.equal((await handleIngest({ method: 'POST', headers: {}, body: '{}' }, deps, SECRET)).statusCode, 401);
 });
 

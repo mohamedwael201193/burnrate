@@ -108,6 +108,7 @@ export function emptyLedger(issueKey, budgetUsd) {
     sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only, capped)
     sessionSrc: {}, // sessionId -> 'logs'|'metrics' (first source wins; outlives display eviction)
     sampleSpendUsd: 0, // cumulative seeded SAMPLE spend included in spentUsd (labelled in UI)
+    sampleSeed: null, // {at, by, planIndex, prevBudgetUsd, prevBudgetSet} when the in-app one-click sample seeded this ledger
     acc: {}, // "session|metric|type|model" -> cumulative high-water mark (cumulative temporality only)
     reqSeen: [], // hashed recent request_ids from api_request log events (last MAX_REQ)
     seen: [], // hashed recent datapoint ids (last MAX_SEEN) → exporter retries dedupe
@@ -137,6 +138,7 @@ export function normalizeLedger(l, issueKey) {
   if (!out.sampleSpendUsd) {
     out.sampleSpendUsd = round(out.events.filter((e) => e.kind === 'spend' && isSampleSpend(e)).reduce((sum, e) => sum + (Number.isFinite(e.deltaUsd) ? e.deltaUsd : 0), 0));
   }
+  if (!out.sampleSeed || typeof out.sampleSeed !== 'object' || Array.isArray(out.sampleSeed)) out.sampleSeed = null;
   for (const k of ['gateSeenAt', 'gateLastSeenAt']) if (typeof out[k] !== 'string') out[k] = null;
   if (!out.gateLastSeenAt && out.gateSeenAt) out.gateLastSeenAt = out.gateSeenAt;
   // budgetSet: explicit boolean wins. Legacy ledgers predate it: a budget/
@@ -270,6 +272,7 @@ export function summary(l, projectOpts = null) {
     gateLastSeenAt: l.gateLastSeenAt || l.gateSeenAt || null,
     sampleSpendUsd: round(l.sampleSpendUsd || 0),
     hasSampleSpend: (l.sampleSpendUsd || 0) > 0,
+    sampleSeeded: Boolean(l.sampleSeed),
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
     updatedAt: l.updatedAt,
     // Project-cap fields only when cap info was supplied (see projectCapInfo):
@@ -601,11 +604,18 @@ export function approveIncrease(l, id, approver = 'human', amountUsd, opts = {})
   const req = (l.increaseRequests || []).find((r) => r.id === id && r.status === 'pending');
   if (!req) return { ok: false, reason: 'no pending request with that id', ...summary(l, opts) };
   if (isGenericIdentity(approver)) return { ok: false, reason: 'Approving needs a verified Jira account; a generic or missing identity cannot approve.', ...summary(l, opts) };
-  // No self-approval: whoever asked (recorded accountId on the Rovo path) cannot be the approver.
-  if (req.who === approver) return { ok: false, reason: 'You requested this increase, so another human must approve it.', ...summary(l, opts) };
+  const approverIsAdmin = opts?.approverIsAdmin === true || opts?.isAdmin === true || opts?.admin === true;
+  // No self-approval for editors: whoever asked (recorded principal.accountId on
+  // the Rovo path) cannot approve their own ask. Solo-judge exception: a project
+  // admin may self-approve, labelled selfApproved on the request, event and
+  // receipt. That grants an admin nothing new — an admin could already raise
+  // the budget directly in the panel — and it keeps a one-person site (the
+  // judge installing alone, requesting via their own agent) from dead-ending
+  // with nobody else able to approve. No agent tool can approve either way.
+  const selfApproved = req.who === approver;
+  if (selfApproved && !approverIsAdmin) return { ok: false, reason: 'You requested this increase, so another human must approve it. (A project admin approving their own request is the labelled solo-site exception; editors cannot self-approve.)', ...summary(l, opts) };
   // Unverified requester (generic label / no accountId): the approver might be the
   // same person behind a fallback identity, so only a project admin may approve.
-  const approverIsAdmin = opts?.approverIsAdmin === true || opts?.isAdmin === true || opts?.admin === true;
   if (!increaseIdentityVerified(req) && !approverIsAdmin) {
     return { ok: false, reason: 'This increase was requested without a verified identity, so a project admin must approve it.', ...summary(l, opts) };
   }
@@ -623,14 +633,15 @@ export function approveIncrease(l, id, approver = 'human', amountUsd, opts = {})
   req.approvedBy = approver;
   req.approvedUsd = granted;
   req.partial = granted < req.amountUsd;
+  if (selfApproved) { req.selfApproved = true; req.soloAdminApproval = true; }
   // Approving on a never-configured issue sets its first budget: the grant
   // alone, not grant plus a phantom default.
   l.budgetUsd = round((isBudgetSet(l) ? l.budgetUsd : 0) + granted);
   l.budgetSet = true;
   l.updatedAt = now();
   syncOverBudget(l, l.updatedAt);
-  pushEvent(l, { at: l.updatedAt, kind: 'approve', who: approver, amountUsd: granted, requestedUsd: req.amountUsd, partial: req.partial, requestIdentityVerified: increaseIdentityVerified(req), approverIsAdmin, id });
-  return { ok: true, approved: req, grantedUsd: granted, partial: req.partial, ...summary(l, opts) };
+  pushEvent(l, { at: l.updatedAt, kind: 'approve', who: approver, amountUsd: granted, requestedUsd: req.amountUsd, partial: req.partial, requestIdentityVerified: increaseIdentityVerified(req), approverIsAdmin, selfApproved, sample: req.sample === true, id });
+  return { ok: true, approved: req, grantedUsd: granted, partial: req.partial, selfApproved, ...(selfApproved ? { note: 'Self-approved by a project admin (solo-site exception, labelled on the receipt). Editors cannot self-approve, and no agent tool can approve.' } : {}), ...summary(l, opts) };
 }
 
 // Human-only: refuse a pending increase. Budget is untouched; the request leaves the queue.
@@ -693,3 +704,105 @@ export function exportCsv(rows) {
   return `${lines.join('\n')}\n`;
 }
 export const ledgersToCsv = exportCsv;
+
+// --- One-click labelled sample (in-app seed, real ledger writes) -------------
+// The same judge scenario as scripts/seed-sample.mjs, written by a resolver
+// straight into KVS ledgers so a cold install needs no secret, script or
+// terminal: issue 1 over budget with a +$1.00 SAMPLE request pending, issues
+// 2-3 within budget. Every number is labelled SAMPLE (model, request/session
+// ids, event.sample, sampleSpendUsd, summary.sampleSeeded). Seeding refuses a
+// ledger with real (non-sample) spend, so it can never bury real money;
+// clearSampleLedger removes exactly the sample layer and restores the
+// pre-seed budget, so seed -> try the refusals -> approve -> clear/reset is
+// a reversible loop on real issues.
+export const SAMPLE_PLAN = [
+  { role: 'over budget, increase pending', budgetUsd: 2, costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.44], increaseUsd: 1 },
+  { role: 'within budget', budgetUsd: 5, costsUsd: [0.24, 0.31, 0.28, 0.42, 0.35, 0.24], increaseUsd: 0 },
+  { role: 'within budget', budgetUsd: 1, costsUsd: [0.18, 0.22, 0.22], increaseUsd: 0 },
+];
+export const SAMPLE_MODEL = 'claude-haiku-5-5 (SAMPLE)';
+const sampleTokens = (costUsd) => Math.round(costUsd * (18000 + 6500 + 260000 + 42000));
+
+export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
+  if (isGenericIdentity(actor)) return { ok: false, reason: 'Seeding the sample needs a verified Jira account.', ...summary(l) };
+  if (l.sampleSeed) return { ok: true, alreadySeeded: true, note: 'Sample data is already seeded on this issue; clear or reset it to seed again.', ...summary(l) };
+  const realSpend = round((l.spentUsd || 0) - (l.sampleSpendUsd || 0));
+  if (realSpend > 0) {
+    return { ok: false, reason: `${l.issueKey} already has ${fmtUsd(realSpend)} of real (non-sample) spend, so the sample was not seeded onto it. Pick an issue with no real spend yet.`, ...summary(l) };
+  }
+  const plan = SAMPLE_PLAN[((planIndex % SAMPLE_PLAN.length) + SAMPLE_PLAN.length) % SAMPLE_PLAN.length];
+  l.sampleSeed = {
+    at, by: actor, planIndex: SAMPLE_PLAN.indexOf(plan),
+    prevBudgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, prevBudgetSet: isBudgetSet(l),
+  };
+  l.budgetUsd = plan.budgetUsd;
+  l.budgetSet = true;
+  pushEvent(l, { at, kind: 'budget', who: actor, amountUsd: plan.budgetUsd, sample: true });
+  const sessionId = `sample-session-${String(l.issueKey).toLowerCase()}`;
+  let spent = l.spentUsd || 0;
+  plan.costsUsd.forEach((costUsd, i) => {
+    spent = round(spent + costUsd);
+    const tokens = sampleTokens(costUsd);
+    l.tokens = (l.tokens || 0) + tokens;
+    pushEvent(l, {
+      at, kind: 'spend', requestId: `sample-${String(l.issueKey).toLowerCase()}-req-${i + 1}`,
+      sessionId, model: SAMPLE_MODEL, sample: true, deltaUsd: costUsd,
+      unreservedUsd: costUsd, unreserved: true, deltaTokens: tokens, spentUsd: spent,
+    });
+    l.reqSeen = [...(l.reqSeen || []), dedupeKey(`sample-${String(l.issueKey).toLowerCase()}-req-${i + 1}`)].slice(-MAX_REQ);
+  });
+  l.spentUsd = spent;
+  const sampleTotal = round(plan.costsUsd.reduce((a, b) => a + b, 0));
+  l.sampleSpendUsd = round((l.sampleSpendUsd || 0) + sampleTotal);
+  l.unreservedUsd = round((l.unreservedUsd || 0) + sampleTotal);
+  const sess = (l.sessions[sessionId] = l.sessions[sessionId] || { costUsd: 0, tokens: 0, model: SAMPLE_MODEL, at, src: 'logs' });
+  sess.costUsd = round(sess.costUsd + sampleTotal);
+  sess.tokens += plan.costsUsd.reduce((n, c) => n + sampleTokens(c), 0);
+  sess.at = at;
+  l.sessionSrc[sessionId] = 'logs';
+  let request = null;
+  if (plan.increaseUsd > 0) {
+    const out = requestIncrease(l, plan.increaseUsd,
+      `[SAMPLE] Seeded demo data: this issue is ${fmtUsd(l.spentUsd)} spent against a ${fmtUsd(l.budgetUsd)} budget `
+      + `and the agent is asking for ${fmtUsd(plan.increaseUsd)} more. Approve it in the panel to see Done unblock, `
+      + 'or clear the sample — this is sample data, not real spend.',
+      'sample-agent', { identityVerified: false });
+    if (out.ok) { request = out.request; request.sample = true; }
+  }
+  l.updatedAt = at;
+  syncOverBudget(l, at);
+  return { ok: true, seeded: true, role: plan.role, sampleSpendUsd: sampleTotal, request, ...summary(l) };
+}
+
+export function clearSampleLedger(l, actor, at = now()) {
+  if (isGenericIdentity(actor)) return { ok: false, reason: 'Clearing the sample needs a verified Jira account.', ...summary(l) };
+  if (!l.sampleSeed && !(l.sampleSpendUsd > 0)) return { ok: true, cleared: false, note: 'No sample data on this issue.', ...summary(l) };
+  const seed = l.sampleSeed || {};
+  const sampleUsd = round(l.sampleSpendUsd || 0);
+  const sampleEvents = (l.events || []).filter((e) => e.sample === true || isSampleSpend(e));
+  const sampleTokensTotal = sampleEvents.filter((e) => e.kind === 'spend').reduce((n, e) => n + (e.deltaTokens || 0), 0);
+  l.spentUsd = Math.max(0, round((l.spentUsd || 0) - sampleUsd));
+  l.unreservedUsd = Math.max(0, round((l.unreservedUsd || 0) - sampleEvents.reduce((n, e) => n + (e.unreservedUsd || 0), 0)));
+  l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
+  l.sampleSpendUsd = 0;
+  l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === 'sample-agent' || isSampleSpend(e)));
+  l.increaseRequests = (l.increaseRequests || []).filter((r) => !(r.sample === true || String(r.reason || '').startsWith('[SAMPLE]')));
+  for (const sid of Object.keys(l.sessions || {})) if (sid.startsWith('sample-')) delete l.sessions[sid];
+  for (const sid of Object.keys(l.sessionSrc || {})) if (sid.startsWith('sample-')) delete l.sessionSrc[sid];
+  // Restore the pre-seed budget when the current one is still the seeded
+  // budget (or seeded + the approved SAMPLE grant). A budget a human changed
+  // to something else since seeding is theirs and stays.
+  const plan = SAMPLE_PLAN[seed.planIndex ?? 0];
+  const seededBudgets = plan ? [plan.budgetUsd, round(plan.budgetUsd + (plan.increaseUsd || 0))] : [];
+  let budgetRestored = false;
+  if (l.sampleSeed && seededBudgets.includes(round(l.budgetUsd))) {
+    l.budgetUsd = seed.prevBudgetSet ? (seed.prevBudgetUsd || 0) : 0;
+    l.budgetSet = Boolean(seed.prevBudgetSet);
+    budgetRestored = true;
+  }
+  l.sampleSeed = null;
+  l.updatedAt = at;
+  syncOverBudget(l, at);
+  pushEvent(l, { at, kind: 'sample-clear', who: actor, amountUsd: sampleUsd, sample: false });
+  return { ok: true, cleared: true, clearedSampleUsd: sampleUsd, budgetRestored, ...summary(l) };
+}

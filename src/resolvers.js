@@ -16,21 +16,34 @@
 //   listProjectCaps?() -> {KEY: capUsd|{capUsd}}            all stored caps (dashboard filters to visible projects)
 //   claimOverComment?(issueKey, overBudgetAt) -> boolean    atomic once-per-crossing claim for the over-budget comment
 //   connect: { webTriggerUrl(moduleKey) -> Promise<string>, appId() -> string|undefined }
+//   jira.canSiteAdmin?() -> boolean          caller has the global ADMINISTER permission (secret reveal/rotate)
+//   jira.listRecentIssues?(limit) -> [{key}] issues the caller can browse, newest first (sample seed targets)
+//   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, reserve as tryReserve, seedSampleLedger, clearSampleLedger, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
 const PANEL_EVENTS = 20;
 const DASH_EVENTS = 200;
 const MAX_LEDGERS = 1000; // 10 bulkfetch calls at 100 keys
 const issueKeyOf = (context) => context?.extension?.issue?.key;
-// Never invent a person: a missing accountId is 'unknown' (unverified), and for
-// approve/setBudget there is no fallback at all — a verified accountId or refusal.
-const who = (context) => (typeof context?.accountId === 'string' && context.accountId.trim() ? context.accountId : 'unknown');
+// Identity: Forge puts the calling user at context.principal.accountId
+// (resolver + rovo action contexts); context.accountId is the older shape and
+// is only a fallback. Never from payload fields — those are LLM-extracted /
+// client-supplied and spoofable. Never invent a person: a missing accountId
+// is 'unknown' (unverified), and for approve/setBudget there is no fallback
+// at all — a verified accountId or refusal.
+export function accountIdOf(context) {
+  if (typeof context === 'string') return context.trim() ? context : null;
+  const id = context?.principal?.accountId ?? context?.accountId;
+  return typeof id === 'string' && id.trim() ? id : null;
+}
+const who = (context) => accountIdOf(context) || 'unknown';
 const verifiedActor = (context) => {
-  const id = context?.accountId;
-  return typeof id === 'string' && id.trim() && !isGenericIdentity(id) ? id : null;
+  const id = accountIdOf(context);
+  return id && !isGenericIdentity(id) ? id : null;
 };
 const NO_ACTOR = { ok: false, reason: 'This needs a verified Jira account; no account identity was provided, so it was refused.' };
 
@@ -44,14 +57,15 @@ const NO_ACCESS = { ok: false, reason: 'Issue not found, or you do not have perm
 
 // rovo:mcp actions: the caller is a Jira user. Reads need Browse, writes need Edit; checked BEFORE any ledger load, fail closed,
 // and the denial is identical whether or not a ledger exists (no ledger numbers leak).
-// `who` must come from the Forge function context argument (index.js passes context.accountId) —
-// never from payload fields, which are LLM-extracted inputs and spoofable.
+// `who` must come from the Forge function context argument (index.js passes the
+// whole context; principal.accountId is read here) — never from payload fields,
+// which are LLM-extracted inputs and spoofable.
 export async function runAction(name, payload, deps, who) {
   // No accountId -> recorded as 'unknown' with identityVerified:false, never as a
   // fake person. Approving such a request then requires a project admin, because
   // the approver cannot be proven different from the requester.
+  who = accountIdOf(who) || 'unknown';
   const identityVerified = !isGenericIdentity(who);
-  who = typeof who === 'string' && who.trim() ? who : 'unknown';
   payload = payload && typeof payload === 'object' ? payload : {};
   // Input issueKey is LLM-extracted; fall back to the platform context's issue when it is unusable.
   // Either way the asUser permission check below is the real authorization.
@@ -297,6 +311,11 @@ export async function getDashboard(req, deps) {
     projects: projectTotals(rows, projectCaps),
     csv: exportCsv(ledgerRows),
     connect: await getConnectInfo(req, deps),
+    secret: await secretStatusFor(deps, req?.context),
+    sample: {
+      seededIssueKeys: rows.filter((l) => l.sampleSeed).map((l) => l.issueKey),
+      hasSampleSpend: rows.some((l) => (l.sampleSpendUsd || 0) > 0),
+    },
   };
 }
 
@@ -307,7 +326,156 @@ export async function getCsvExport(req, deps) {
   return { ok: true, filename: 'burnrate-budgets.csv', csv: dash.csv, rows: dash.ledgers.length };
 }
 
-export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, getConnectInfo, getDashboard, getCsvExport };
+
+// --- Per-install secret (Setup tab) ------------------------------------------
+// Generated in-app, plaintext only in KVS secret storage (encrypted at rest),
+// hash record in plain KVS for the webtriggers. Reveal/rotate are site-admin
+// only (global ADMINISTER, checked as the calling user, fail closed) and need
+// a verified principal. Status never carries the value.
+async function isSiteAdmin(deps) {
+  if (typeof deps.jira?.canSiteAdmin !== 'function') return false;
+  try { return (await deps.jira.canSiteAdmin()) === true; } catch { return false; }
+}
+async function secretStatusFor(deps, context) {
+  const store = deps.secretStore;
+  const envConfigured = typeof store?.envConfigured === 'function' ? Boolean(store.envConfigured()) : Boolean(store?.envConfigured);
+  let record = null;
+  let revealable = false;
+  if (store && typeof store.getRecord === 'function') {
+    try { record = await store.getRecord(); } catch { record = null; }
+    // Not decrypted on every dashboard load: reveal verifies the hash then.
+    revealable = Boolean(record?.hash) && typeof store.getSecretValue === 'function';
+  }
+  return { ...secretStatus(record, { envConfigured, revealable }), isAdmin: context ? await isSiteAdmin(deps) : false, available: Boolean(store) };
+}
+export async function getSecretStatus({ context }, deps) {
+  return { ok: true, ...(await secretStatusFor(deps, context)) };
+}
+const SECRET_ADMIN_DENIED = { ok: false, reason: 'Only a site admin can reveal or rotate the install secret. Ask a Jira site admin to open Burnrate Setup.' };
+export async function revealInstallSecret({ context }, deps) {
+  if (!verifiedActor(context)) return NO_ACTOR;
+  if (!(await isSiteAdmin(deps))) return SECRET_ADMIN_DENIED;
+  const store = deps.secretStore;
+  if (!store) return { ok: false, reason: 'Install-secret storage is not available on this installation.' };
+  let record = null;
+  let value = null;
+  try { record = await store.getRecord(); value = await store.getSecretValue(); } catch { /* reported below */ }
+  if (!record?.hash) {
+    return { ok: false, reason: 'No in-app secret has been generated yet. Generate one here, then paste it into Claude Code. (A BURNRATE_SECRET Forge variable, if set, cannot be revealed from the app.)' };
+  }
+  if (!value || hashSecret(value) !== record.hash) {
+    return { ok: false, reason: 'The stored secret could not be read back (hash mismatch), so it was not shown. Rotate to generate a fresh one.' };
+  }
+  return { ok: true, secret: value, ...(await secretStatusFor(deps, context)) };
+}
+// Generate (first time) or rotate: the old in-app secret stops working the
+// moment the new hash lands. The new value is returned once to the admin UI.
+export async function rotateInstallSecret({ context }, deps) {
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  if (!(await isSiteAdmin(deps))) return SECRET_ADMIN_DENIED;
+  const store = deps.secretStore;
+  if (!store || typeof store.put !== 'function') return { ok: false, reason: 'Install-secret storage is not available on this installation.' };
+  let previous = null;
+  try { previous = await store.getRecord(); } catch { previous = null; }
+  const secret = generateInstallSecret();
+  const record = secretRecord(secret, actor, new Date().toISOString(), previous?.hash ? previous : null);
+  try { await store.put(secret, record); }
+  catch (e) { return { ok: false, reason: `Could not store the new secret: ${String(e?.message || e)}` }; }
+  return {
+    ok: true, secret, rotated: Boolean(previous?.hash),
+    note: previous?.hash
+      ? 'Rotated: the previous in-app secret no longer works. Update Claude Code (telemetry header, fallback MCP header, hook env) with the new value.'
+      : 'Generated. Paste it into Claude Code (telemetry header, fallback MCP header, hook env) — Setup shows exactly where.',
+    ...(await secretStatusFor(deps, context)),
+  };
+}
+
+// --- One-click labelled sample (real KVS writes, reversible) -----------------
+// Seeds the SAMPLE scenario onto up to three real issues the admin can see
+// (newest browsable first — a judge's just-created issue — or payload.issueKeys). Project-admin per issue,
+// refuses ledgers with real spend, idempotent per issue. Clear/reset removes
+// exactly the sample layer. See seedSampleLedger in budget.js.
+const candidateKeys = (payload) => (Array.isArray(payload?.issueKeys)
+  ? [...new Set(payload.issueKeys.filter((k) => typeof k === 'string' && ISSUE_KEY_RE.test(k)))]
+  : null);
+export async function seedSampleData({ payload, context }, deps) {
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  let candidates = candidateKeys(payload);
+  if (!candidates) {
+    if (typeof deps.jira?.listRecentIssues !== 'function') {
+      return { ok: false, reason: 'No issue to seed: pass issueKeys, or create an issue in Jira first and retry.' };
+    }
+    try { candidates = (await deps.jira.listRecentIssues(10)).map((i) => i?.key).filter((k) => typeof k === 'string' && ISSUE_KEY_RE.test(k)); }
+    catch (e) { return { ok: false, reason: `Jira did not list issues to seed (${String(e?.message || e)}). Create an issue first, then retry.` }; }
+  }
+  if (!candidates.length) return { ok: false, reason: 'No Jira issue found to seed. Create an issue first (any project), then click Seed sample again.' };
+  const seeded = [];
+  const skipped = [];
+  for (const issueKey of candidates) {
+    if (seeded.length >= 3) break;
+    if (!(await may(deps, 'canAdmin', issueKey))) { skipped.push({ issueKey, reason: 'needs project admin on this issue' }); continue; }
+    const out = await mutate(deps, issueKey, (l) => seedSampleLedger(l, seeded.length, actor));
+    if (out.ok) seeded.push({ issueKey, role: out.role || null, alreadySeeded: Boolean(out.alreadySeeded), verdict: out.verdict, budgetUsd: out.budgetUsd, spentUsd: out.spentUsd, pendingIncreases: out.pendingIncreases });
+    else skipped.push({ issueKey, reason: out.reason });
+  }
+  if (!seeded.length) {
+    return { ok: false, reason: `Sample was not seeded: ${skipped.map((x) => `${x.issueKey} (${x.reason})`).join('; ') || 'no eligible issue'}.`, skipped };
+  }
+  return {
+    ok: true, seeded, skipped,
+    note: 'SAMPLE data written to real ledgers and badged SAMPLE everywhere. Try the two refusals, approve the pending SAMPLE increase, then clear or reset the sample from Setup.',
+  };
+}
+export async function clearSampleData({ payload, context }, deps) {
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  let candidates = candidateKeys(payload);
+  if (!candidates) {
+    if (typeof deps.listLedgers !== 'function') return { ok: false, reason: 'Pass issueKeys to clear.' };
+    try { candidates = (await deps.listLedgers()).filter((l) => l.sampleSeed || (l.sampleSpendUsd || 0) > 0).map((l) => l.issueKey); }
+    catch (e) { return { ok: false, reason: `Could not read budgets: ${String(e?.message || e)}` }; }
+  }
+  const cleared = [];
+  const skipped = [];
+  for (const issueKey of candidates) {
+    if (!(await may(deps, 'canAdmin', issueKey))) { skipped.push({ issueKey, reason: 'needs project admin on this issue' }); continue; }
+    const out = await mutate(deps, issueKey, (l) => clearSampleLedger(l, actor));
+    if (out.ok) cleared.push({ issueKey, cleared: Boolean(out.cleared), clearedSampleUsd: out.clearedSampleUsd || 0, budgetRestored: Boolean(out.budgetRestored) });
+    else skipped.push({ issueKey, reason: out.reason });
+  }
+  return { ok: true, cleared, skipped, note: cleared.some((c) => c.cleared) ? 'Sample data cleared; pre-seed budgets restored where they were untouched.' : 'No sample data to clear.' };
+}
+// The two refusals, tryable from the dashboard against the seeded sample:
+// (1) reserve — the real reserve() rule on a clone, nothing is written;
+// (2) done — the real workflow validator, exactly as a Done transition runs it.
+export async function trySampleRefusal({ payload, context }, deps) {
+  const issueKey = queueIssueKey(payload);
+  if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
+  const kind = payload?.kind === 'done' ? 'done' : 'reserve';
+  if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
+  if (kind === 'done') {
+    if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
+    const out = await validate({ issue: { key: issueKey } }, deps);
+    return {
+      ok: true, kind, issueKey, refused: out.result === false,
+      reason: out.result === false ? out.errorMessage : 'The Done gate allowed it: this issue is not over budget (seed the sample, or approve then reset to try again).',
+    };
+  }
+  const l = await deps.load(issueKey);
+  const clone = JSON.parse(JSON.stringify(l));
+  const attemptedUsd = Math.max(5, Math.round(((clone.budgetUsd || 0) - (clone.spentUsd || 0)) * 100) / 100 + 1);
+  const out = tryReserve(clone, attemptedUsd, 'sample-agent');
+  return {
+    ok: true, kind, issueKey, refused: !out.ok, attemptedUsd,
+    reason: out.ok ? 'The reservation was allowed on a copy of the ledger; nothing was written. Seed the sample so the issue is over budget, then try again.' : out.reason,
+    note: 'Tried against a copy of the real ledger with the real reserve rule; nothing was written or spent.',
+    ...summary(l),
+  };
+}
+
+export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal };
 
 // --- Workflow validator: refuse the transition while the issue is over budget.
 // Fail-open ONLY when the budget state is unknown (load/lock failure): a Burnrate outage

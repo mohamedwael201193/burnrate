@@ -8,6 +8,9 @@
 // The two tools an over-budget agent still needs are always allowed through, unchecked:
 //   get-budget / get_budget            (read the verdict)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
+// Atlassian's Forge MCP gateway suffixes tool names with the environment
+// (request-increase_development, get-budget_production), so those two exact
+// suffixes pass too — any other suffix (request-increase_evil) is checked.
 // The server segment must match a known Burnrate server name EXACTLY
 // (mcp__burnrate__get_budget, mcp__burnrate-backup__request_increase,
 // mcp__atlassian__request-increase, mcp__rovo__get-budget). Substring matches
@@ -34,6 +37,7 @@
 // Wiring: copy .claude/settings.example.json to .claude/settings.json (see that file).
 
 const ALLOWLISTED = new Set(['get-budget', 'get_budget', 'request-increase', 'request_increase']);
+const ALLOWLISTED_RE = /^(get[-_]budget|request[-_]increase)(_(development|production))?$/;
 // Exact server names only. 'burnrate' is the rovo:mcp registration in the docs,
 // 'burnrate-backup' the fallback registration; 'atlassian'/'rovo' cover clients
 // that name the Forge MCP server that way. Anything else must be named
@@ -47,7 +51,7 @@ export function isAllowlistedTool(toolName, extraServer) {
   if (typeof toolName !== 'string' || !toolName) return false;
   const parts = toolName.split('__').map((x) => x.trim().toLowerCase());
   if (parts.length !== 3 || parts[0] !== 'mcp') return false; // bare names never bypass
-  if (!ALLOWLISTED.has(parts[2])) return false;
+  if (!ALLOWLISTED.has(parts[2]) && !ALLOWLISTED_RE.test(parts[2])) return false;
   if (ALLOWLISTED_SERVERS.has(parts[1])) return true;
   const extra = (Array.isArray(extraServer) ? extraServer : [extraServer])
     .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);

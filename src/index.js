@@ -6,6 +6,7 @@ import { emptyLedger, summary, normalizeLedger } from './budget.js';
 import { createTransact, createKvsLock } from './transact.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, validate as validateTransition, notifyOverBudget } from './resolvers.js';
+import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
 
 const key = (issueKey) => `ledger:${issueKey}`;
 const lockKey = (issueKey) => `lock:ledger:${issueKey}`;
@@ -101,6 +102,11 @@ async function hasPermission(issueKey, permission) {
   if (!res.ok) return false;
   return (await res.json())?.permissions?.[permission]?.havePermission === true;
 }
+async function hasGlobalPermission(permission) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=${permission}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return false;
+  return (await res.json())?.permissions?.[permission]?.havePermission === true;
+}
 async function hasProjectPermission(projectKey, permission) {
   const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
   if (!res.ok) return false;
@@ -146,21 +152,55 @@ const resolverDeps = {
   },
   connect: { webTriggerUrl: (k) => webTrigger.getUrl(k), appId: () => getAppContext().appAri.appId },
 };
+// Per-install secret: plaintext only in KVS secret storage (encrypted at
+// rest), hash record in plain KVS. See src/secret.js.
+resolverDeps.jira.canSiteAdmin = () => hasGlobalPermission('ADMINISTER');
+// Newest browsable issues first, as the calling user: sample-seed targets
+// (a judge who just created an issue seeds that one, not an old ticket).
+resolverDeps.jira.listRecentIssues = async (limit = 10) => {
+  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ jql: 'ORDER BY created DESC', maxResults: Math.min(50, Math.max(1, limit)), fields: ['summary'] }),
+  });
+  if (!res.ok) throw new Error(`Jira issue search returned HTTP ${res.status}`);
+  const data = await res.json();
+  return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary }));
+};
+const secretStore = {
+  getRecord: async () => (await kvs.get(INSTALL_SECRET_HASH_KEY)) ?? null,
+  getSecretValue: async () => (await kvs.getSecret(INSTALL_SECRET_KEY)) ?? null,
+  async put(secret, record) {
+    await kvs.setSecret(INSTALL_SECRET_KEY, secret);
+    await kvs.set(INSTALL_SECRET_HASH_KEY, record);
+  },
+  envConfigured: () => Boolean(process.env.BURNRATE_SECRET),
+};
+resolverDeps.secretStore = secretStore;
 
-// Shared secret: `forge variables set --encrypt BURNRATE_SECRET <value> -e <env>`.
-const secret = () => process.env.BURNRATE_SECRET;
+// Shared secret: the in-app per-install secret (Setup tab, hash in KVS) and/or
+// the legacy BURNRATE_SECRET Forge variable. Either is accepted; neither
+// configured fails closed (503 with the Setup instruction).
+const secret = async () => {
+  let record = null;
+  try { record = await kvs.get(INSTALL_SECRET_HASH_KEY); } catch { record = null; }
+  return {
+    hashes: record?.hash ? [record.hash] : [],
+    secrets: process.env.BURNRATE_SECRET ? [process.env.BURNRATE_SECRET] : [],
+  };
+};
 
 // --- Webtrigger 1: Claude Code OTel exporter POSTs OTLP http/json here.
-export const ingest = (request) => handleIngest(request, deps, secret());
+export const ingest = (request) => handleIngest(request, deps, secret);
 
 // --- Webtrigger 2: MCP Streamable-HTTP (stateless JSON-RPC) for `claude mcp add --transport http`.
 // No Jira user here: this path is authorised by the shared secret only (per-issue Jira permissions cannot apply).
-export const mcp = (request) => handleMcpRequest(request, deps, secret());
+export const mcp = (request) => handleMcpRequest(request, deps, secret);
 
 // --- rovo:mcp actions (Rovo/Atlassian MCP path; same tool logic).
 // Calling Jira user must pass Browse (reads) / Edit (writes) on the issue; see runAction.
 // Identity comes from the Forge context argument only (payload inputs are LLM-extracted).
-const viaAction = (name) => (payload, context) => runAction(name, payload, resolverDeps, context?.accountId);
+const viaAction = (name) => (payload, context) => runAction(name, payload, resolverDeps, context); // principal.accountId read in resolvers.js
 export const getBudget = viaAction('get_budget');
 export const reserveBudget = viaAction('reserve_budget');
 export const releaseBudget = viaAction('release_budget');

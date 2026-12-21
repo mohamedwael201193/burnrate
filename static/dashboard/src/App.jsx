@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { ConnectBlocks, Fuse, Glyph, IS_SHIM, Logo, Ruler, ShimBanner, Stage, clock, when } from '../../shared/lib.jsx';
+import { ConnectBlocks, CopyBlock, Fuse, Glyph, IS_SHIM, Logo, Ruler, ShimBanner, Stage, clock, when } from '../../shared/lib.jsx';
 import Overview from './Overview.jsx';
 import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
 import { Caps } from './Insights.jsx';
+import { SampleControls } from './Sample.jsx';
 
 const TABS = ['Overview', 'Issues', 'Activity', 'Setup'];
 const [OVERVIEW, ISSUES, ACTIVITY, SETUP] = TABS.map((_, i) => i);
@@ -129,27 +130,96 @@ function Setup({ d, refresh }) {
       <header className="page-head">
         <h1>Connect Claude Code</h1>
         <p>
-          Set the issue key per terminal session (<span className="mono">burnrate.issue</span>). Every real API request then lands on that
-          ticket as spend. Sample spend only exists if an admin seeds it with <span className="mono">scripts/seed-sample.mjs</span>,
-          and it is badged SAMPLE wherever it appears.
+          Judge path, no terminal admin work: generate the install secret here, connect Claude Code (telemetry, MCP and the
+          PreToolUse hook), seed the labelled sample in one click, try the two refusals, then approve. Set the issue key per
+          terminal session (<span className="mono">burnrate.issue</span>) and every real API request lands on that ticket as spend.
         </p>
       </header>
       <div className="setup">
         <ol className="path">
-          <Step n="1" title="Connect">
+          <Step n="1" title="Install secret" done={Boolean(d.secret?.configured)}>
+            <SecretControls d={d} refresh={refresh} />
+          </Step>
+          <Step n="2" title="Connect Claude Code + hook">
             <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
           </Step>
-          <Step n="2" title="First spend seen" done={spent}>
+          <Step n="3" title="Try the labelled sample" done={Boolean(d.sample?.seededIssueKeys?.length)}>
+            <SampleControls d={d} refresh={refresh} />
+          </Step>
+          <Step n="4" title="First spend seen" done={spent}>
             <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
           </Step>
-          <Step n="3" title="Gate attached" done={gate}>
-            <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once.'}</p>
+          <Step n="5" title="Gate attached" done={gate}>
+            <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once. An admin attaches the Burnrate validator to the Done transition in workflow settings.'}</p>
           </Step>
         </ol>
         <IsoGate />
       </div>
       <Caps d={d} refresh={refresh} />
     </>
+  );
+}
+
+
+// Per-install secret, generated in-app. Plaintext lives only in KVS secret
+// storage (encrypted at rest); webtriggers check its hash. Reveal/rotate are
+// site-admin only — the backend refuses everyone else, verbatim below.
+function SecretControls({ d, refresh }) {
+  const [status, setStatus] = useState(d.secret || null);
+  const [value, setValue] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const run = async (name, fn) => {
+    setBusy(name);
+    setMsg(null);
+    try {
+      const out = await fn();
+      if (out?.ok === false) throw new Error(out.reason || 'The backend refused that.');
+      if (out?.secret) setValue(out.secret);
+      if (out?.note) setMsg(out.note);
+      const fresh = await invoke('getSecretStatus').catch(() => null);
+      if (fresh?.ok) setStatus(fresh);
+      await refresh?.();
+    } catch (e) {
+      setMsg(String(e?.message || e));
+    }
+    setBusy(null);
+  };
+  const st = status || {};
+  return (
+    <div>
+      <p className="muted">
+        {st.inAppConfigured
+          ? `An in-app secret is configured${st.rotatedAt ? ` (rotated ${when(st.rotatedAt)})` : ''}. Reveal it to paste into Claude Code, or rotate to revoke the old value everywhere.`
+          : st.envConfigured
+            ? 'A legacy BURNRATE_SECRET Forge variable is set and accepted. Generate an in-app secret to manage it here instead; rotating the in-app secret does not revoke the variable — delete the variable to fully rotate.'
+            : 'No secret yet, so telemetry and the fallback MCP endpoint fail closed. Generate one here — no Forge variable or terminal needed.'}
+        {st.envConfigured && st.inAppConfigured ? ' The legacy BURNRATE_SECRET variable is also still accepted; delete it to fully rotate.' : ''}
+        {!st.isAdmin && ' Reveal and rotate need a site admin.'}
+      </p>
+      <p>
+        {!st.inAppConfigured && (
+          <button type="button" className="btn primary" disabled={!!busy} onClick={() => run('generate', () => invoke('rotateInstallSecret'))}>
+            {busy === 'generate' ? 'Generating…' : 'Generate install secret'}
+          </button>
+        )}{' '}
+        {st.inAppConfigured && !value && (
+          <button type="button" className="btn" disabled={!!busy} onClick={() => run('reveal', () => invoke('revealInstallSecret'))}>
+            {busy === 'reveal' ? 'Revealing…' : 'Reveal secret'}
+          </button>
+        )}{' '}
+        {st.inAppConfigured && (
+          <button type="button" className="btn" disabled={!!busy} onClick={() => run('rotate', () => invoke('rotateInstallSecret'))}>
+            {busy === 'rotate' ? 'Rotating…' : 'Rotate secret'}
+          </button>
+        )}{' '}
+        {value && (
+          <button type="button" className="btn" onClick={() => setValue(null)}>Hide secret</button>
+        )}
+      </p>
+      {value && <CopyBlock title="Install secret (admin only — keep out of git)" text={value} label="Burnrate install secret" />}
+      {msg && <p role="status">{msg}</p>}
+    </div>
   );
 }
 

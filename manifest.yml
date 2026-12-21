@@ -115,7 +115,7 @@ modules:
       function: requestIncreaseAction
       actionVerb: CREATE
       description: Ask a human to increase an issue AI budget (max $1000 per request).
-        Agents cannot approve their own increase, and neither can the requesting user.
+        Agents cannot approve their own increase; an editor cannot approve their own request (a project admin approving their own is the labelled solo-site exception).
       inputs:
         issueKey:
           title: Issue key
