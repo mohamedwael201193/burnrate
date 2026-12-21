@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Recorded replay of a Burnrate+ sample scenario: three Jira issues with $5.00 AI budgets, one goes over, the PreToolUse hook stops the agent, a human approves an increase. Sample data with realistic numbers, not live Jira data.">
+<meta name="description" content="Recorded replay of a Burnrate+ sample scenario: three Jira issues ($2.00/$5.00/$1.00 AI budgets), BURN-1 goes over at $2.37, the PreToolUse hook stops the agent, a human approves an increase. Sample data with realistic numbers, not live Jira data.">
 <title>Burnrate+ replay · an issue runs out of AI budget</title>
 <link rel="icon" href="data:,">
 <style>
@@ -150,7 +150,7 @@ footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--m
       Issue titles are invented; every amount is labelled SAMPLE in the product too.</span>
     </div>
     <h1>Watch an issue run out of AI budget — and stop.</h1>
-    <p class="lede">Three Jira issues, a $5.00 AI budget each. Claude Code spend lands on the ticket over
+    <p class="lede">Three Jira issues — budgets $2.00, $5.00 and $1.00 (the one judge scenario). Claude Code spend lands on the ticket over
     OpenTelemetry, one issue crosses the line, the PreToolUse hook denies the agent's next tool call,
     and only a human can raise the budget.</p>
   </section>
@@ -175,9 +175,9 @@ footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--m
 
   <noscript>
     <p style="margin-top:16px" class="muted">JavaScript is off, so here is the seeded SAMPLE state the replay passes through:
-    BURN-1 spent $2.40 of $5.00 (reserved $0.60, remaining $2.00, within);
-    BURN-2 spent $4.72 of $5.00 (reserved $0.25, remaining $0.03, within);
-    BURN-3 spent $5.63 of $5.00 (remaining −$0.63, OVER, +$2.00 increase pending a human).
+    BURN-1 spent $2.37 of $2.00 (remaining −$0.37, OVER, +$1.00 increase pending a human);
+    BURN-2 spent $1.84 of $5.00 (remaining $3.16, within);
+    BURN-3 spent $0.62 of $1.00 (remaining $0.38, within).
     After approval BURN-3's budget is $7.00 with $1.37 remaining.</p>
   </noscript>
 
@@ -185,8 +185,8 @@ footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--m
     <h2>What you just watched</h2>
     <p><b>Steps 1–5 are the SAMPLE seed.</b> Spend arrives as OpenTelemetry
     <code>claude_code.api_request</code> events (cost per request, deduped by request id), reservations and the
-    increase request go through the MCP tools an agent really calls. BURN-1 ends at <b>$2.40 / $5.00</b>,
-    BURN-2 at <b>$4.72 / $5.00</b> with $0.03 left, BURN-3 <b>over at $5.63 / $5.00</b>.</p>
+    increase request go through the MCP tools an agent really calls. BURN-1 ends over at <b>$2.37 / $2.00</b>,
+    BURN-2 at <b>$1.84 / $5.00</b>, BURN-3 at <b>$0.62 / $1.00</b>.</p>
     <p><b>Over means stopped, twice.</b> The workflow validator refuses the Done transition while an issue is
     over budget, and the Claude Code PreToolUse hook (<code>hooks/burnrate-hook.mjs</code>) denies tool calls
     before more money is spent. The agent can still call <code>get-budget</code> and
@@ -221,44 +221,44 @@ var ISSUES = [
 var STEPS = [
   {
     title: '1. A human sets the budgets',
-    desc: 'Each issue gets a $5.00 AI budget in the Burnrate panel. Only a person with Edit Issues can set or raise a budget — no agent tool can.',
-    spent: [0, 0, 0], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
-    log: ['<span class="dim">panel</span>  BURN-1 budget set to $5.00 by a human',
+    desc: 'Budgets are set in the Burnrate panel: BURN-1 $2.00, BURN-2 $5.00, BURN-3 $1.00. Only a person with Edit Issues can set or raise a budget — no agent tool can.',
+    spent: [0, 0, 0], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
+    log: ['<span class="dim">panel</span>  BURN-1 budget set to $2.00 by a human',
           '<span class="dim">panel</span>  BURN-2 budget set to $5.00 by a human',
-          '<span class="dim">panel</span>  BURN-3 budget set to $5.00 by a human']
+          '<span class="dim">panel</span>  BURN-3 budget set to $1.00 by a human']
   },
   {
     title: '2. Real spend lands on the ticket',
     desc: 'Claude Code exports OpenTelemetry; every api_request event carries its cost_usd and request_id, so retries never double count. The ledger on each issue climbs.',
-    spent: [1.12, 2.85, 3.47], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    spent: [0.93, 0.71, 0.25], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
     log: ['<span class="dim">otel</span>   claude_code.api_request  BURN-1  $0.31  (sample-req-1)',
           '<span class="dim">otel</span>   claude_code.api_request  BURN-2  $0.83  (sample-req-5)',
           '<span class="dim">otel</span>   claude_code.api_request  BURN-3  $0.91  (sample-req-3)',
-          '<span class="dim">ledger</span> BURN-3 spent $3.47 of $5.00 — verdict within']
+          '<span class="dim">ledger</span> BURN-1 spent $0.93 of $2.00 — verdict within']
   },
   {
     title: '3. One issue crosses the line',
-    desc: 'BURN-3 reaches $5.63 against its $5.00 budget: verdict OVER. BURN-1 sits at $2.40, BURN-2 at $4.72. Moving BURN-3 to Done is now refused by the workflow validator.',
-    spent: [2.40, 4.72, 5.63], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
-    log: ['<span class="dim">ledger</span> BURN-1 spent $2.40 / $5.00 — within',
-          '<span class="dim">ledger</span> BURN-2 spent $4.72 / $5.00 — within, $0.28 left',
-          '<span class="warn">ledger</span> BURN-3 spent $5.63 / $5.00 — OVER by $0.63',
+    desc: 'BURN-1 reaches $2.37 against its $2.00 budget: verdict OVER. BURN-2 sits at $1.84, BURN-3 at $0.62. Moving BURN-1 to Done is now refused by the workflow validator.',
+    spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
+    log: ['<span class="dim">ledger</span> BURN-1 spent $2.37 / $2.00 — OVER by $0.37',
+          '<span class="dim">ledger</span> BURN-2 spent $1.84 / $5.00 — within, $3.16 left',
+          '<span class="warn">ledger</span> BURN-3 spent $0.62 / $1.00 — within, $0.38 left',
           '<span class="deny">validator</span> Done refused for BURN-3: over budget']
   },
   {
     title: '4. The hook stops the agent',
     desc: 'Agents reserve before expensive work (BURN-1 holds $0.60, BURN-2 holds $0.25, leaving $0.03). On BURN-3 the PreToolUse hook checks the budget before every tool call and denies — so no more money is spent finding out.',
-    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
     log: ['<span class="dim">mcp</span>    reserve_budget  BURN-1  $0.60  → remaining $2.00',
           '<span class="dim">mcp</span>    reserve_budget  BURN-2  $0.25  → remaining $0.03',
           '<span class="deny">hook</span>   PreToolUse Bash on BURN-3 → permissionDecision: "deny"',
-          '<span class="dim">hook</span>   "BURN-3 is OVER budget — spent $5.63 of $5.00. Do not retry."',
+          '<span class="dim">hook</span>   "BURN-1 is OVER budget — spent $2.37 of $2.00. Do not retry."',
           '<span class="good">hook</span>   get-budget and request-increase still allowed']
   },
   {
     title: '5. The agent asks; a human decides',
     desc: 'The only move left is request-increase. It creates a pending request on the issue. Agents cannot approve their own increase — there is no approve tool, by design.',
-    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 5], pending: [0, 0, 2],
+    spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [1, 0, 0],
     log: ['<span class="dim">mcp</span>    get_budget      BURN-3  → verdict "over"',
           '<span class="warn">mcp</span>    request_increase BURN-3  +$2.00  [SAMPLE] seeded demo data…',
           '<span class="dim">panel</span>  pending request on BURN-3, waiting for a human']
@@ -266,9 +266,9 @@ var STEPS = [
   {
     title: '6. Approved: work resumes',
     desc: 'A person clicks Approve +$2.00 in the panel. BURN-3\u2019s budget becomes $7.00, $1.37 remains, the hook lets tool calls through again and Done unblocks. Sample scenario ends here — on a real site, the next dollar is real.',
-    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 7], pending: [0, 0, 0],
+    spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [3, 5, 1], pending: [0, 0, 0],
     log: ['<span class="good">panel</span>  human approved +$2.00 on BURN-3 → budget $7.00',
-          '<span class="dim">ledger</span> BURN-3 spent $5.63 / $7.00 — within, $1.37 left',
+          '<span class="dim">ledger</span> BURN-1 spent $2.37 / $3.00 — within, $0.63 left',
           '<span class="good">hook</span>   PreToolUse on BURN-3 → allowed (no decision, normal prompts apply)',
           '<span class="good">validator</span> Done allowed for BURN-3']
   }

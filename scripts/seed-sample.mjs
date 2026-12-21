@@ -11,13 +11,14 @@
 //
 // It uses ONLY the public agent surfaces a real session uses: spend arrives as OTLP
 // claude_code.api_request log events on the ingest webtrigger, reservations and the
-// increase request go through the fallback MCP endpoint. No budget is set (only a human
-// in the panel can do that), so the plan is built around the $5.00 default budget:
+// increase request go through the fallback MCP endpoint. No budget is set by this script
+// (only a human in the panel can do that): set the budgets below in the panel first.
+// This is THE one judge scenario — identical numbers in README, JUDGES, landing, replay:
 //
-//   issue 1  spent $2.40 / $5.00, reserved $0.60, remaining $2.00   verdict within
-//   issue 2  spent $4.72 / $5.00, reserved $0.25, remaining $0.03   verdict within, nearly exhausted
-//   issue 3  spent $5.63 / $5.00, remaining -$0.63, +$2.00 increase pending   verdict OVER
-//            (Done is refused on this one until a human approves the increase)
+//   issue 1  budget $2.00, spent $2.37, +$1.00 increase pending   verdict OVER
+//            (hook stops the agent; Done is refused until a human approves)
+//   issue 2  budget $5.00, spent $1.84, remaining $3.16          verdict within
+//   issue 3  budget $1.00, spent $0.62, remaining $0.38          verdict within
 //
 // Everything is labelled SAMPLE where a human will see it: the model name on every spend
 // event is "claude-haiku-5-5 (SAMPLE)", session/request ids start with "sample-", and the
@@ -33,22 +34,25 @@ export const SAMPLE_MODEL = 'claude-haiku-5-5 (SAMPLE)';
 
 export const PLAN = [
   {
-    role: 'within budget',
-    costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.47], // sums to $2.40
-    reserveUsd: 0.6,
-    increaseUsd: 0,
-  },
-  {
-    role: 'nearly exhausted',
-    costsUsd: [0.64, 0.58, 0.71, 0.49, 0.83, 0.62, 0.85], // sums to $4.72
-    reserveUsd: 0.25,
-    increaseUsd: 0,
-  },
-  {
     role: 'over budget, increase pending',
-    costsUsd: [0.72, 0.66, 0.91, 0.58, 0.84, 0.77, 1.15], // sums to $5.63
+    budgetUsd: 2,
+    costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.44], // sums to $2.37
     reserveUsd: 0,
-    increaseUsd: 2,
+    increaseUsd: 1,
+  },
+  {
+    role: 'within budget',
+    budgetUsd: 5,
+    costsUsd: [0.24, 0.31, 0.28, 0.42, 0.35, 0.24], // sums to $1.84
+    reserveUsd: 0,
+    increaseUsd: 0,
+  },
+  {
+    role: 'within budget',
+    budgetUsd: 1,
+    costsUsd: [0.18, 0.22, 0.22], // sums to $0.62
+    reserveUsd: 0,
+    increaseUsd: 0,
   },
 ];
 
@@ -181,8 +185,8 @@ export async function seedSample({ env = {}, issues, fetchImpl = fetch, log = co
     if (before.spentUsd > 0.01 && before.spentUsd < target - 0.005) {
       log(`  ${issueKey}: already has ${fmt(before.spentUsd)} spent; SAMPLE spend is added on top, so totals will differ from the plan.`);
     }
-    if (before.budgetUsd !== 5) {
-      log(`  ${issueKey}: budget is ${fmt(before.budgetUsd)}, not the $5.00 default the plan assumes; verdicts may differ.`);
+    if (before.budgetUsd !== plan.budgetUsd) {
+      log(`  ${issueKey}: budget is ${fmt(before.budgetUsd)}, not the ${fmt(plan.budgetUsd)} judge scenario — set it in the Burnrate panel (human-only) for verdicts to match the docs.`);
     }
 
     const ingest = await postJson(fetchImpl, ingestUrl, secret, buildIngestPayload(issueKey, plan), 'ingest');
@@ -224,7 +228,7 @@ export function planLines(issues) {
       const t = tokensFor(c);
       return n + t.input + t.output + t.cacheRead + t.cacheCreation;
     }, 0);
-    return `${issueKey} (${plan.role}): ${plan.costsUsd.length} SAMPLE api_request events, spent ${fmt(sum(plan.costsUsd))} / $5.00, `
+    return `${issueKey} (${plan.role}): ${plan.costsUsd.length} SAMPLE api_request events, spent ${fmt(sum(plan.costsUsd))} / ${fmt(plan.budgetUsd)} (set budget in panel), `
       + `${tokens.toLocaleString('en-US')} tokens`
       + `${plan.reserveUsd ? `, then reserve ${fmt(plan.reserveUsd)}` : ''}`
       + `${plan.increaseUsd ? `, then request +${fmt(plan.increaseUsd)} increase [SAMPLE]` : ''}`;

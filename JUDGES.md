@@ -1,6 +1,6 @@
 # Burnrate+ for judges
 
-> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 64/64. Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Pending:** `rovo:mcp` OAuth call, demo video YouTube upload. Each step below is marked with its state.
+> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 72/72. Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Pending:** `rovo:mcp` OAuth call, demo video YouTube upload. Each step below is marked with its state.
 
 ## Summary
 
@@ -16,7 +16,7 @@ Links: App ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: https://develo
 | Real Claude Code cost parses and is idempotent | `src/otel.js`, `src/budget.js` | `npm test` on captured fixtures | tested locally |
 | Approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
 | Refusal at Done when over budget | `src/resolvers.js` `validate` (wired in `src/index.js`) | Live Jira 2026-12-21: refused at $0.0045 spent / $0.001 budget, passed after human raise to $5 | verified live |
-| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (64/64) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (72/72) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
 | Reserve through `rovo:mcp` from Claude Code | `manifest.yml` `rovo:mcp`; `reserve()` in `src/budget.js` | reserve logic tested via the fallback endpoint; `rovo:mcp` not run | not yet verified live |
 
 The full table is in README.md.
@@ -42,7 +42,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 64/64 by `npm test` | logic tested locally (64/64); deploy/install/ingest/validator/hook verified live; `rovo:mcp` OAuth pending |
+| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 72/72 by `npm test` | logic tested locally (72/72); deploy/install/ingest/validator/hook verified live; `rovo:mcp` OAuth pending |
 | Design | Custom UI in `static/`; 16 design-redo screens in `.build/screens/` (14 local-recording harness screens, plus 2 landing screens, regenerated 2026-12-21) | seen locally at desktop and phone widths; panel budget set/raise used live in Jira |
 | Potential impact | A control on AI spend per ticket. No savings figure is claimed. None has been measured. | not measured |
 | Innovation | Hook checkpoint before the next tool call, Done validator as second gate, reservations through MCP, human approval with no agent approve tool | Done refusal + raise + pass and hook deny verified live 2026-12-21 |
@@ -52,7 +52,7 @@ Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger
 
 ## Reproduce locally (no Atlassian account)
 
-1. `npm test` (64/64). It needs no install. Confirms the logic and the captured Claude Code payloads.
+1. `npm test` (72/72). It needs no install. Confirms the logic and the captured Claude Code payloads.
 2. `npm --prefix static install && npm run build:ui`. Builds the two Custom UI apps.
 3. `cd static && npm run build:shim && cd .. && npm run harness`. Dev-only server on `http://127.0.0.1:4747` with the same handlers. Default secret: `local-harness-secret`. Ingest is at `/ingest`, the fallback MCP endpoint at `/mcp`, the panel at `/panel/?issue=BURN-1`. The fallback curls work against it. In place of moving the issue, ask the validator function directly:
 

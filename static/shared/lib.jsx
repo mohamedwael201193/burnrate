@@ -50,6 +50,7 @@ export function EventMeta({ e }) {
     e.model,
     e.who,
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
+    e.kind === 'spend' && e.unreservedUsd > 0 ? `${usd(e.unreservedUsd)} unreserved` : null,
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
   ].filter(Boolean);
   return <>{parts.map((p) => <span key={p}>{p}</span>)}</>;

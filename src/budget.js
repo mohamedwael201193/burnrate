@@ -40,6 +40,7 @@ export function emptyLedger(issueKey, budgetUsd = DEFAULT_BUDGET_USD) {
     projectKey: projectKeyOf(issueKey),
     budgetUsd,
     spentUsd: 0,
+    unreservedUsd: 0, // cumulative spend that landed with no open reservation covering it
     tokens: 0,
     reservations: [], // {id, amountUsd, remainingUsd, who, status: open|consumed|released, at}
     sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only)
@@ -62,7 +63,7 @@ export function normalizeLedger(l, issueKey) {
   const base = emptyLedger(issueKey || l?.issueKey);
   if (!l || typeof l !== 'object') return base;
   const out = { ...base, ...l, issueKey: base.issueKey };
-  for (const k of ['budgetUsd', 'spentUsd', 'tokens']) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = base[k];
+  for (const k of ['budgetUsd', 'spentUsd', 'unreservedUsd', 'tokens']) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = base[k];
   for (const k of ['reservations', 'reqSeen', 'seen', 'events', 'increaseRequests']) if (!Array.isArray(out[k])) out[k] = [];
   for (const k of ['sessions', 'acc']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
   out.projectKey = projectKeyOf(out.issueKey); // derived, never trusted from storage
@@ -130,6 +131,8 @@ export function summary(l) {
     projectKey: l.projectKey || projectKeyOf(l.issueKey),
     budgetUsd: round(l.budgetUsd),
     spentUsd: round(l.spentUsd),
+    unreservedUsd: round(l.unreservedUsd || 0),
+    unreservedSpend: (l.unreservedUsd || 0) > 0,
     reservedUsd: reserved,
     remainingUsd: round(l.budgetUsd - l.spentUsd - reserved),
     tokens: l.tokens,
@@ -168,7 +171,9 @@ function consumeReservations(l, usd) {
 // delta: value is added. cumulative: only growth over the per-(session,metric,type) high-water mark is added.
 export function applyPoints(l, points, at = now()) {
   expireReservations(l, at);
-  let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null;
+  let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null, mUnreserved = 0, dUnreserved = 0;
+  let reservedPool = reservedUsd(l); // spend beyond open reservations is flagged unreserved
+  const flagUnreserved = (usd) => { const covered = Math.min(reservedPool, usd); reservedPool = round(reservedPool - covered); const un = round(usd - covered); dUnreserved = round(dUnreserved + un); return un; };
   l.reqSeen = l.reqSeen || [];
   for (const p of points) {
     const s = (l.sessions[p.sessionId] = l.sessions[p.sessionId] || { costUsd: 0, tokens: 0, model: null, at, src: p.source || 'metrics' });
@@ -181,7 +186,7 @@ export function applyPoints(l, points, at = now()) {
       incUsd = Number.isFinite(p.costUsd) ? Math.max(0, p.costUsd) : 0; // NaN must never poison spentUsd
       incTok = Number.isFinite(p.tokens) ? Math.max(0, p.tokens) : 0;
       // One spend event per api_request (exact, with request id).
-      if (incUsd > 0 || incTok > 0) pushEvent(l, { at, kind: 'spend', requestId: p.requestId, model: p.model || null, deltaUsd: round(incUsd), deltaTokens: incTok, spentUsd: round(l.spentUsd + dUsd + incUsd) });
+      if (incUsd > 0 || incTok > 0) { const unreservedUsd = flagUnreserved(incUsd); pushEvent(l, { at, kind: 'spend', requestId: p.requestId, model: p.model || null, deltaUsd: round(incUsd), unreservedUsd, unreserved: unreservedUsd > 0, deltaTokens: incTok, spentUsd: round(l.spentUsd + dUsd + incUsd) }); }
     } else {
       const id = [p.sessionId, p.metric, p.type, p.startNano, p.timeNano, p.value].join('|');
       if (p.timeNano && (l.seen || []).includes(id)) { dups++; continue; }
@@ -195,7 +200,7 @@ export function applyPoints(l, points, at = now()) {
         inc = Number.isFinite(p.value) ? Math.max(0, p.value) : 0;
       }
       if (p.timeNano) l.seen = [...(l.seen || []), id].slice(-MAX_SEEN);
-      if (p.metric === 'cost') { incUsd = inc; mUsd += inc; } else { incTok = inc; mTok += inc; }
+      if (p.metric === 'cost') { incUsd = inc; mUsd += inc; mUnreserved = round(mUnreserved + flagUnreserved(inc)); } else { incTok = inc; mTok += inc; }
       if (p.model && !mModel) mModel = p.model;
     }
     if (p.model) s.model = p.model;
@@ -209,14 +214,15 @@ export function applyPoints(l, points, at = now()) {
   if (keys.length > MAX_SESSIONS) for (const k of keys.sort((a, b) => l.sessions[a].at.localeCompare(l.sessions[b].at)).slice(0, keys.length - MAX_SESSIONS)) delete l.sessions[k];
   dUsd = round(dUsd);
   l.spentUsd = round(l.spentUsd + dUsd);
+  l.unreservedUsd = round((l.unreservedUsd || 0) + dUnreserved);
   l.tokens += dTok;
   l.updatedAt = at;
   if (dUsd > 0) consumeReservations(l, dUsd);
   // Metrics carry no per-request identity: one aggregated event per batch.
-  if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
+  if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), unreservedUsd: mUnreserved, unreserved: mUnreserved > 0, deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
   const wasOver = Boolean(l.overBudgetAt);
   syncOverBudget(l, at);
-  return { deltaUsd: dUsd, deltaTokens: dTok, duplicates: dups, skippedOtherSource: skipped, crossedOverBudget: !wasOver && Boolean(l.overBudgetAt) };
+  return { deltaUsd: dUsd, unreservedUsd: dUnreserved, deltaTokens: dTok, duplicates: dups, skippedOtherSource: skipped, crossedOverBudget: !wasOver && Boolean(l.overBudgetAt) };
 }
 
 // Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
@@ -347,7 +353,7 @@ const csvCell = (v) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export function exportCsv(rows) {
-  const cols = ['issueKey', 'projectKey', 'title', 'status', 'budgetUsd', 'spentUsd', 'reservedUsd', 'remainingUsd', 'tokens', 'verdict', 'pctUsed', 'alert80', 'pendingIncreases', 'updatedAt'];
+  const cols = ['issueKey', 'projectKey', 'title', 'status', 'budgetUsd', 'spentUsd', 'reservedUsd', 'unreservedUsd', 'remainingUsd', 'tokens', 'verdict', 'pctUsed', 'alert80', 'pendingIncreases', 'updatedAt'];
   const lines = [cols.join(',')];
   for (const r of rows || []) {
     const s = r && Array.isArray(r.events) && Array.isArray(r.increaseRequests) ? summary(r) : r; // ledger -> summary; summary row as-is

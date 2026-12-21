@@ -210,11 +210,12 @@ test('settings example wires the hook and carries no real secret', () => {
 
 // --- seed-sample: plan arithmetic, payload shape, and a full run against the real handlers ---
 
-test('seed plan is the labelled SAMPLE scenario: $2.40, $4.72 and $5.63 against $5.00', () => {
+test('seed plan is THE judge scenario: $2.37/$2.00 over, $1.84/$5.00, $0.62/$1.00', () => {
   const totals = PLAN.map((p) => Math.round(p.costsUsd.reduce((a, b) => a + b, 0) * 100) / 100);
-  assert.deepEqual(totals, [2.4, 4.72, 5.63]);
+  assert.deepEqual(totals, [2.37, 1.84, 0.62]);
+  assert.deepEqual(PLAN.map((p) => p.budgetUsd), [2, 5, 1]);
   const lines = planLines(['BURN-1', 'BURN-2', 'BURN-3']).join('\n');
-  assert.match(lines, /\$2\.40 \/ \$5\.00/);
+  assert.match(lines, /\$2\.37 \/ \$2\.00/);
   assert.match(lines, /OVER|over budget/);
   assert.match(lines, /\[SAMPLE\]/);
 });
@@ -222,7 +223,7 @@ test('seed plan is the labelled SAMPLE scenario: $2.40, $4.72 and $5.63 against 
 test('seed payload parses with the production OTLP parser and is labelled SAMPLE', () => {
   const points = parseOtlpLogs(buildIngestPayload('BURN-1', PLAN[0]));
   assert.equal(points.length, PLAN[0].costsUsd.length);
-  assert.equal(Math.round(points.reduce((s, p) => s + p.costUsd, 0) * 100) / 100, 2.4);
+  assert.equal(Math.round(points.reduce((s, p) => s + p.costUsd, 0) * 100) / 100, 2.37);
   assert.ok(points.every((p) => p.issueKey === 'BURN-1' && p.model === SAMPLE_MODEL && p.requestId.startsWith('sample-')));
   assert.ok(points.reduce((s, p) => s + p.tokens, 0) > 700000);
 });
@@ -230,7 +231,7 @@ test('seed payload parses with the production OTLP parser and is labelled SAMPLE
 test('seedSample end to end against the real ingest/MCP handlers, and re-running changes nothing', async () => {
   const db = new Map();
   const deps = {
-    load: async (k) => db.get(k) || emptyLedger(k),
+    load: async (k) => db.get(k) || emptyLedger(k, { 'BURN-1': 2, 'BURN-2': 5, 'BURN-3': 1 }[k] ?? 5), // human set scenario budgets in panel
     save: async (l) => { db.set(l.issueKey, JSON.parse(JSON.stringify(l))); },
   };
   const secret = 'seed-test-secret';
@@ -246,20 +247,21 @@ test('seedSample end to end against the real ingest/MCP handlers, and re-running
   const first = await seedSample({ env, issues: ['BURN-1', 'BURN-2', 'BURN-3'], fetchImpl, log: (l) => lines.push(l) });
   assert.match(lines.join('\n'), /SAMPLE seed/);
   assert.deepEqual(first.map((r) => [r.state.spentUsd, r.state.reservedUsd, r.state.remainingUsd, r.state.verdict]), [
-    [2.4, 0.6, 2, 'within'],
-    [4.72, 0.25, 0.03, 'within'],
-    [5.63, 0, -0.63, 'over'],
+    [2.37, 0, -0.37, 'over'],
+    [1.84, 0, 3.16, 'within'],
+    [0.62, 0, 0.38, 'within'],
   ]);
-  assert.equal(first[2].state.pendingIncreases, 1);
-  const inc = db.get('BURN-3').increaseRequests[0];
-  assert.equal(inc.amountUsd, 2);
+  assert.equal(first[0].state.pendingIncreases, 1);
+  assert.equal(first[0].state.unreservedUsd, 2.37); // spend with no reservation is flagged
+  const inc = db.get('BURN-1').increaseRequests[0];
+  assert.equal(inc.amountUsd, 1);
   assert.match(inc.reason, /^\[SAMPLE\]/);
   assert.ok(db.get('BURN-1').events.every((e) => !e.model || e.model.includes('SAMPLE')));
 
   const second = await seedSample({ env, issues: ['BURN-1', 'BURN-2', 'BURN-3'], fetchImpl, log: () => {} });
   assert.deepEqual(second.map((r) => r.addedUsd), [0, 0, 0]);
-  assert.deepEqual(second.map((r) => r.state.spentUsd), [2.4, 4.72, 5.63]);
-  assert.equal(second[2].state.pendingIncreases, 1);
+  assert.deepEqual(second.map((r) => r.state.spentUsd), [2.37, 1.84, 0.62]);
+  assert.equal(second[0].state.pendingIncreases, 1);
 
   await assert.rejects(() => seedSample({ env: {}, issues: ['BURN-1'], fetchImpl, log: () => {} }), /missing BURNRATE_MCP_URL/);
 });
@@ -268,8 +270,8 @@ test('replay page is a labelled recorded SAMPLE replay with no external requests
   const html = fs.readFileSync(new URL('../static/replay/index.html', import.meta.url), 'utf8');
   assert.match(html, /RECORDED REPLAY · SAMPLE DATA/);
   assert.match(html, /not live Jira data/);
-  assert.match(html, /\$2\.40/);
-  assert.match(html, /\$5\.63/);
+  assert.match(html, /\$2\.37/);
+  assert.match(html, /\$1\.84/);
   assert.match(html, /request-increase/);
   assert.ok(!/(src|href)\s*=\s*"https?:/i.test(html), 'no external src/href');
   assert.ok(!/url\(\s*['"]?https?:/i.test(html), 'no external CSS url');
