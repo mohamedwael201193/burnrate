@@ -97,10 +97,11 @@ let shotCount = 0;
 //   file    output file name inside .build/screens (default local-recording-<name>-<view>.png)
 //   expect  text that must be on the page (default: the harness BANNER)
 //   scrollReveal  scroll to the bottom and back to the top before the settle wait, so scroll reveals run
-async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action, firstScreen }) {
+async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action, firstScreen, colorScheme = 'light', width }) {
   const v = VIEWS[view];
   const isPanel = name.startsWith('panel');
-  const ctx = await browser.newContext({ viewport: isPanel ? v.panel : v.size, deviceScaleFactor: v.deviceScaleFactor, isMobile: v.isMobile });
+  const base = isPanel ? v.panel : v.size;
+  const ctx = await browser.newContext({ viewport: width ? { ...base, width } : base, deviceScaleFactor: v.deviceScaleFactor, isMobile: v.isMobile, colorScheme });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -173,7 +174,7 @@ async function main() {
   try {
     seed(dir);
     await waitForHarness(child, logs);
-    browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage'] });
 
     const dash = (tab) => async (page) => { await page.getByRole('tab', { name: tab, exact: true }).click(); };
     for (const view of Object.keys(VIEWS)) {
@@ -198,7 +199,32 @@ async function main() {
       });
     }
 
+    // Dark theme, and the in-between widths.
+    for (const tab of ['Overview', 'Issues', 'Activity', 'Setup']) {
+      const name = `dashboard-${tab.toLowerCase()}`;
+      await shoot(browser, { name, view: 'desktop', route: '/dashboard/', action: dash(tab), colorScheme: 'dark', file: `local-recording-${name}-dark.png` });
+    }
+    await shoot(browser, { name: 'panel-over', view: 'desktop', route: '/panel/?issue=BURN-1', colorScheme: 'dark', file: 'local-recording-panel-over-dark.png' });
+    for (const width of [1024, 1440]) {
+      await shoot(browser, { name: 'dashboard-overview', view: 'desktop', route: '/dashboard/', width, file: `local-recording-dashboard-overview-${width}.png` });
+    }
+    for (const width of [320, 360]) {
+      await shoot(browser, { name: 'panel-over', view: 'desktop', route: '/panel/?issue=BURN-1', width, file: `local-recording-panel-over-${width}.png` });
+    }
+
     // Approve last. The approval mutates the store, so re-seed before each viewport's approve.
+    seed(dir);
+    await shoot(browser, {
+      name: 'overview-approved',
+      view: 'desktop',
+      route: '/dashboard/',
+      action: async (page, problems) => {
+        await page.getByRole('button', { name: /^Approve \+/ }).first().click({ timeout: 10000 });
+        try {
+          await page.getByText('Increase approved', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+        } catch { problems.push('receipt did not print after approve'); }
+      },
+    });
     let first = true;
     for (const view of Object.keys(VIEWS)) {
       seed(dir);

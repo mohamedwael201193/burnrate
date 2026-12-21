@@ -6,7 +6,10 @@ import { Glyph } from './Glyphs.jsx';
 export { Num };
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
-export { default as Fuse, FuseLegend, usedPct, pctText, sharedScale, gateLeft } from './Fuse.jsx';
+export { default as Fuse, Ruler, usedPct, pctText } from './Fuse.jsx';
+export { default as Stage } from './Stage.jsx';
+export { default as Dock } from './Dock.jsx';
+export { default as Seismo } from './Seismo.jsx';
 export { default as Slip } from './Slip.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
@@ -135,11 +138,11 @@ export function ConnectBlocks({ issueKey, info }) {
         <span className="mono">&lt;BURNRATE_SECRET&gt;</span> is the value an admin set with <span className="mono">forge variables set --encrypt BURNRATE_SECRET</span>.
       </p>
       <section className="step">
-        <h3>1. Telemetry: real cost per request</h3>
+        <h3>Telemetry: real cost per request</h3>
         <CopyBlock title="Shell, 8 variables" text={env} label="Claude Code OpenTelemetry environment variables" />
       </section>
       <section className="step">
-        <h3>2. Budget tools for the agent: Forge MCP (recommended)</h3>
+        <h3>Budget tools for the agent: Forge MCP (recommended)</h3>
         <CopyBlock title="Shell" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
         <p className="note">
           Then run <span className="mono">/mcp</span> in Claude Code and sign in with Atlassian (OAuth); no secret goes in this command.
@@ -161,6 +164,39 @@ export async function enableTheme(view) {
   try {
     await view.theme.enable();
   } catch { /* not in Forge (dev) */ }
+}
+
+// Where the figure's numbers come from. One tag per stage.
+export function sourceTag(at, stale) {
+  const t = at ? ` ${clock(at)}` : '';
+  if (stale) return { kind: 'stale', text: `Stale${t}` };
+  return __SHIM__ ? { kind: 'recorded', text: 'Recorded' } : { kind: 'live', text: `Live${t}` };
+}
+
+// The rows of a receipt, every one from the approve resolver's answer.
+export function slipRows(out) {
+  const a = out.approved || {};
+  const inc = out.grantedUsd ?? a.amountUsd;
+  return [
+    { k: 'Issue', v: out.issueKey },
+    { k: 'Asked by', v: a.who },
+    { k: 'Increase', v: inc == null ? null : `+${usd(inc)}` },
+    { k: 'New budget', v: out.budgetUsd == null ? null : usd(out.budgetUsd) },
+    { k: 'Spent', v: out.spentUsd == null ? null : usd(out.spentUsd) },
+    { k: 'Remaining', v: out.remainingUsd == null ? null : usd(out.remainingUsd) },
+    { k: 'Approved', v: out.updatedAt ? when(out.updatedAt) : null },
+  ].filter((row) => row.v);
+}
+
+// The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator is attached.
+export function gateText({ verdict, doneGate }) {
+  if (verdict === 'over') {
+    return doneGate === 'attached'
+      ? 'Done is blocked: spend is over budget. A human must approve an increase.'
+      : 'Over budget. Done gate: not attached yet — an admin must attach the Burnrate validator to Done.';
+  }
+  if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
+  return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget. Done gate: not attached yet.';
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the

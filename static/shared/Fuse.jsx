@@ -2,21 +2,26 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
 import { prefersReduced } from './motion.jsx';
 
-// The one figure of this product: a fuse burning toward a gate.
-// Length of the fuse = the budget. The burnt part = real spend. The ember = where spend is now. The gate = 100%.
-// Everything is drawn in measured pixels, so strokes stay crisp. There are no words in the drawing.
-
-const CAP = 200; // the scale never goes past 200% of budget; above that a break mark is drawn
-const PAD_L = 4;
-const PAD_R = 14;
+// The one figure of this product: a fuse burning into a gate.
+// Spent is solid, reserved is hatched, remaining is hollow, past the gate is red.
+// Fixed scale: 0 to 100% of budget fills the first 78% of the field, 100 to 200% the last 22%.
+export const GATE_AT = 78;
 
 const SIZES = {
-  lg: { h: 72, cord: 4, step: 14, drop: 10, gateW: 16, gateH: 50, ember: [3.5, 7, 16] },
-  row: { h: 52, cord: 3, step: 12, drop: 8, gateW: 12, gateH: 34, ember: [2.6, 5.2, 11] },
-  sm: { h: 26, cord: 2, step: 10, drop: 5, gateW: 8, gateH: 18, ember: [1.6, 3.4, 6.5] },
+  focal: { h: 148, bar: 22, top: 51, gate: 28, r: 11, extras: true },
+  lg: { h: 104, bar: 18, top: 36, gate: 22, r: 10, extras: true },
+  row: { h: 56, bar: 14, top: 21, gate: 16, r: 7, extras: false },
+  sm: { h: 24, bar: 10, top: 7, gate: 10, r: 5, extras: false },
 };
 
-// Spend as a percentage of budget. null: nothing to compare (no budget, no spend). Infinity: spend on a zero budget.
+// Position of a percentage of budget on the field, 0..1.
+export function fieldAt(pct) {
+  const p = Math.min(200, Math.max(0, pct));
+  const g = GATE_AT / 100;
+  return p <= 100 ? (p / 100) * g : g + ((p - 100) / 100) * (1 - g);
+}
+
+// Spend as a percentage of budget. null: nothing to compare. Infinity: spend on a zero budget.
 export function usedPct({ budgetUsd, spentUsd }) {
   if (budgetUsd > 0) return (spentUsd / budgetUsd) * 100;
   return spentUsd > 0 ? Infinity : null;
@@ -33,56 +38,53 @@ export function pctText(x) {
   return `${Math.round(pct).toLocaleString('en-US')}%`;
 }
 
-const reservedPct = ({ budgetUsd, reservedUsd }) => (budgetUsd > 0 ? ((reservedUsd || 0) / budgetUsd) * 100 : 0);
-
-// End of the scale for one issue: at least 125%, otherwise a little past whatever has to be drawn.
-export function scaleFor(x) {
-  const pct = usedPct(x) ?? 0;
-  return Math.min(CAP, Math.max(125, pct + reservedPct(x) + 8));
-}
-
-// One scale for many rows, so all their gates stand on the same vertical line.
-export const sharedScale = (rows) => rows.reduce((m, x) => Math.max(m, scaleFor(x)), 125);
-
-// CSS position of the gate inside an element as wide as the fuse.
-export const gateLeft = (scaleMax) => `calc(${PAD_L}px + (100% - ${PAD_L + PAD_R}px) * ${100 / scaleMax})`;
-
 const easeOut = (p) => (p >= 1 ? 1 : 1 - 2 ** (-10 * p));
 
-// Diagonal strands between the two edges of the cord.
-function twist(x0, x1, y, half, step) {
-  let d = '';
-  for (let x = x0 + 2; x + step * 0.7 < x1; x += step) d += `M${x.toFixed(1)} ${y + half}L${(x + step * 0.7).toFixed(1)} ${y - half}`;
-  return d;
+// Labels of the two-zone scale. `short` leaves 80 as an unlabelled notch; a ruler narrower than 480px does the same in CSS.
+export function Ruler({ short = false }) {
+  const at = (p) => ({ left: `${fieldAt(p) * 100}%` });
+  return (
+    <div className="ruler" aria-hidden="true">
+      <span style={at(0)}>0</span>
+      <span style={at(50)}>50</span>
+      <i className={short ? undefined : 'narrow'} style={at(80)} />
+      {!short && <span className="wide" style={at(80)}>80</span>}
+      <span className="gate" style={at(100)}>100{!short && <em className="wide"> Done</em>} gate</span>
+      <span style={at(200)}>200%</span>
+    </div>
+  );
 }
 
-export default function Fuse({ budgetUsd, spentUsd, reservedUsd = 0, verdict, size = 'lg', scaleMax, i = 0 }) {
+export default function Fuse({ budgetUsd, spentUsd, reservedUsd = 0, verdict, size = 'lg', i = 0, loading = false }) {
   const root = useRef(null);
   const burnClip = useRef(null);
-  const cordClip = useRef(null);
+  const restClip = useRef(null);
   const front = useRef(null);
-  const pos = useRef(null); // ember position now, in scale percent
+  const pos = useRef(null); // ember position now, in percent of budget
   const [w, setW] = useState(0);
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
 
-  const x = { budgetUsd, spentUsd, reservedUsd };
-  const S = SIZES[size];
-  const max = scaleMax || scaleFor(x);
-  const pct = usedPct(x) ?? 0;
-  const over = verdict === 'over' || spentUsd > budgetUsd;
-  const lit = spentUsd > 0;
-  const broken = pct > max; // off the scale: draw a break and park the ember near the end
-  const shown = broken ? max * 0.97 : pct;
+  const S = SIZES[size] || SIZES.lg;
+  const raw = loading ? null : usedPct({ budgetUsd, spentUsd });
+  const nobudget = raw === Infinity;
+  const pct = raw == null ? 0 : Math.min(raw, 200);
+  const broken = raw != null && !nobudget && raw > 200;
+  const over = !loading && (verdict === 'over' || spentUsd > budgetUsd);
+  const lit = !loading && spentUsd > 0;
+  const resPct = !loading && budgetUsd > 0 ? ((reservedUsd || 0) / budgetUsd) * 100 : 0;
 
-  const inner = Math.max(10, w - PAD_L - PAD_R);
-  const X = (p) => PAD_L + (p / max) * inner;
-  const ground = S.h - 6.5;
-  const y = ground - S.drop - S.cord;
-  const gx = Math.round(X(100)) + 0.5;
-  const top = ground - S.gateH;
-  const end = X(max);
-  const emberX = X(shown);
-  const resEnd = Math.min(end, emberX + (reservedPct(x) / max) * inner);
+  const X = (p) => fieldAt(p) * w;
+  const emberAt = (p) => Math.min(w - S.r, Math.max(S.r * 0.6, X(p)));
+  const gx = Math.round(w * (GATE_AT / 100));
+  const gl = gx - S.gate / 2;
+  const gr = gx + S.gate / 2;
+  const { top, bar, h } = S;
+  const mid = top + bar / 2;
+  const lintel = Math.max(1, top - (size === 'sm' ? 4 : 8));
+  const gateBottom = Math.min(h - 1, top + bar + (size === 'sm' ? 3 : 5));
+  const up = -(gateBottom - lintel) + (size === 'sm' ? 3 : 6);
+  const resW = Math.max(0, Math.min(w, X(pct + resPct)) - X(pct));
+  const teeth = size === 'sm' || size === 'row' ? [0.3, 0.7] : [0.22, 0.5, 0.78];
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -94,153 +96,135 @@ export default function Fuse({ budgetUsd, spentUsd, reservedUsd = 0, verdict, si
     return () => ro.disconnect();
   }, []);
 
-  // Move the ember, and with it the edge between burnt and unburnt cord. Only transforms are touched.
+  // Move the ember and with it the edge between spent and remaining. Only transforms change.
   useLayoutEffect(() => {
     const el = root.current;
     if (!w || !el) return undefined;
     const place = (p) => {
-      const at = X(p);
       pos.current = p;
-      burnClip.current?.setAttribute('transform', `translate(${at - w} 0)`);
-      cordClip.current?.setAttribute('transform', `translate(${at} 0)`);
-      front.current?.setAttribute('transform', `translate(${at} ${y})`);
-      el.dataset.past = over && p >= 100 ? '1' : '0';
+      const at = p > 0 ? emberAt(p) : 0;
+      burnClip.current?.setAttribute('transform', `translate(${(p >= 200 || nobudget ? w : at) - w} 0)`);
+      restClip.current?.setAttribute('transform', `translate(${at} 0)`);
+      front.current?.setAttribute('transform', `translate(${at} ${mid})`);
+      el.dataset.past = p > 100.0001 ? '1' : '0';
     };
-    const settle = () => {
-      place(shown);
-      el.dataset.settled = '1';
-    };
-    const from = pos.current ?? 0;
-    if (prefersReduced() || Math.abs(from - shown) < 0.01) {
-      settle();
-      return undefined;
-    }
+    const settle = () => { place(pct); el.dataset.settled = '1'; };
     const first = pos.current == null;
-    const delay = first ? Math.min(i * 60, 360) : 0;
+    const from = pos.current ?? 0;
+    if (prefersReduced() || Math.abs(from - pct) < 0.01) { settle(); return undefined; }
+    const delay = first ? 120 + Math.min(i * 40, 160) : 80;
     const t0 = performance.now() + delay;
     let raf = 0;
+    if (first) el.dataset.settled = '0';
     place(from);
     const step = (t) => {
       const p = Math.min(1, Math.max(0, (t - t0) / 900));
       if (p >= 1) { settle(); return; }
-      place(from + (shown - from) * easeOut(p));
+      place(from + (pct - from) * easeOut(p));
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    const fallback = setTimeout(settle, delay + 1300); // a throttled frame must not leave the figure half burnt
+    const fallback = setTimeout(settle, delay + 1100); // a throttled frame must not leave the figure half burnt
     return () => { cancelAnimationFrame(raf); clearTimeout(fallback); };
-  }, [w, shown, max, over, i, size]);
+  }, [w, pct, i, size, nobudget]);
 
-  const label = budgetUsd > 0
-    ? `Spent ${fmtUsd(spentUsd)} of ${fmtUsd(budgetUsd)} budget, ${pctText(x)}${reservedUsd > 0 ? `, ${fmtUsd(reservedUsd)} reserved` : ''}. ${over ? 'Past the gate at 100% of budget.' : 'Before the gate at 100% of budget.'}`
-    : `Spent ${fmtUsd(spentUsd)} against a budget of ${fmtUsd(budgetUsd || 0)}.`;
+  const label = loading ? 'Loading budget'
+    : budgetUsd > 0
+      ? `Spent ${fmtUsd(spentUsd)} of ${fmtUsd(budgetUsd)} budget, ${pctText({ budgetUsd, spentUsd })}${reservedUsd > 0 ? `, ${fmtUsd(reservedUsd)} reserved` : ''}. ${over ? 'Past the gate at 100% of budget.' : 'Before the gate at 100% of budget.'}`
+      : spentUsd > 0 ? `No budget. ${fmtUsd(spentUsd)} spent.` : 'No budget set.';
+
+  // words under their own segment, dropped when the segment is narrower than the word
+  const words = [];
+  if (S.extras && w > 0 && budgetUsd > 0) {
+    const add = (word, a, b) => { if (b - a >= word.length * 7.3 + 8) words.push({ word, x: (a + b) / 2 }); };
+    add('spent', 0, X(pct));
+    add('reserved', X(pct), X(pct) + resW);
+    add('left', X(pct) + resW, X(100) - S.gate / 2);
+  }
+  const none = !loading && !(budgetUsd > 0) ? (spentUsd > 0 ? 'No budget' : 'No budget set') : null;
+  const braid = () => {
+    let d = '';
+    for (let x = 4; x + bar * 0.6 < X(100); x += 12) d += `M${x} ${top + bar}l${bar * 0.6} ${-bar}`;
+    return d;
+  };
 
   return (
-    <span className={`fz fz-${size}`} ref={root} role="img" aria-label={label} style={{ height: S.h }}>
+    <span className={`fz fz-${size}${nobudget ? ' fz-nobudget' : ''}`} ref={root} role="img" aria-label={label} style={{ height: h }}>
       {w > 0 && (
-        <svg width={w} height={S.h} aria-hidden="true">
+        <svg width={w} height={h} aria-hidden="true">
           <defs>
-            <clipPath id={`b${id}`}><rect ref={burnClip} width={w} height={S.h} /></clipPath>
-            <clipPath id={`c${id}`}><rect ref={cordClip} width={w} height={S.h} /></clipPath>
-            <clipPath id={`g${id}`}><rect x={gx} y={top} width={S.gateW} height={S.gateH} /></clipPath>
-            <pattern id={`h${id}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <path d="M0 0V5" className="fz-res-hatch" />
+            <clipPath id={`b${id}`}><rect ref={burnClip} x="0" y="0" width={w} height={h} transform={`translate(${-w} 0)`} /></clipPath>
+            <clipPath id={`r${id}`}><rect ref={restClip} x="0" y="0" width={w} height={h} /></clipPath>
+            <clipPath id={`g${id}`}><rect x={gl} y={lintel} width={S.gate} height={gateBottom - lintel + 1} /></clipPath>
+            <linearGradient id={`e${id}`} gradientUnits="userSpaceOnUse" x1="0" x2={Math.max(1, emberAt(Math.min(pct, 100)))} y1="0" y2="0">
+              <stop offset="0" style={{ stopColor: 'var(--ember-deep)' }} />
+              <stop offset=".72" style={{ stopColor: 'var(--ember-fill)' }} />
+              <stop offset="1" style={{ stopColor: size === 'sm' ? 'var(--ember-fill)' : 'var(--ember-lit)' }} />
+            </linearGradient>
+            <linearGradient id={`s${id}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#FFF" stopOpacity=".28" />
+              <stop offset=".35" stopColor="#FFF" stopOpacity="0" />
+              <stop offset=".55" stopColor="#000" stopOpacity="0" />
+              <stop offset="1" stopColor="#000" stopOpacity=".38" />
+            </linearGradient>
+            <pattern id={`t${id}`} x="0" y={top} width="11" height={bar} patternUnits="userSpaceOnUse">
+              <path className="fz-strand" d={`M1 ${bar}C3 ${bar * 0.6} 7 ${bar * 0.4} 9 0`} />
             </pattern>
+            <pattern id={`h${id}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" className="fz-hatch" /></pattern>
           </defs>
 
-          <line className="fz-ground" x1={PAD_L} x2={end} y1={ground} y2={ground} />
-          {size === 'lg' && [0, 25, 50, 75].map((p) => (
-            <line key={p} className="fz-mark" x1={Math.round(X(p)) + 0.5} x2={Math.round(X(p)) + 0.5} y1={ground} y2={ground + 5} />
-          ))}
+          {/* remaining: hollow casing up to the budget */}
+          <g clipPath={`url(#r${id})`}>
+            <rect className="fz-casing" x="0.75" y={top + 0.75} width={Math.max(0, X(100) - 1.5)} height={bar - 1.5} />
+            {S.extras && !loading && <path className="fz-braid" d={braid()} />}
+          </g>
+          {/* spent: solid; past the gate: red, same height */}
+          {lit && (
+            <g clipPath={`url(#b${id})`}>
+              <rect className="fz-spent" x="0" y={top} width={nobudget ? w : gx} height={bar} style={nobudget ? undefined : { fill: `url(#e${id})` }} />
+              {!nobudget && <rect className="fz-past" x={gx} y={top} width={w - gx} height={bar} />}
+              {/* twisted cord and a rounded section, over the flat fill */}
+              {size !== 'sm' && <rect x="0" y={top} width={w} height={bar} fill={`url(#t${id})`} />}
+              {size !== 'sm' && <rect x="0" y={top} width={w} height={bar} fill={`url(#s${id})`} />}
+            </g>
+          )}
 
-          <Gate gx={gx} top={top} ground={ground} S={S} over={over} clip={`url(#g${id})`} />
-
-          {/* unburnt cord, from the ember to the gate */}
-          <g clipPath={`url(#c${id})`}>
-            <path className="fz-cord" d={`M${PAD_L} ${y - S.cord}H${gx}M${PAD_L} ${y + S.cord}H${gx}`} />
-            <path className="fz-twist" d={twist(PAD_L, gx, y, S.cord, S.step)} />
+          <g className={over ? 'fz-shut' : 'fz-open'} style={{ '--up': `${up}px` }}>
+            <path className="fz-post" d={`M${gl} 0V${h}M${gr} 0V${h}M${gl - 3} ${lintel}H${gr + 3}`} />
+            <g clipPath={`url(#g${id})`}>
+              <path className="fz-grille" d={`${teeth.map((t) => `M${gl + S.gate * t} ${lintel - h}V${gateBottom}`).join('')}M${gl} ${gateBottom - 1}H${gr}`} />
+            </g>
           </g>
 
-          {/* burnt cord: broken strands of ash; past the gate the trail is red */}
-          <g clipPath={`url(#b${id})`}>
-            <path className="fz-ash" strokeWidth={S.cord * 0.8} strokeDasharray="26 4 7 3 34 5 12 3" d={`M${PAD_L} ${y - S.cord * 0.35}H${gx}`} />
-            <path className="fz-ash fz-ash-low" strokeWidth={S.cord * 0.55} strokeDasharray="14 6 30 4 9 5" d={`M${PAD_L + 6} ${y + S.cord * 0.6}H${gx}`} />
-            {over && <path className="fz-past" strokeWidth={S.cord * 0.8} strokeDasharray="20 3 9 2 26 3" d={`M${gx} ${y}H${end}`} />}
-          </g>
-
-          {!lit && <path className="fz-cord" d={`M${PAD_L} ${y - S.cord}q-4 0 -4 -4M${PAD_L} ${y}h-4M${PAD_L} ${y + S.cord}q-4 0 -4 4`} />}
-
-          {broken && <BreakMark x={(gx + S.gateW + emberX - S.ember[1]) / 2} y={y} cord={S.cord} />}
+          {broken && <path className="fz-break" d={`M${gr + 6} ${top + bar + 4}l8 ${-bar - 8}M${gr + 12} ${top + bar + 4}l8 ${-bar - 8}`} />}
 
           <g ref={front}>
-            {reservedUsd > 0 && resEnd > emberX && (
+            {resPct > 0 && resW > 1 && (
               <g>
-                <rect className="fz-res-bed" x="0.500" y={-S.cord - 0.5} width={resEnd - emberX} height={S.cord * 2 + 1} />
-                <rect fill={`url(#h${id})`} x="0.500" y={-S.cord - 0.5} width={resEnd - emberX} height={S.cord * 2 + 1} />
+                <rect x="0" y={-bar / 2} width={resW} height={bar} fill={`url(#h${id})`} />
+                <rect className="fz-res" x="0" y={-bar / 2 + 0.75} width={resW} height={bar - 1.5} />
+                <path className="fz-res" d={`M${resW - 4} ${-bar / 2 - 3}h4v${bar + 6}h-4`} />
               </g>
             )}
-            {lit && <Ember r={S.ember} sparks={size === 'lg'} />}
+            {lit && !nobudget && <Ember r={S.r} sparks={S.extras} />}
           </g>
+
+          {words.map((t) => <text key={t.word} className="fz-word" x={t.x} y={top + bar + 20} textAnchor="middle">{t.word}</text>)}
+          {none && size !== 'sm' && <text className="fz-none" x="0" y={Math.max(12, top - 6)}>{none}</text>}
         </svg>
       )}
     </span>
   );
 }
 
-// Two posts, a bar across the top, and a grille that is lifted (open) or dropped (shut).
-function Gate({ gx, top, ground, S, over, clip }) {
-  const right = gx + S.gateW;
-  const third = S.gateW / 3;
-  const bottom = ground - 2;
-  const teeth = [gx + third, gx + third * 2];
-  const vars = { '--up': `${-S.gateH * 0.74}px`, '--rest': `${-S.gateH * 0.4}px` };
-  return (
-    <g className={over ? 'fz-shut' : 'fz-open'} style={vars}>
-      <g clipPath={clip}>
-        <path
-          className="fz-grille"
-          d={`${teeth.map((t) => `M${t} ${top - S.gateH}V${bottom}`).join('')}M${gx} ${bottom - 1}H${right}`}
-        />
-      </g>
-      <path className="fz-post" d={`M${gx} ${ground}V${top}H${right}V${ground}`} />
-      {S.gateH > 24 && <path className="fz-post" d={`M${gx - 3} ${top}H${right + 3}`} />}
-    </g>
-  );
-}
-
 function Ember({ r, sparks }) {
-  const [core, mid, halo] = r;
-  const at = [[-5, -15, 1.3], [6, -21, 1.1], [11, -12, 1.4], [-11, -25, 0.9]];
+  const at = [[-8, -r - 7, 1.4], [5, -r - 12, 1.2], [r + 2, -r - 3, 1.5], [-r - 6, -r - 12, 1], [r + 9, -r + 1, 1.1], [-1, -r - 18, 0.9]];
   return (
     <g>
-      <circle className="fz-halo" r={halo} />
-      <circle className="fz-ember" r={mid} />
-      <circle className="fz-hot" r={core} />
-      {sparks && at.map(([dx, dy, s]) => (
-        <circle key={dx} className="fz-spark" cx={dx} cy={dy} r={s} style={{ '--sx': `${-dx}px`, '--sy': `${-dy}px` }} />
-      ))}
+      <circle className="fz-halo" r={r * 1.9} />
+      <circle className="fz-ember" r={r} />
+      <circle className="fz-hot" r={r * 0.46} />
+      {sparks && at.map(([x, y, s], n) => <circle key={x} className="fz-spark" cx={x} cy={y} r={s} style={{ animationDelay: `${n * -0.43}s` }} />)}
     </g>
-  );
-}
-
-function BreakMark({ x, y, cord }) {
-  const h = cord + 5;
-  return (
-    <g>
-      <path className="fz-break-gap" d={`M${x - 5} ${y + h}L${x + 1} ${y - h}h6L${x + 1} ${y + h}z`} />
-      <path className="fz-break" d={`M${x - 5} ${y + h}L${x + 1} ${y - h}M${x + 1} ${y + h}L${x + 7} ${y - h}`} />
-    </g>
-  );
-}
-
-// Words for the drawing, wherever a fuse is the main figure: reserved is held, not spent.
-export function FuseLegend() {
-  return (
-    <ul className="fz-legend" aria-label="How to read the fuse">
-      <li><span className="fz-sw spent" aria-hidden="true" />Spent (burnt)</li>
-      <li><span className="fz-sw reserved" aria-hidden="true" />Reserved (held, not spent)</li>
-      <li><span className="fz-sw remaining" aria-hidden="true" />Remaining</li>
-      <li><span className="fz-sw gate" aria-hidden="true" />Done gate, 100%</li>
-    </ul>
   );
 }

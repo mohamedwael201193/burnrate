@@ -1,39 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { ConnectBlocks, Glyph, IS_SHIM, Logo, ShimBanner, clock, usd, when } from '../../shared/lib.jsx';
-import { useMedia } from '../../shared/motion.jsx';
+import { ConnectBlocks, Fuse, Glyph, IS_SHIM, Logo, Ruler, ShimBanner, Stage, clock, when } from '../../shared/lib.jsx';
 import Overview from './Overview.jsx';
 import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
-import { sum } from './data.jsx';
+import { Caps } from './Insights.jsx';
 
-const TABS = [
-  { name: 'Overview', glyph: 'overview' },
-  { name: 'Issues', glyph: 'issues' },
-  { name: 'Activity', glyph: 'activity' },
-  { name: 'Setup', glyph: 'setup' },
-];
+const TABS = ['Overview', 'Issues', 'Activity', 'Setup'];
 const [OVERVIEW, ISSUES, ACTIVITY, SETUP] = TABS.map((_, i) => i);
-
-// Journey (DIGEST 5.10): derived ONLY from the visible ledgers and their events. Each step: done | now | todo.
-export function journey(L, E) {
-  const over = L.filter((x) => x.verdict === 'over');
-  const pend = sum(L, 'pendingIncreases');
-  const spent = sum(L, 'spentUsd');
-  const reserved = E.some((e) => e.kind === 'reserve') || sum(L, 'reservedUsd') > 0;
-  const approved = E.some((e) => e.kind === 'approve');
-  const s = [
-    { t: 'Budget set', done: L.length > 0, d: L.length ? `${L.length} issue${L.length > 1 ? 's' : ''} with a budget` : 'No issue tracked yet' },
-    { t: 'Reserved by agent', done: reserved, d: reserved ? `${usd(sum(L, 'reservedUsd'))} reserved now` : 'No reservation yet' },
-    { t: 'Real spend', done: spent > 0, d: spent > 0 ? `${usd(spent)} from Claude Code` : 'No spend reported' },
-    { t: 'Done gate', done: spent > 0 && over.length === 0, d: over.length ? `${over.length} issue${over.length > 1 ? 's' : ''} blocked` : spent > 0 ? 'No issue blocked' : 'Nothing to gate yet' },
-    { t: 'Human approval', done: approved && pend === 0, d: pend ? `${pend} request${pend > 1 ? 's' : ''} waiting` : approved ? 'Increase approved' : 'No request yet' },
-  ];
-  // "Now" = the gate while something is over budget or an approval is pending, else the first unfinished step.
-  let now = pend ? 4 : over.length ? 3 : s.findIndex((x) => !x.done);
-  if (now < 0) now = -1;
-  return s.map((x, i) => ({ ...x, state: i === now ? 'now' : x.done ? 'done' : 'todo' }));
-}
 
 export default function App() {
   const [d, setD] = useState(null);
@@ -64,44 +38,60 @@ export default function App() {
     setTab(i);
     window.scrollTo(0, 0);
   };
-  // Overview's review action lands on that issue's queue in Issues, not out in Jira.
+  // A wall lane lands on that issue in Issues, not out in Jira.
   const goIssues = (key) => {
     if (key) setSelected(key);
     go(ISSUES);
   };
+  const common = { d, at, stale: !!err };
 
   return (
-    <div className="shell">
-      <aside className="rail">
-        <div className="rail-in">
+    <>
+      <header className="top">
+        <div className="top-in">
           <div className="brand"><Logo size={28} /><span>Burnrate+</span></div>
           <Tabs tab={tab} go={go} />
           <Status err={err} hasData={!!d} at={at} />
         </div>
-      </aside>
+      </header>
       <main className="main">
         <ShimBanner />
-        {err && <LoadError err={err} hasData={!!d} retry={load} />}
+        {err && d && (
+          <p className="failed" role="alert">Burnrate could not refresh: {err} <button type="button" className="link" onClick={load}>Retry</button></p>
+        )}
+        {err && !d && (
+          <Stage>
+            <div role="alert"><h1>Burnrate could not load</h1><p className="muted">{err}</p></div>
+            <p><button className="btn primary" type="button" onClick={load}>Retry</button></p>
+          </Stage>
+        )}
         {!d && !err && <Skeleton />}
-        <div className="panel" role="tabpanel" id="pn" aria-labelledby={`t${tab}`} key={tab} hidden={!d}>
-          {d && tab === OVERVIEW && (
-            <Overview d={d} steps={journey(d.ledgers, d.events || [])} goSetup={() => go(SETUP)} goIssues={goIssues} refresh={load} />
-          )}
-          {d && tab === ISSUES && <Issues d={d} selected={selected} select={setSelected} refresh={load} />}
-          {d && tab === ACTIVITY && <Activity d={d} />}
-          {d && tab === SETUP && <Setup d={d} />}
+        <div className="view" role="tabpanel" id="pn" aria-labelledby={`t${tab}`} key={tab} hidden={!d}>
+          {d && tab === OVERVIEW && <Overview {...common} goSetup={() => go(SETUP)} goIssues={goIssues} refresh={load} />}
+          {d && tab === ISSUES && <Issues {...common} selected={selected} select={setSelected} refresh={load} />}
+          {d && tab === ACTIVITY && <Activity {...common} />}
+          {d && tab === SETUP && <Setup d={d} refresh={load} />}
         </div>
       </main>
-    </div>
+    </>
   );
 }
 
-// One tablist for both layouts: a rail on desktop, a bar under the brand on phones (CSS only).
+// Text tabs with one ember line that slides under the active one.
 function Tabs({ tab, go }) {
   const list = useRef(null);
-  const bar = useMedia('(max-width: 899px)');
+  const ink = useRef(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const b = list.current?.querySelectorAll('[role="tab"]')[tab];
+      if (b && ink.current) ink.current.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [tab]);
   const onKey = (e) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     let next = step ? (tab + step + TABS.length) % TABS.length : null;
     if (e.key === 'Home') next = 0;
     if (e.key === 'End') next = TABS.length - 1;
@@ -111,22 +101,13 @@ function Tabs({ tab, go }) {
     list.current?.querySelectorAll('[role="tab"]')[next]?.focus();
   };
   return (
-    <div className="nav" role="tablist" aria-label="Burnrate views" aria-orientation={bar ? 'horizontal' : 'vertical'} ref={list} onKeyDown={onKey}>
-      {TABS.map((t, i) => (
-        <button
-          key={t.name}
-          type="button"
-          role="tab"
-          id={`t${i}`}
-          aria-selected={tab === i}
-          aria-controls="pn"
-          tabIndex={tab === i ? 0 : -1}
-          onClick={() => go(i)}
-        >
-          <Glyph name={t.glyph} />
-          <span>{t.name}</span>
+    <div className="nav" role="tablist" aria-label="Burnrate views" ref={list} onKeyDown={onKey}>
+      {TABS.map((name, i) => (
+        <button key={name} type="button" role="tab" id={`t${i}`} aria-selected={tab === i} aria-controls="pn" tabIndex={tab === i ? 0 : -1} onClick={() => go(i)}>
+          {name}
         </button>
       ))}
+      <span className="ink" ref={ink} aria-hidden="true" />
     </div>
   );
 }
@@ -134,29 +115,16 @@ function Tabs({ tab, go }) {
 // "Live" is only claimed for a real Forge backend; the dev harness says "Updated".
 function Status({ err, hasData, at }) {
   let text = 'Connecting';
-  if (err) text = hasData ? 'Backend error, showing last data' : 'Backend error';
+  if (err) text = hasData ? 'Showing last data' : 'Backend error';
   else if (at) text = `${IS_SHIM ? 'Updated' : 'Live · updated'} ${clock(at)}`;
-  return (
-    <div className="status num" title={at ? when(at) : undefined}>
-      <span className={`status-dot${err ? ' off' : IS_SHIM || !at ? ' still' : ''}`} />
-      <span className="status-t">{text}</span>
-    </div>
-  );
+  return <div className={`status num${err ? ' err' : ''}`} title={at ? when(at) : undefined}>{text}</div>;
 }
 
-function LoadError({ err, hasData, retry }) {
+function Setup({ d, refresh }) {
+  const spent = (d.events || []).some((e) => e.kind === 'spend');
+  const gate = d.ledgers.some((x) => x.doneGate === 'attached');
   return (
-    <section className="failed" role="alert">
-      <h2>{hasData ? 'Burnrate could not refresh' : 'Burnrate could not load'}</h2>
-      <p>{err}</p>
-      <button className="btn" type="button" onClick={retry}>Retry</button>
-    </section>
-  );
-}
-
-function Setup({ d }) {
-  return (
-    <div className="setup">
+    <>
       <header className="page-head">
         <h1>Connect Claude Code</h1>
         <p>
@@ -164,22 +132,67 @@ function Setup({ d }) {
           ticket as spend. No sample data is ever generated.
         </p>
       </header>
-      <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
-    </div>
+      <div className="setup">
+        <ol className="path">
+          <Step n="1" title="Connect">
+            <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
+          </Step>
+          <Step n="2" title="First spend seen" done={spent}>
+            <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
+          </Step>
+          <Step n="3" title="Gate attached" done={gate}>
+            <p className="muted">{gate ? 'A ledger reports the validator attached to Done.' : 'Ticks when the Burnrate validator on Done has run at least once.'}</p>
+          </Step>
+        </ol>
+        <IsoGate />
+      </div>
+      <Caps d={d} refresh={refresh} />
+    </>
   );
 }
 
-// Same geometry as Overview: statement, three board rows, two columns.
-function Skeleton() {
-  const bar = (width, height) => <div className="skel" style={{ width, height }} />;
+function Step({ n, title, done, children }) {
   return (
-    <div className="loading" aria-busy="true" aria-label="Loading budgets">
-      {bar('min(560px, 90%)', 44)}
-      {bar('min(280px, 60%)', 16)}
-      <div className="loading-rows">
-        {[0, 1, 2].map((i) => <div key={i}>{bar('70%', 16)}{bar('100%', 10)}{bar('60%', 16)}</div>)}
+    <li className={done ? 'done' : ''}>
+      <span className="path-n">{done ? <Glyph name="check" size={16} /> : n}</span>
+      <div>
+        <h2>{title}{done && <span className="sr">, done</span>}</h2>
+        {children}
       </div>
-      <div className="loading-cols">{bar('100%', 220)}{bar('100%', 120)}</div>
+    </li>
+  );
+}
+
+// Decorative isometric gate. Never placed next to a flat fuse.
+function IsoGate() {
+  return (
+    <svg className="iso" viewBox="0 0 240 200" aria-hidden="true">
+      <path className="iso-slab" d="M20 140 120 190 220 140 120 90z" />
+      <path className="iso-side" d="M20 140v10l100 50 100-50v-10l-100 50z" />
+      <path className="iso-fuse" d="M45 152 118 116" />
+      <path className="iso-post" d="M100 108V48l8-4v60zM164 140V80l8-4v60zM100 48l64 32M108 44l64 32" />
+      <path className="iso-bar" d="M116 58v58M132 66v58M148 74v58M108 76l56 28M108 98l56 28" />
+      <circle className="iso-glow" cx="118" cy="116" r="14" />
+      <circle className="iso-ember" cx="118" cy="116" r="6" />
+    </svg>
+  );
+}
+
+// Same geometry as Overview: a stage at final height with hollow fuses. No digits.
+function Skeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading budgets">
+      <Stage className="overview">
+        <header className="stage-head"><h1>Loading budgets</h1></header>
+        <div className="wall">
+          <div className="lane ruler-lane"><span /><Ruler /><span /></div>
+          <ul>
+            {['focal', 'row', 'row'].map((s, i) => (
+              <li key={i} className={`lane${i ? '' : ' focal'}`}><span /><span className="lane-field"><Fuse loading size={s} /></span><span /></li>
+            ))}
+          </ul>
+        </div>
+      </Stage>
     </div>
   );
 }

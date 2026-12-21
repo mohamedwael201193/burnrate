@@ -18,7 +18,7 @@ const day = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', d
 export function spendSeries(events) {
   const s = (events || [])
     .filter((e) => e && e.kind === 'spend' && Number(e.deltaUsd) > 0 && !Number.isNaN(+new Date(e.at)))
-    .map((e) => ({ t: +new Date(e.at), at: e.at, d: Number(e.deltaUsd), issueKey: e.issueKey || null }))
+    .map((e) => ({ t: +new Date(e.at), at: e.at, d: Number(e.deltaUsd), issueKey: e.issueKey || null, e }))
     .sort((a, b) => a.t - b.t);
   let c = 0;
   return s.map((e) => ({ ...e, c: (c += e.d) }));
@@ -43,7 +43,7 @@ function niceScale(rawTop) {
 }
 
 // quietTotals: the page already prints the total and the budget, so the curve does not repeat them.
-export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 150, name, quietTotals = false }) {
+export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 150, name, quietTotals = false, hideEnd = false }) {
   const box = useRef(null);
   const [w, setW] = useState(0);
   const [hot, setHot] = useState(null);
@@ -88,10 +88,9 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
   const yb = drawBudget ? px(Y(budget)) : null;
   const windowed = totalSpentUsd != null && cmax < Number(totalSpentUsd) - 1e-6;
 
-  // Budget label: above its line on the left; if the curve crosses early, below it on the right (the curve is above by then).
-  const early = over && X(cross) < PAD.l + 130;
+  // The budget line is labelled at its right end: under it once the curve is above, over it otherwise.
   const endY = Y(cmax);
-  const endBelow = drawBudget && !over && endY - yb < 24;
+  const endBelow = drawBudget && !over && endY - yb < 40;
   const label = `${name || 'Cumulative recorded spend'} rose to ${fmtUsd(cmax)} across ${n} spend events${budget ? `; budget ${fmtUsd(budget)}${over ? ', exceeded' : ', not exceeded'}` : ''}.`;
 
   const nearest = (clientX) => {
@@ -155,13 +154,13 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
             {over && yb != null && <path className="bc-line past" d={line} pathLength="1" clipPath={`url(#o${id})`} />}
 
             {yb != null && (
-              <text className="bc-txt bc-halo" x={early ? right : PAD.l + 8} y={early ? yb + 18 : yb - 8} textAnchor={early ? 'end' : 'start'}>
+              <text className="bc-txt bc-halo" x={right} y={over ? yb + 18 : yb - 8} textAnchor="end">
                 {quietTotals ? 'Total budget' : `Budget ${fmtUsd(budget)}`}
               </text>
             )}
             {over && yb != null && <circle className="bc-cross" cx={X(cross)} cy={yb} r="5" />}
             <circle className={`bc-end${over ? ' past' : ''}`} cx={X(n - 1)} cy={endY} r="5" />
-            {!quietTotals && (
+            {!quietTotals && !hideEnd && (
               <text className="bc-txt strong bc-halo" x={X(n - 1) - (endBelow ? 12 : 0)} y={endBelow ? endY + 20 : endY - 11} textAnchor="end">{fmtUsd(cmax)}</text>
             )}
 

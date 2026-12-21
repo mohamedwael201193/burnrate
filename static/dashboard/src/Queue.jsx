@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { usd, when } from '../../shared/lib.jsx';
+import { Dock, usd, when } from '../../shared/lib.jsx';
 
 // Pending increase requests for one ledger, from whichever shape getDashboard sent:
 // the top-level `queue` list (authoritative, oldest first, issueKey per row),
@@ -18,84 +18,41 @@ export function pendingRequests(ledger, dashboard) {
   return src.filter((r) => r && r.id && (!r.status || r.status === 'pending') && Number(r.amountUsd) > 0);
 }
 
-// Approve / approve-part / reject controls for one issue's pending requests.
-// Full and partial both go through approveForIssue with the amount being granted;
-// reject through rejectForIssue. Ids are sent, never shown. On success the parent
-// refreshes the dashboard; on failure the backend's reason stays next to the row.
-export function RequestQueue({ issueKey, requests, refresh, onDone }) {
-  const [busy, setBusy] = useState(null); // request id being decided
-  const [msg, setMsg] = useState(null);
-  const [partial, setPartial] = useState({}); // request id -> typed amount
+// The decision dock for one issue's oldest request. Full and partial both go through approveForIssue with
+// the amount being granted; reject through rejectForIssue. Ids are sent, never shown. The resolver's answer
+// goes up to the parent, which prints the receipt. A refusal stays in the dock, verbatim.
+export function DecisionDock({ issueKey, request: r, refresh, onApproved, onRejected, more }) {
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(null);
 
-  const act = async (r, kind, amountUsd) => {
-    setBusy(r.id);
-    setMsg(null);
+  const act = async (kind, amountUsd) => {
+    setBusy(true);
+    setRefused(null);
     try {
       const out = kind === 'reject'
         ? await invoke('rejectForIssue', { issueKey, id: r.id })
         : await invoke('approveForIssue', { issueKey, id: r.id, amountUsd });
       if (out?.ok === false) throw new Error(out.reason || out.error || 'The backend refused that.');
-      const text = kind === 'reject'
-        ? `Rejected the +${usd(r.amountUsd)} request on ${issueKey}.`
-        : `Approved +${usd(amountUsd)} on ${issueKey}${amountUsd < r.amountUsd ? ` (asked +${usd(r.amountUsd)})` : ''}.`;
-      setMsg({ text });
-      onDone?.(text);
+      if (kind === 'reject') onRejected?.(`Rejected the +${usd(r.amountUsd)} request on ${issueKey}.`);
+      else onApproved?.({ issueKey, ...out });
       await refresh?.();
     } catch (e) {
-      setMsg({ bad: true, text: `Could not ${kind === 'reject' ? 'reject' : 'approve'} on ${issueKey}: ${String(e?.message || e)}` });
+      setRefused(String(e?.message || e));
     }
-    setBusy(null);
+    setBusy(false);
   };
 
-  const approvePart = (r) => {
-    const v = Number(partial[r.id]);
-    if (!Number.isFinite(v) || v <= 0) {
-      setMsg({ bad: true, text: `Type an amount above $0 to approve part of the +${usd(r.amountUsd)} request.` });
-      return;
-    }
-    if (v > r.amountUsd) {
-      setMsg({ bad: true, text: `That is more than the +${usd(r.amountUsd)} asked. Approve the full request, or type a smaller part.` });
-      return;
-    }
-    act(r, 'approve', v);
-  };
-
-  if (!requests?.length && !msg) return null;
   return (
-    <div className="queue">
-      {msg && <p className={`q-msg${msg.bad ? ' err' : ''}`} role="status">{msg.text}</p>}
-      <ul className="q-list">
-        {(requests || []).map((r) => (
-          <li key={r.id} className="q-row">
-            <p className="num">
-              <span className="ask-amt">+{usd(r.amountUsd)}</span>{' '}
-              <span className="muted">asked by {r.who || 'agent'}{r.at ? `, ${when(r.at)}` : ''}</span>
-            </p>
-            {r.reason && <p className="q-why">&ldquo;{r.reason}&rdquo;</p>}
-            <div className="q-controls">
-              <button type="button" className="btn small primary" disabled={busy != null} onClick={() => act(r, 'approve', r.amountUsd)}>
-                {busy === r.id ? 'Working…' : `Approve +${usd(r.amountUsd)}`}
-              </button>
-              <span className="q-part">
-                <span className="muted" aria-hidden="true">$</span>
-                <input
-                  inputMode="decimal"
-                  aria-label={`Partial amount for the +${usd(r.amountUsd)} request on ${issueKey}, in USD`}
-                  placeholder="Part"
-                  value={partial[r.id] || ''}
-                  disabled={busy != null}
-                  onChange={(e) => setPartial({ ...partial, [r.id]: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && approvePart(r)}
-                />
-                <button type="button" className="btn small" disabled={busy != null} onClick={() => approvePart(r)}>Approve part</button>
-              </span>
-              <button type="button" className="btn small danger" disabled={busy != null} onClick={() => act(r, 'reject')}>
-                Reject
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Dock
+      request={r}
+      issueKey={issueKey}
+      busy={busy}
+      refused={refused}
+      when={when}
+      more={more}
+      onApprove={() => act('approve', r.amountUsd)}
+      onPart={(v) => act('approve', v)}
+      onReject={() => act('reject')}
+    />
   );
 }

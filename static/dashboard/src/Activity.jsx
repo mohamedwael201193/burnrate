@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { EventMeta, Glyph, KIND, KIND_GLYPH, clock, day, eventAmount, plural, usd } from '../../shared/lib.jsx';
+import { EventMeta, Glyph, KIND, KIND_GLYPH, Seismo, Stage, clock, day, eventAmount, sourceTag, usd } from '../../shared/lib.jsx';
 import { KeyLink } from './data.jsx';
 
-const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'budget'];
+const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'budget'];
 
 // Consecutive spend events of one issue become one row; everything else stays as it is. `events` is newest first.
 export function groupEvents(events) {
@@ -15,20 +15,20 @@ export function groupEvents(events) {
   return out;
 }
 
-export default function Activity({ d }) {
+export default function Activity({ d, at, stale }) {
   const [kind, setKind] = useState('all');
   const E = d.events || [];
   const counts = E.reduce((m, e) => ({ ...m, [e.kind]: (m[e.kind] || 0) + 1 }), {});
   const kinds = [...ORDER.filter((k) => counts[k]), ...Object.keys(counts).filter((k) => !ORDER.includes(k))];
   const active = kind !== 'all' && !counts[kind] ? 'all' : kind; // the chosen kind may leave the feed after a refresh
-  const rows = groupEvents(active === 'all' ? E : E.filter((e) => e.kind === active));
+  const shown = active === 'all' ? E : E.filter((e) => e.kind === active);
 
   return (
     <>
       <header className="page-head">
         <h1>Activity</h1>
         <p>{E.length
-          ? 'Every request, reservation and approval on the issues you can see, newest first.'
+          ? `${shown.length} of ${E.length} events, newest first.`
           : 'No events yet. Spend, reservations, increase requests and approvals from real sessions are listed here, newest first.'}</p>
       </header>
       {E.length > 0 && (
@@ -37,8 +37,11 @@ export default function Activity({ d }) {
             <Filter on={active === 'all'} onClick={() => setKind('all')} label="All" count={E.length} />
             {kinds.map((k) => <Filter key={k} on={active === k} onClick={() => setKind(k)} label={KIND[k] || k} count={counts[k]} />)}
           </div>
+          <Stage tag={sourceTag(at, stale)} className="quake" aria-label="Cost of each request">
+            <Seismo events={shown} all={E} ledgers={d.ledgers} height={200} />
+          </Stage>
           <ol className="tape">
-            {rows.map((g) => {
+            {groupEvents(shown).map((g) => {
               const oldest = g.items[g.items.length - 1];
               return <Row key={`${g.kind}-${g.issueKey}-${oldest.at}-${oldest.requestId || oldest.id || ''}`} g={g} />;
             })}
@@ -64,9 +67,9 @@ function Row({ g }) {
   const many = g.items.length > 1;
   const total = g.items.reduce((s, e) => s + (Number(e.deltaUsd) || 0), 0);
   return (
-    <li className={`tape-row ${g.kind}`}>
+    <li className="tape-row">
       <span className="tape-time num"><span>{clock(first.at)}</span><span className="muted">{day(first.at)}</span></span>
-      <span className="node"><Glyph name={KIND_GLYPH[g.kind]} /></span>
+      <Glyph name={KIND_GLYPH[g.kind]} size={16} />
       <div className="tape-what">
         <p><Sentence g={g} /></p>
         {many ? (
@@ -101,6 +104,7 @@ function Sentence({ g }) {
     case 'expire': return <>Reservation expired on {key}</>;
     case 'increase-request': return <>Increase asked on {key}</>;
     case 'approve': return <>Increase approved on {key}</>;
+    case 'reject': return <>Increase rejected on {key}</>;
     case 'budget': return <>Budget set on {key}</>;
     default: return <>{g.kind} on {key}</>;
   }

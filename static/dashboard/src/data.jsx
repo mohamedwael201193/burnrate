@@ -1,6 +1,6 @@
 import React from 'react';
 import { router } from '@forge/bridge';
-import { usedPct } from '../../shared/lib.jsx';
+import { gateText, usedPct } from '../../shared/lib.jsx';
 import { pendingRequests } from './Queue.jsx';
 
 // Small helpers shared by the dashboard views. All of them only read what getDashboard returned.
@@ -43,4 +43,32 @@ export function waiting(ledgers, events, dashboard) {
     const count = Math.max(x.pendingIncreases || 0, asks.length);
     return count > 0 ? [{ issueKey: x.issueKey, title: x.title, count, asks }] : [];
   });
+}
+
+// Focal lane: the issue with the oldest pending request, otherwise the highest percentage used.
+export function focalKey(rows, items) {
+  const first = items
+    .filter((i) => i.asks.length)
+    .map((i) => ({ key: i.issueKey, at: Math.min(...i.asks.map((a) => +new Date(a.at) || Infinity)) }))
+    .sort((a, b) => a.at - b.at)[0];
+  return first?.key ?? rows[0]?.issueKey ?? null;
+}
+
+// Heading and second line of the stage, first match wins.
+export function headline(rows, focal, asks) {
+  if (!focal) return ['No fuse is lit', 'Set a budget on an issue, then connect Claude Code.'];
+  const k = focal.issueKey;
+  const others = rows.filter((x) => x.verdict === 'over' && x.issueKey !== k).length;
+  const more = others ? ` and ${others} more` : '';
+  if (focal.verdict === 'over') {
+    return [`${k} burned through its gate${more}`, asks ? 'The agent asked for more. A person decides.' : gateText(focal)];
+  }
+  if (asks) return [`${k} is asking for more`, 'Spend is still inside the budget.'];
+  if (focal.verdict === 'at-risk') return [`${k} is close to its gate`, 'Open reservations would take it past budget.'];
+  return ['Every fuse is short of the gate', 'No issue is waiting for a person.'];
+}
+
+// The latest things that were not spend, without the request still waiting in the dock.
+export function decisions(events, pendingIds, n = 5) {
+  return events.filter((e) => e.kind !== 'spend' && !(e.kind === 'increase-request' && pendingIds.has(e.id))).slice(0, n);
 }
