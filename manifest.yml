@@ -65,7 +65,8 @@ modules:
       name: Get AI budget
       function: getBudget
       actionVerb: GET
-      description: Get the AI spend budget, spent, reserved and remaining amounts for a Jira issue. Call this before starting expensive agent work.
+      description: Get the AI spend budget, spent, reserved and remaining amounts for
+        a Jira issue. Call this before starting expensive agent work.
       inputs:
         issueKey:
           title: Issue key
@@ -76,7 +77,8 @@ modules:
       name: Reserve AI budget
       function: reserveBudget
       actionVerb: CREATE
-      description: Reserve part of an issue AI budget before spending it. Refused when the amount exceeds the unreserved remainder.
+      description: Reserve part of an issue AI budget before spending it. Refused when
+        the amount exceeds the unreserved remainder.
       inputs:
         issueKey:
           title: Issue key
@@ -92,7 +94,8 @@ modules:
       name: Release AI budget reservation
       function: releaseBudget
       actionVerb: UPDATE
-      description: Release the unused part of an AI budget reservation made earlier with reserve-budget.
+      description: Release the unused part of an AI budget reservation made earlier
+        with reserve-budget.
       inputs:
         issueKey:
           title: Issue key
@@ -108,7 +111,8 @@ modules:
       name: Request budget increase
       function: requestIncreaseAction
       actionVerb: CREATE
-      description: Ask a human to increase an issue AI budget. Agents cannot approve their own increase.
+      description: Ask a human to increase an issue AI budget. Agents cannot approve
+        their own increase.
       inputs:
         issueKey:
           title: Issue key
@@ -129,7 +133,8 @@ modules:
       name: AI spend report
       function: spendReport
       actionVerb: GET
-      description: Full AI spend report for a Jira issue including recent spend events and increase requests.
+      description: Full AI spend report for a Jira issue including recent spend events
+        and increase requests.
       inputs:
         issueKey:
           title: Issue key
@@ -179,3 +184,4 @@ app:
       - ai-budget
       - ai-spend
       - finops
+  id: ari:cloud:ecosystem::app/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c

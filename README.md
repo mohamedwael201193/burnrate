@@ -2,11 +2,11 @@
 
 Burnrate+ gives every Jira issue an AI spend budget: Claude Code reserves budget through MCP before it works, its real OpenTelemetry cost lands on the ticket, and Done is refused while the issue is over budget.
 
-> **Draft.** Nothing has run on a live Forge site yet. Read the Status table before you rely on a claim.
+> **Live on burnrate.atlassian.net (development env, Jira only).** Deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21. Validator attached to Done; refusal test and rovo:mcp OAuth call pending panel/admin clicks.
 
 ## Status
 
-Nothing has run on a live Forge site yet: no deploy, no install, no validator refusal in Jira, no live `rovo:mcp` call.
+Live-verified 2026-12-21: forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 ($0.00449301), issue property mirrored, fallback MCP reserve res-1. Pending: Done refusal (needs panel budget cut) and live `rovo:mcp` OAuth call (needs admin enable + consent).
 
 "Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
 
@@ -83,8 +83,8 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
    ```
 
    - The UI build is required: `static/*/dist` is not in the repo.
-   - Install link: TODO (needs live deploy).
-   - App ID: TODO (needs live deploy).
+   - App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: TODO (distribution link, generate once).
+   - 
 
 2. **Set the shared secret.** Without it, both webtriggers return 503.
 

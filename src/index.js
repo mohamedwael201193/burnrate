@@ -1,6 +1,7 @@
 import api, { route, webTrigger, getAppContext } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+const Resolver = ResolverModule.default || ResolverModule;
 import { emptyLedger, summary } from './budget.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, validate as validateTransition } from './resolvers.js';

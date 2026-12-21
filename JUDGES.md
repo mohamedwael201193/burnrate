@@ -1,12 +1,12 @@
 # Burnrate+ for judges
 
-> **Draft.** Nothing has run on a live Forge site yet. The steps below are what we expect to see, not what we have seen. Each step is marked with its state.
+> **Live on burnrate.atlassian.net.** Ingest, property and fallback MCP verified live 2026-12-21; Done refusal and rovo:mcp OAuth pending. Each step is marked with its state.
 
 ## Summary
 
 Burnrate+ puts an AI spend budget on each Jira issue. Claude Code reserves budget through the `rovo:mcp` module before it works. Its real OpenTelemetry cost lands on the issue. A workflow validator refuses Done while the issue is over budget. Only a person can raise the budget, in the issue panel.
 
-Links: install link TODO (needs live deploy). Demo video TODO (needs live deploy). App ID TODO (needs live deploy). Public repo link TODO.
+Links: App ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link TODO (distribution). Demo video TODO. Repo github.com/mohamedwael201193/burnrate.
 
 ## Status
 
