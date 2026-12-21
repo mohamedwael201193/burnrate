@@ -84,7 +84,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 | Criterion | Evidence | State |
 |---|---|---|
 | Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; tests run by `npm test` | logic tested locally; Forge wiring not yet verified live |
-| Design | Custom UI in `static/`; 14 local-recording screens in `.build/screens/` | seen locally at desktop and phone widths; not yet verified live in Jira |
+| Design | Custom UI in `static/`; 16 screens in `.build/screens/` (14 local-recording harness screens, plus 2 landing screens from the landing page at `static/landing/index.html`) | seen locally at desktop and phone widths; not yet verified live in Jira |
 | Potential impact | A control on AI spend per ticket. No savings figure is claimed. None has been measured. | not measured |
 | Innovation | Done as the hard stop; reservations through MCP; a human-only increase with no agent approve tool | logic tested locally; not yet verified live |
 | Presentation | README.md, this file, demo video | video TODO (needs live deploy) |

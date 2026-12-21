@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Burnrate+ gives each Jira issue an AI spend budget. Claude Code reserves budget through MCP, its real OpenTelemetry cost lands on the issue, and Done is refused while the issue is over budget.">
+<title>Burnrate+ · AI spend budgets on Jira issues</title>
+<link rel="icon" href="data:,">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/*
+  Burnrate+ landing page. Single file: inline CSS and JS, no external requests.
+  Palette and type match static/shared/theme.css (ground #101010, one accent #F96808, 1px hairlines,
+  system fonts, weights 400 and 600 only). Background: coal.webp copied beside this file.
+  Motion is off under prefers-reduced-motion: final states show at once, count-ups show final values.
+*/
+:root {
+  --ground: #101010; --surface: #1D1D20; --raised: #37383A;
+  --hair: #2E2E32; --hair-strong: #3A3A3D;
+  --text: #EDEDEF; --muted: #A1A1AA;
+  --accent: #F96808; --accent-hover: #E63F22;
+  --info: #2078DA; --ok: #3FB950; --bad: #E5484D;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color-scheme: dark; font-variant-numeric: tabular-nums; }
+html, body { margin: 0; }
+body { position: relative; min-height: 100vh; color: var(--text); font: 400 16px/1.55 var(--sans); }
+h1, h2, h3, b, strong { font-weight: 600; }
+h1 { margin: 0; font-size: clamp(24px, 4.4vw, 52px); line-height: 1.12; letter-spacing: -0.01em; max-width: 22em; }
+h2 { margin: 0 0 14px; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.25; }
+h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.35; }
+p { margin: 0; }
+a { color: var(--text); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+code, pre, .mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; min-width: 0; }
+section { scroll-margin-top: 16px; min-width: 0; }
+.sec { padding-block: 56px; border-top: 1px solid var(--hair); }
+
+/* background: fixed coal texture, darkened so body text keeps 4.5:1 */
+.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(16,16,16,.84) 0%, rgba(16,16,16,.93) 55%, rgba(16,16,16,.98) 100%),
+              url("coal.webp") center top / cover no-repeat, var(--ground); }
+.page { position: relative; z-index: 1; }
+
+/* top bar */
+.top { border-bottom: 1px solid var(--hair); background: rgba(16,16,16,.6); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.wordmark { font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.top a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 2px; }
+.top a:hover { color: var(--text); text-decoration: underline; }
+
+/* hero: fits the first screen at 1280x800 and 390x844 */
+.hero { padding-top: 64px; padding-bottom: 56px; }
+.lede { margin-top: 18px; max-width: 40em; color: var(--muted); font-size: 18px; line-height: 1.5; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border-radius: 8px;
+  font: 600 15px/1 var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--hair-strong);
+  background: transparent; color: var(--text); transition: background-color .15s, border-color .15s, box-shadow .2s, transform .12s; }
+.btn.primary { border: 0; background: var(--accent); color: #101010; box-shadow: 0 0 14px rgba(249,104,8,.45); }
+.btn.primary:hover { background: var(--accent-hover); box-shadow: 0 0 24px rgba(230,63,34,.7); }
+.btn.primary:active { transform: translateY(1px); box-shadow: 0 0 8px rgba(230,63,34,.55); }
+.btn.outline:hover { border-color: var(--muted); background: rgba(255,255,255,.03); }
+.btn.outline:active { transform: translateY(1px); }
+.btn.small { min-height: 32px; padding: 6px 12px; font-size: 13px; background: var(--raised); border-color: var(--hair-strong); }
+.btn.small:hover { background: #434448; }
+.draft { margin-top: 20px; color: var(--muted); font-size: 13px; }
+
+/* demo */
+.demo { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 22px; min-width: 0; }
+.demo-sub { margin-top: 6px; color: var(--muted); }
+.issue { padding: 18px 0; border-top: 1px solid var(--hair); min-width: 0; }
+.issue:first-of-type { border-top: 0; padding-top: 12px; }
+.issue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.key { font-size: 13px; color: var(--muted); flex: none; }
+.sum { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; flex: none; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.over { color: var(--bad); }
+.chip.within { color: var(--ok); }
+
+.strip { position: relative; height: 14px; margin-top: 14px; border: 1px solid var(--hair-strong); border-radius: 2px; background: var(--ground); overflow: hidden; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); }
+.fill.within { background: linear-gradient(90deg, #C2410C, var(--accent) 70%, #FF8A3D); }
+.fill.over { background: linear-gradient(90deg, #A3231C, var(--bad)); }
+.tick { position: absolute; top: 0; bottom: 0; left: var(--t); width: 2px; margin-left: -1px; background: var(--text); }
+.strip-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.figs div { border-left: 1px solid var(--hair-strong); padding-left: 10px; min-width: 0; }
+.figs dt { font-size: 12px; color: var(--muted); }
+.figs dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.figs dd.bad { color: var(--bad); }
+.figs dd.ok { color: var(--ok); }
+.req { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.req b { color: var(--text); }
+
+.msg-label { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+pre.msg { margin: 0; padding: 12px 14px; background: var(--ground); border: 1px solid var(--hair); border-left: 2px solid var(--bad); border-radius: 6px;
+  font: 400 13px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
+
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--hair); }
+.totals div { border-left: 1px solid var(--hair-strong); padding-left: 10px; min-width: 0; }
+.totals dt { font-size: 12px; color: var(--muted); }
+.totals dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* journey stepper */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.step { position: relative; min-width: 0; }
+.dot { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid var(--hair-strong); background: var(--surface); font-size: 13px; font-weight: 600; }
+.step.current .dot { border-color: var(--accent); color: var(--accent); }
+.step p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.step .state { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.seg { position: absolute; top: 14px; left: 14px; width: calc(100% + 16px); height: 1px; background: var(--hair-strong); overflow: hidden; }
+.seg i { position: absolute; inset: 0; background: var(--accent); transform-origin: left center; }
+
+/* how it works: hairline numerals, no cards */
+.rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.rows li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--hair); min-width: 0; }
+.rows .n { font-family: var(--mono); color: var(--muted); font-size: 14px; padding-top: 2px; border-right: 1px solid var(--hair-strong); }
+.rows p { font-size: 16px; }
+
+/* connect */
+.snip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; min-width: 0; }
+.snip-head span { color: var(--muted); font-size: 13px; }
+pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--hair); border-radius: 8px;
+  font: 400 13px/1.65 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; max-width: 100%; min-width: 0; }
+.connect-note { margin-top: 12px; color: var(--muted); font-size: 14px; }
+
+/* status grid */
+.status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--hair); margin-top: 6px; }
+.status-grid > div { padding: 12px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
+.status-grid .h { color: var(--muted); font-size: 13px; }
+.status-grid .item { padding-right: 16px; }
+.status-grid .st { color: var(--text); }
+.status-grid .st.tested { color: var(--ok); }
+.status-grid .st.open { color: var(--muted); }
+
+.foot { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--muted); font-size: 14px; }
+.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.foot a { color: var(--muted); }
+.foot a:hover { color: var(--text); }
+
+/* motion: scroll reveal, count-ups, strips, connector. Off under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .js .rv:not(.in) { opacity: 0; transform: translateY(12px); }
+  .rv { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+  .js .rv:not(.in) .fill { width: 0; }
+  .fill { transition: width .9s cubic-bezier(.2,.8,.2,1) var(--d, 0ms); }
+  .btn { transition: background-color .15s, border-color .15s, box-shadow .2s, transform .12s; }
+  .js .rv:not(.in) .seg i { transform: scaleX(0); }
+  .seg i { transition: transform .7s cubic-bezier(.2,.8,.2,1) var(--d, 0s); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .js .rv:not(.in) .seg i { transform: scaleY(0); }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  .hero { padding-top: 40px; padding-bottom: 36px; }
+  .lede { font-size: 16px; }
+  .sec { padding-block: 40px; }
+  .demo { padding: 16px; }
+  .figs dd { font-size: 16px; }
+  .totals dd { font-size: 18px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .step { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; }
+  .step .dot { grid-row: 1; }
+  .step > div { grid-column: 2; }
+  .seg { top: 28px; left: 14px; width: 1px; height: calc(100% - 10px); }
+  .seg i { transform-origin: top center; }
+  .status-grid { grid-template-columns: minmax(0, 1fr); }
+  .status-grid .h { display: none; }
+  .status-grid .item { padding-right: 0; padding-bottom: 0; border-bottom: 0; }
+  .status-grid .st { padding-bottom: 12px; }
+  .rows li { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="page">
+
+<header class="top">
+  <div class="wrap">
+    <span class="wordmark">Burnrate+</span>
+    <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
+  </div>
+</header>
+
+<main>
+
+<section class="hero wrap" aria-labelledby="hero-title">
+  <h1 id="hero-title">Every AI agent run gets a budget on its Jira issue.</h1>
+  <p class="lede">Claude Code reports real cost over OpenTelemetry. Burnrate+ puts it on the ticket and refuses Done when the budget is spent, until a human approves more.</p>
+  <div class="ctas">
+    <a class="btn primary" href="#demo">See the demo</a>
+    <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+  </div>
+  <p class="draft">Draft. Tested locally. Not yet verified on a live Jira site. See <a href="#status">Status</a>.</p>
+</section>
+
+<!-- Numbers in #demo come from docs/evidence/local-recording.json (5 recorded Claude Code haiku sessions, local harness, 2026-12-21).
+     Ledger values: ledgers.BURN-1 / BURN-2 / BURN-3; Done-gate message: doneGate.BURN-1.errorMessage. -->
+<section id="demo" class="sec wrap rv" aria-labelledby="demo-title">
+  <div class="demo">
+    <h2 id="demo-title">Recorded local session</h2>
+    <p class="demo-sub">Five real Claude Code (haiku) sessions against the local harness on 2026-12-21. Not a live Jira site.</p>
+
+    <article class="issue rv" style="--d:0ms" aria-labelledby="i1">
+      <div class="issue-head">
+        <span class="key mono">BURN-1</span>
+        <span class="sum" id="i1">Explain when verdict() in budget.js returns over</span>
+        <span class="chip over">Over budget</span>
+      </div>
+      <div class="strip" role="img" aria-label="Spent $0.0042 of a $0.003 budget. Bar runs to spend; tick marks the budget.">
+        <i class="fill over" style="--w:100%;--d:0ms"></i>
+        <i class="tick" style="--t:71.8%"></i>
+      </div>
+      <dl class="figs">
+        <div><dt>Budget</dt><dd class="num"><span data-to="0.003" data-final="$0.003">$0.003</span></dd></div>
+        <div><dt>Spent</dt><dd class="num bad"><span data-to="0.00417784" data-final="$0.0042">$0.0042</span></dd></div>
+        <div><dt>Done gate</dt><dd class="bad">Refused</dd></div>
+      </dl>
+      <p class="req">The agent asked for <b class="num">+$0.05</b>. Pending, waiting for a person in the panel.</p>
+      <p class="msg-label">Done refused. Validator message from the local harness, verbatim:</p>
+      <pre class="msg">Burnrate: BURN-1 has spent $0.0042 of its $0.003 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.</pre>
+    </article>
+
+    <article class="issue rv" style="--d:80ms" aria-labelledby="i2">
+      <div class="issue-head">
+        <span class="key mono">BURN-2</span>
+        <span class="sum" id="i2">List the exported functions of ingest.js and budget.js</span>
+        <span class="chip within">Within budget</span>
+      </div>
+      <div class="strip" role="img" aria-label="Spent $0.002 of a $0.01 budget. Bar runs to budget; tick marks the budget.">
+        <i class="fill within" style="--w:20.4%;--d:80ms"></i>
+        <i class="tick" style="--t:100%"></i>
+      </div>
+      <dl class="figs">
+        <div><dt>Budget</dt><dd class="num"><span data-to="0.01" data-final="$0.01">$0.01</span></dd></div>
+        <div><dt>Spent</dt><dd class="num"><span data-to="0.00203585" data-final="$0.002">$0.002</span></dd></div>
+        <div><dt>Done gate</dt><dd class="ok">Allowed</dd></div>
+      </dl>
+    </article>
+
+    <article class="issue rv" style="--d:160ms" aria-labelledby="i3">
+      <div class="issue-head">
+        <span class="key mono">BURN-3</span>
+        <span class="sum" id="i3">List the tools the MCP server in mcp.js exposes</span>
+        <span class="chip within">Within budget</span>
+      </div>
+      <div class="strip" role="img" aria-label="Spent $0.0026 of a $0.02 budget. Bar runs to budget; tick marks the budget.">
+        <i class="fill within" style="--w:12.95%;--d:160ms"></i>
+        <i class="tick" style="--t:100%"></i>
+      </div>
+      <dl class="figs">
+        <div><dt>Budget</dt><dd class="num"><span data-to="0.02" data-final="$0.02">$0.02</span></dd></div>
+        <div><dt>Spent</dt><dd class="num"><span data-to="0.00259056" data-final="$0.0026">$0.0026</span></dd></div>
+        <div><dt>Done gate</dt><dd class="ok">Allowed</dd></div>
+      </dl>
+    </article>
+
+    <dl class="totals">
+      <div><dt>Budget, all three issues</dt><dd class="num"><span data-to="0.033" data-final="$0.033">$0.033</span></dd></div>
+      <div><dt>Spent, all sessions</dt><dd class="num"><span data-to="0.00880425" data-final="$0.0088">$0.0088</span></dd></div>
+      <div><dt>Over budget</dt><dd class="bad">1 of 3</dd></div>
+    </dl>
+    <p class="strip-note">Each bar runs to the larger of spend or budget. The tick marks the budget.</p>
+  </div>
+</section>
+
+<section class="sec wrap rv" aria-labelledby="journey-title">
+  <h2 id="journey-title">The five steps</h2>
+  <ol class="steps">
+    <li class="step">
+      <span class="seg" style="--d:0s" aria-hidden="true"><i></i></span>
+      <span class="dot" aria-hidden="true">1</span>
+      <div><h3>Budget set</h3><p>A person sets a budget on the issue. BURN-1 got $0.003.</p></div>
+    </li>
+    <li class="step">
+      <span class="seg" style="--d:.2s" aria-hidden="true"><i></i></span>
+      <span class="dot" aria-hidden="true">2</span>
+      <div><h3>Reserved by agent</h3><p>The agent reserves budget before it works. BURN-1 reserved $0.002.</p></div>
+    </li>
+    <li class="step">
+      <span class="seg" style="--d:.4s" aria-hidden="true"><i></i></span>
+      <span class="dot" aria-hidden="true">3</span>
+      <div><h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry. BURN-1 spent $0.0042.</p></div>
+    </li>
+    <li class="step">
+      <span class="seg" style="--d:.6s" aria-hidden="true"><i></i></span>
+      <span class="dot" aria-hidden="true">4</span>
+      <div><h3>Done gate</h3><p>Done is refused while the issue is over budget.</p></div>
+    </li>
+    <li class="step current">
+      <span class="dot" aria-hidden="true">5</span>
+      <div><h3>Human approval</h3><p>The agent asked for +$0.05. A person approves it in the panel. Done can then move on.</p></div>
+    </li>
+  </ol>
+</section>
+
+<section class="sec wrap rv" aria-labelledby="how-title">
+  <h2 id="how-title">How it works</h2>
+  <ol class="rows">
+    <li><span class="n">1</span><p>The agent reserves budget through MCP before it works.</p></li>
+    <li><span class="n">2</span><p>Claude Code sends real cost per request over OpenTelemetry; it lands on the issue.</p></li>
+    <li><span class="n">3</span><p>Moving the issue to Done is refused while it is over budget (Jira workflow validator).</p></li>
+    <li><span class="n">4</span><p>A human approves an increase on the issue panel; then Done is allowed.</p></li>
+  </ol>
+</section>
+
+<section class="sec wrap rv" aria-labelledby="connect-title">
+  <h2 id="connect-title">Connect Claude Code</h2>
+  <div class="snip-head">
+    <span>Shell and MCP setup. Replace each angle-bracket placeholder.</span>
+    <button type="button" class="btn small" id="copy">Copy</button>
+  </div>
+  <pre class="snippet" id="snippet">export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="&lt;ingest webtrigger URL&gt;"
+export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="&lt;ingest webtrigger URL&gt;"
+export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=&lt;BURNRATE_SECRET&gt;"
+export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=PROJ-123"
+claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;APP_ID&gt;"</pre>
+  <p class="connect-note" aria-live="polite" id="copy-status"></p>
+</section>
+
+<section id="status" class="sec wrap rv" aria-labelledby="status-title">
+  <h2 id="status-title">Status</h2>
+  <p class="muted">Nothing has run on a live Forge site yet. This table is the same as the README Status table. Live means a Forge deploy and a Jira site.</p>
+  <div class="status-grid">
+    <div class="h">Item</div>
+    <div class="h">Status</div>
+
+    <div class="item">Reserve, spend, verdict and approval logic</div>
+    <div class="st tested">Tested locally (npm test)</div>
+
+    <div class="item">Real Claude Code sessions against the local harness</div>
+    <div class="st tested">Tested locally: 5 sessions recorded, screenshots at 1280 and 390 px</div>
+
+    <div class="item">Panel approve (Edit Issues) and dashboard</div>
+    <div class="st">Tested locally; Forge and Jira wiring not yet verified live</div>
+
+    <div class="item">Validator refuses Done while over budget</div>
+    <div class="st">Function tested locally; the refusal inside Jira not yet verified live</div>
+
+    <div class="item">Admin attaches the validator to the Done transition</div>
+    <div class="st open">Not yet verified live</div>
+
+    <div class="item">OTLP ingest webtrigger receives Claude Code cost</div>
+    <div class="st open">Not yet verified live</div>
+
+    <div class="item">Issue property <span class="mono">burnrate</span> mirrors the summary</div>
+    <div class="st open">Not yet verified live</div>
+
+    <div class="item">Agent calls to the <span class="mono">rovo:mcp</span> module</div>
+    <div class="st open">Not yet verified live</div>
+
+    <div class="item">JQL search on the <span class="mono">burnrate</span> property</div>
+    <div class="st open">Not yet verified live</div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Burnrate+ · Codegeist 2026</span>
+    <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
+  </div>
+</footer>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // Same rule as fmtUsd in src/budget.js, used only for in-flight count-up frames.
+  // The final text is always the exact string from data-final.
+  function money(v) {
+    var a = Math.abs(v), s;
+    if (a >= 1 || a === 0) s = a.toFixed(2);
+    else s = a.toFixed(4).replace(/(\.\d\d)0+$/, '$1').replace(/(\.\d\d\d)0$/, '$1');
+    return (v < 0 ? '-' : '') + '$' + s;
+  }
+
+  function countUp(el) {
+    if (el.getAttribute('data-done')) return;
+    el.setAttribute('data-done', '1');
+    var to = parseFloat(el.getAttribute('data-to'));
+    var fin = el.getAttribute('data-final');
+    if (reduce || !(to > 0)) { el.textContent = fin; return; }
+    var start = null, D = 900;
+    el.textContent = money(0);
+    function frame(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / D);
+      var e = 1 - Math.pow(1 - p, 3);
+      if (p < 1) { el.textContent = money(to * e); requestAnimationFrame(frame); }
+      else { el.textContent = fin; }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function show(el) {
+    if (el.classList.contains('in')) return;
+    el.classList.add('in');
+    var nums = el.querySelectorAll('[data-to]');
+    for (var i = 0; i < nums.length; i++) countUp(nums[i]);
+  }
+
+  var items = document.querySelectorAll('.rv');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { show(e.target); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.1 });
+    for (var i = 0; i < items.length; i++) io.observe(items[i]);
+  } else {
+    for (var j = 0; j < items.length; j++) show(items[j]);
+  }
+  // Safety net: anything still hidden after 1500ms is shown (no-IO browsers, screenshots, slow scroll).
+  setTimeout(function () { for (var k = 0; k < items.length; k++) show(items[k]); }, 1500);
+
+  // Copy button: async clipboard API, textarea fallback for file:// and older browsers.
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  var btn = document.getElementById('copy');
+  var pre = document.getElementById('snippet');
+  var live = document.getElementById('copy-status');
+  function report(ok) {
+    btn.textContent = ok ? 'Copied' : 'Copy failed';
+    live.textContent = ok ? 'Copied to the clipboard.' : 'Copy failed. Select the text and copy it.';
+    setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+  }
+  btn.addEventListener('click', function () {
+    var text = pre.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { report(true); }, function () { report(fallbackCopy(text)); });
+    } else {
+      report(fallbackCopy(text));
+    }
+  });
+})();
+</script>
+</body>
+</html>

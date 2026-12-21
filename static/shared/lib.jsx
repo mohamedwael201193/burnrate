@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
+import { Num, useMounted, useSettled } from './motion.jsx';
+export { Num };
+export { default as BurnCurve } from './BurnCurve.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));
@@ -12,26 +15,34 @@ export function Chip({ verdict }) {
 }
 
 // Hairline strip: spent | reserved against the budget. Used large (meter) and small (tables).
-export function Strip({ x }) {
+// Fills grow from 0 on first mount (optionally staggered by row index `i`), then follow live updates.
+export function Strip({ x, large = false, i = 0 }) {
+  const go = useMounted();
+  const settled = useSettled(1400);
   const total = Math.max(x.budgetUsd, x.spentUsd + x.reservedUsd, 1e-6);
   const p = (v) => `${Math.max(0, Math.min(100, (v / total) * 100))}%`;
+  const delay = settled ? undefined : `${Math.min(i * 50, 350)}ms`;
+  const t = delay ? { transitionDelay: delay } : null;
+  const over = x.spentUsd + x.reservedUsd > x.budgetUsd;
   return (
-    <div className="strip" role="img" aria-label={`Spent ${usd(x.spentUsd)}, reserved ${usd(x.reservedUsd)} of ${usd(x.budgetUsd)} budget`}>
-      <i className={`spent ${x.verdict}`} style={{ left: 0, width: p(x.spentUsd) }} />
-      <i className="reserved" style={{ left: p(x.spentUsd), width: p(Math.min(x.reservedUsd, total - x.spentUsd)) }} />
-      {x.spentUsd + x.reservedUsd > x.budgetUsd && <i className="tick" style={{ left: p(x.budgetUsd) }} />}
+    <div className={`strip${large ? ' lg' : ''}`} role="img" aria-label={`Spent ${usd(x.spentUsd)}, reserved ${usd(x.reservedUsd)} of ${usd(x.budgetUsd)} budget`}>
+      <i className={`spent ${x.verdict}`} style={{ left: 0, width: go ? p(x.spentUsd) : 0, ...t }} />
+      <i className="reserved" style={{ left: go ? p(x.spentUsd) : 0, width: go ? p(Math.min(x.reservedUsd, total - x.spentUsd)) : 0, ...t }} />
+      {over && <i className="tick" style={{ left: p(x.budgetUsd), opacity: go ? 1 : 0 }} />}
     </div>
   );
 }
 
 export function Meter(x) {
+  const pct = x.budgetUsd > 0 ? Math.round((x.spentUsd / x.budgetUsd) * 100) : null;
   return (
     <div>
-      <Strip x={x} />
+      <Strip x={x} large />
+      {pct != null && <div className="pct num">{pct}% of budget spent{x.spentUsd + x.reservedUsd > x.budgetUsd ? ', tick marks the budget' : ''}</div>}
       <div className="legend">
-        <div><small>Spent</small><span className="v">{usd(x.spentUsd)}</span></div>
-        <div><small>Reserved</small><span className="v">{usd(x.reservedUsd)}</span></div>
-        <div><small>Remaining of {usd(x.budgetUsd)}</small><span className="v" style={x.remainingUsd < 0 ? { color: 'var(--bad)' } : undefined}>{usd(x.remainingUsd)}</span></div>
+        <div><small>Spent</small><span className="v"><Num value={x.spentUsd} fmt={usd} /></span></div>
+        <div><small>Reserved</small><span className="v"><Num value={x.reservedUsd} fmt={usd} /></span></div>
+        <div><small>Remaining of <Num value={x.budgetUsd} fmt={usd} /></small><span className="v" style={x.remainingUsd < 0 ? { color: 'var(--bad)' } : undefined}><Num value={x.remainingUsd} fmt={usd} /></span></div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
-import { Chip, Strip, Meter, ConnectBlocks, ShimBanner, IS_SHIM, KIND, usd, when } from '../../shared/lib.jsx';
+import { Chip, Strip, Meter, ConnectBlocks, ShimBanner, IS_SHIM, KIND, usd, when, Num, BurnCurve } from '../../shared/lib.jsx';
+import { useMounted } from '../../shared/motion.jsx';
 
 const TABS = ['Overview', 'Issues', 'Activity', 'Setup'];
 const RANK = { over: 0, 'at-risk': 1, within: 2 };
@@ -33,8 +34,11 @@ export function journey(L, E) {
 }
 const STATE = { done: 'Done', now: 'Now', todo: 'Not yet' };
 function Journey({ steps }) {
+  const go = useMounted();
+  const now = steps.findIndex((x) => x.state === 'now');
+  const frac = (now >= 0 ? now : steps.filter((x) => x.done).length) / steps.length;
   return (
-    <ol className="journey" aria-label="Budget journey">
+    <ol className="journey" aria-label="Budget journey" style={{ '--f': go ? frac : 0 }}>
       {steps.map((x, i) => (
         <li key={x.t} className={x.state} aria-current={x.state === 'now' ? 'step' : undefined}>
           <span className="idx mono">{i + 1}</span>
@@ -69,14 +73,19 @@ function Overview({ d, goSetup }) {
         <div className="callout">Nothing is listed until a real Claude Code session reports spend or someone sets a budget in the Burnrate panel on an issue. Setup has the exact environment variables.</div></section>
     ) : (<>
       <div className="kpis">
-        <div className="kpi"><small>Portfolio budget</small><div className="big num">{usd(budget)}</div></div>
-        <div className="kpi"><small>Real spend (OpenTelemetry)</small><div className="big num">{usd(spent)}</div></div>
-        <div className="kpi"><small>Reserved by agents</small><div className="big num">{usd(reserved)}</div></div>
-        <div className="kpi"><small>Issues over budget</small><div className="big num" style={{ color: over.length ? 'var(--bad)' : 'var(--ok)' }}>{over.length}<span className="muted small"> of {L.length}</span></div></div>
+        <div className="kpi"><small>Portfolio budget</small><div className="big num"><Num value={budget} fmt={usd} /></div></div>
+        <div className="kpi"><small>Real spend (OpenTelemetry)</small><div className="big num"><Num value={spent} fmt={usd} /></div></div>
+        <div className="kpi"><small>Reserved by agents</small><div className="big num"><Num value={reserved} fmt={usd} /></div></div>
+        <div className="kpi"><small>Issues over budget</small><div className="big num" style={{ color: over.length ? 'var(--bad)' : 'var(--ok)' }}><Num value={over.length} />
+          <span className="muted small"> of {L.length}</span></div></div>
       </div>
       <section className="box"><h2>Portfolio against budget</h2>
         <Meter budgetUsd={budget} spentUsd={spent} reservedUsd={reserved} remainingUsd={budget - spent - reserved} verdict={v} />
         {pend > 0 && <div className="callout">{pend} budget increase request{pend > 1 ? 's' : ''} waiting for a human on the issue panel.</div>}
+      </section>
+      <section className="box"><h2>Burn curve</h2>
+        <p className="note">Cumulative recorded spend vs total budget ({usd(budget)} summed over the {L.length} issue{L.length > 1 ? 's' : ''} shown). Built only from spend events reported by Claude Code.</p>
+        <BurnCurve events={d.events || []} budgetUsd={budget} totalSpentUsd={spent} height={170} name="Cumulative recorded spend across issues" />
       </section>
       <section className="box"><h2>Over budget, Done is blocked</h2>
         {over.length === 0 ? <div className="muted">No issue is over budget.</div> : (
@@ -100,11 +109,11 @@ function Issues({ d }) {
   return (
     <section className="box"><table className="spec stackable">
       <thead><tr><th>Issue</th><th>Verdict</th><th className="r">Budget</th><th className="r">Spent</th><th className="r">Reserved</th><th>Used</th><th>Updated</th></tr></thead>
-      <tbody>{L.map((x) => <tr key={x.issueKey}>
+      <tbody>{L.map((x, i) => <tr key={x.issueKey}>
         <td data-label="Issue"><IssueCell x={x} /></td>
         <td data-label="Verdict"><Chip verdict={x.verdict} /></td>
         <td className="r" data-label="Budget">{usd(x.budgetUsd)}</td><td className="r" data-label="Spent">{usd(x.spentUsd)}</td><td className="r" data-label="Reserved">{usd(x.reservedUsd)}</td>
-        <td data-label="Used"><div className="mini"><Strip x={x} /></div></td>
+        <td data-label="Used"><div className="mini"><Strip x={x} i={i} /></div></td>
         <td className="muted" data-label="Updated">{when(x.updatedAt)}</td></tr>)}</tbody></table></section>
   );
 }
@@ -117,7 +126,7 @@ function Activity({ d }) {
     <section className="box"><ul className="feed">{E.map((e, i) => {
       const amt = e.kind === 'spend' ? e.deltaUsd : e.amountUsd;
       const ref = e.requestId || e.id;
-      return (<li key={`${e.at}-${e.issueKey}-${i}`}>
+      return (<li key={`${e.at}-${e.issueKey}-${i}`} style={{ '--i': Math.min(i, 12) }}>
         <span className="muted num when">{when(e.at)}</span>
         <span className={`kind ${e.kind}`}>{KIND[e.kind] || e.kind}</span>
         <span className="what"><Key k={e.issueKey} /> {title[e.issueKey] && <span className="muted">{title[e.issueKey]}</span>}<span className="sub muted">{[e.model, e.who, e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')}{ref && <> {e.model || e.who ? '· ' : ''}<span className="mono">{ref}</span></>}</span></span>
@@ -150,6 +159,15 @@ export default function App() {
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
+  const tabsRef = useRef(null);
+  const [ind, setInd] = useState(null);
+  useLayoutEffect(() => {
+    const el = tabsRef.current; if (!el || !d) return undefined;
+    const measure = () => { const b = el.querySelector('[aria-selected="true"]'); if (b) setInd({ left: b.offsetLeft, width: b.offsetWidth }); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
+  }, [tab, !!d]);
   const onKey = (e) => { if (e.key === 'ArrowRight') setTab((tab + 1) % TABS.length); if (e.key === 'ArrowLeft') setTab((tab + TABS.length - 1) % TABS.length); };
   // "Live" is only claimed for a real Forge backend; the dev harness says "Updated".
   const status = err ? (d ? 'Backend error, showing last data' : 'Backend error') : at ? `${IS_SHIM ? 'Updated' : 'Live · updated'} ${when(at)}` : 'Connecting';
@@ -158,13 +176,15 @@ export default function App() {
     <div className="shell"><div className="wrap">
       <ShimBanner />
       <div className="top">
-        <div><h1>Burnrate+ · AI spend by issue</h1><p className="sub">Budgets, real Claude Code spend and approvals across the issues you can see.</p></div>
+        <div className="embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
+        <div className="topt"><h1>Burnrate+ · AI spend by issue</h1><p className="sub">Budgets, real Claude Code spend and approvals across the issues you can see.</p></div>
         <span className="live"><span className={`dot${err ? ' off' : IS_SHIM ? ' still' : ''}`} />{status}</span>
       </div>
       {!d && !err && <Skeleton />}
       {err && <section className="box"><h2 className="err">{d ? 'Burnrate could not refresh' : 'Burnrate could not load'}</h2><div className="callout">{err}</div><div><button className="btn" type="button" onClick={load}>Retry</button></div></section>}
       {d && (<>
-        <div className="tabs" role="tablist" onKeyDown={onKey}>
+        <div className="tabs" role="tablist" onKeyDown={onKey} ref={tabsRef}>
+          {ind && <span className="tabind" aria-hidden="true" style={{ left: ind.left, width: ind.width }} />}
           {TABS.map((t, i) => <button key={t} role="tab" id={`t${i}`} aria-selected={tab === i} aria-controls="pn" tabIndex={tab === i ? 0 : -1} className="tab" onClick={() => setTab(i)}>{t}</button>)}
         </div>
         <div className="panel" role="tabpanel" id="pn" aria-labelledby={`t${tab}`} key={tab}>

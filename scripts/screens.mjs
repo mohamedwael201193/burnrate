@@ -1,16 +1,23 @@
-// DEV ONLY. Local harness screenshots, NOT Forge. Never part of the Forge bundle.
-// Starts scripts/local-harness.mjs on 127.0.0.1:4748 against a fresh temp data dir seeded from
-// docs/evidence/local-recording.json (real recorded numbers, nothing invented), screenshots the dashboard and
-// issue panel at desktop and mobile sizes, asserts banner text / no horizontal overflow / no console errors,
-// and tests the Approve flow last. The repo's .build/local is never touched.
+// DEV ONLY. Screenshots, NOT Forge. Never part of the Forge bundle.
+// 16 shots, all asserted:
+//  - 14 harness shots: starts scripts/local-harness.mjs on 127.0.0.1:4748 against a fresh temp data dir seeded
+//    from docs/evidence/local-recording.json (real recorded numbers, nothing invented). Dashboard tabs (4) and
+//    issue panels (3) at desktop and mobile sizes. Each asserts the harness banner text.
+//  - 2 landing shots: static/landing/index.html opened from file:// (no harness). Desktop 1280x800 and mobile
+//    390x844 at dpr 2. Scrolled to the bottom and back first so scroll reveals run. Each asserts the text
+//    "Recorded local session" instead of the banner.
+// Every shot: no horizontal overflow, no console or page errors, settle 2000ms before the capture (count-ups and
+// strip fills take up to ~1.4s). The Approve flow runs last, after the harness shots, and mutates only the temp store.
+// The repo's .build/local is never touched.
 //
 // Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)
-// Output: .build/screens/local-recording-<name>-<desktop|mobile>.png
+// Output: .build/screens/local-recording-<name>-<desktop|mobile>.png (harness)
+//         .build/screens/landing-<desktop|mobile>.png (landing)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { emptyLedger } from '../src/budget.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +27,9 @@ const BANNER = 'Local harness, recorded Claude Code spend. Not a live Forge site
 const OUT = path.join(ROOT, '.build', 'screens');
 const EVIDENCE = path.join(ROOT, 'docs', 'evidence', 'local-recording.json');
 const HARNESS = path.join(ROOT, 'scripts', 'local-harness.mjs');
+const LANDING = path.join(ROOT, 'static', 'landing', 'index.html');
+const LANDING_TEXT = 'Recorded local session';
+const SETTLE_MS = 2000;
 
 const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = `${PW_DIR}/browsers`;
@@ -63,7 +73,13 @@ async function postValidate() {
 const failures = [];
 let shotCount = 0;
 
-async function shoot(browser, { name, view, route, action }) {
+// Options:
+//   route   harness path appended to BASE (default for harness shots)
+//   url     full URL to open instead of BASE + route (landing: file:// URL)
+//   file    output file name inside .build/screens (default local-recording-<name>-<view>.png)
+//   expect  text that must be on the page (default: the harness BANNER)
+//   scrollReveal  scroll to the bottom and back to the top before the settle wait, so scroll reveals run
+async function shoot(browser, { name, view, route, url, file: fileName, expect: expectText = BANNER, scrollReveal = false, action }) {
   const v = VIEWS[view];
   const isPanel = name.startsWith('panel');
   const ctx = await browser.newContext({ viewport: isPanel ? v.panel : v.size, deviceScaleFactor: v.deviceScaleFactor, isMobile: v.isMobile });
@@ -75,15 +91,27 @@ async function shoot(browser, { name, view, route, action }) {
     if ((m.location()?.url || '').endsWith('/favicon.ico')) return;
     errors.push(`console: ${m.text()}`);
   });
-  const file = path.join(OUT, `local-recording-${name}-${view}.png`);
+  const file = path.join(OUT, fileName || `local-recording-${name}-${view}.png`);
   const problems = [];
   try {
-    await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+    await page.goto(url || `${BASE}${route}`, { waitUntil: 'networkidle' });
     if (action) await action(page, problems);
+    if (scrollReveal) {
+      await page.evaluate(async () => {
+        const max = document.documentElement.scrollHeight;
+        for (let y = 0; y <= max; y += 400) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 80));
+        }
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise((r) => setTimeout(r, 300));
+        window.scrollTo(0, 0);
+      });
+    }
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(SETTLE_MS);
     const text = await page.evaluate(() => document.body.innerText);
-    if (!text.includes(BANNER)) problems.push('banner text missing');
+    if (!text.includes(expectText)) problems.push(`expected text missing: "${expectText}"`);
     const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     if (sw > cw) problems.push(`horizontal overflow scrollWidth ${sw} > clientWidth ${cw}`);
     if (errors.length) problems.push(`${errors.length} console/page error(s): ${errors.join(' | ')}`);
@@ -125,6 +153,18 @@ async function main() {
       await shoot(browser, { name: 'dashboard-setup', view, route: '/dashboard/', action: dash('Setup') });
       await shoot(browser, { name: 'panel-over', view, route: '/panel/?issue=BURN-1' });
       await shoot(browser, { name: 'panel-within', view, route: '/panel/?issue=BURN-3' });
+    }
+
+    // Landing page: no harness, opened from file:// so it proves it renders without a server.
+    for (const view of Object.keys(VIEWS)) {
+      await shoot(browser, {
+        name: 'landing',
+        view,
+        url: pathToFileURL(LANDING).href,
+        file: `landing-${view}.png`,
+        expect: LANDING_TEXT,
+        scrollReveal: true,
+      });
     }
 
     // Approve last. The approval mutates the store, so re-seed before each viewport's approve.

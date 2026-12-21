@@ -12,10 +12,13 @@ body { padding: 6px; }
 .req { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
 .req:last-child { border-bottom: 0; }
 .req .why { color: var(--muted); overflow-wrap: anywhere; }
-.card.flash { animation: flash 1.4s ease; }
-@keyframes flash { 0% { border-color: var(--ok); box-shadow: 0 0 0 0 rgba(63,209,107,.6); } 60% { box-shadow: 0 0 0 10px rgba(63,209,107,0); } 100% { border-color: var(--hair-strong); } }
+/* approve success: one-shot ember flash on the meter and chip (<= 700ms) */
+.card.flash .strip { animation: ember-flash .7s ease-out 1; }
+.card.flash .head .chip { animation: chip-pop .7s ease-out 1; }
+@keyframes ember-flash { 0% { box-shadow: 0 0 0 0 rgba(249,104,8,.7); border-color: var(--accent); } 100% { box-shadow: 0 0 16px 4px rgba(249,104,8,0); } }
+@keyframes chip-pop { 0% { transform: scale(.94); box-shadow: 0 0 0 0 rgba(249,104,8,.6); } 40% { transform: scale(1.06); } 100% { transform: none; box-shadow: 0 0 12px 3px rgba(249,104,8,0); } }
 .ev { list-style: none; margin: 0; padding: 0; display: grid; }
-.ev li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.ev li { animation: rowin .35s ease both; animation-delay: calc(var(--i, 0) * 30ms); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
 .ev li:last-child { border-bottom: 0; }
 .ev .sub { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-s); overflow-wrap: anywhere; }
 details.connect { border-top: 1px solid var(--hair); padding-top: 12px; }
@@ -24,4 +27,6 @@ details.connect summary::-webkit-details-marker { display: none; }
 details.connect summary::before { content: ""; width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .2s; }
 details.connect[open] summary::before { transform: rotate(45deg); }
 details.connect > div { margin-top: 10px; }
-@media (prefers-reduced-motion: reduce) { .alert.ok, .card.flash { animation: none; } }
+@keyframes rowin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+details.connect summary { border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .alert.ok, .card.flash .strip, .card.flash .head .chip, .ev li { animation: none; } }

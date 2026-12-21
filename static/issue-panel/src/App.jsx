@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { Chip, Meter, ConnectBlocks, ShimBanner, KIND, LABEL, usd, when } from '../../shared/lib.jsx';
+import { Chip, Meter, ConnectBlocks, ShimBanner, KIND, LABEL, usd, when, Num, BurnCurve } from '../../shared/lib.jsx';
 
 function eventLine(e) {
   const amt = e.kind === 'spend' ? e.deltaUsd : e.amountUsd;
@@ -33,7 +33,7 @@ export default function App() {
       const out = await invoke('approve', { id: r.id });
       if (!out?.ok) setMsg({ bad: true, text: out?.reason || 'Approval failed' });
       else {
-        setFlash(true); setTimeout(() => setFlash(false), 1500);
+        setFlash(true); setTimeout(() => setFlash(false), 900);
         setMsg({ move: { from: before.verdict, to: out.verdict }, text: `Approved +${usd(r.amountUsd)}: budget ${usd(before.budgetUsd)} to ${usd(out.budgetUsd)}.${out.verdict === 'over' ? ' Still over budget: Done stays blocked.' : ' Done is unblocked.'}` });
       }
       await load();
@@ -77,12 +77,19 @@ export default function App() {
         </div>
       )}
 
+      {(l.events || []).some((e) => e.kind === 'spend') && (
+        <div className="block">
+          <h3>Spend over time</h3>
+          <BurnCurve events={l.events} budgetUsd={l.budgetUsd} totalSpentUsd={l.spentUsd} height={110} />
+        </div>
+      )}
+
       {pending.length > 0 && (
         <div className="block">
           <h3>Agent requests an increase</h3>
           {pending.map((r, i) => (
             <div className="req" key={r.id}>
-              <div><span className="b num">+{usd(r.amountUsd)}</span> <span className="muted">from {r.who || 'agent'} · {when(r.at)}</span></div>
+              <div><span className="b num">+<Num value={r.amountUsd} fmt={usd} /></span> <span className="muted">from {r.who || 'agent'} · {when(r.at)}</span></div>
               {r.reason && <div className="why">&ldquo;{r.reason}&rdquo;</div>}
               <div><button type="button" className={`btn${i === 0 ? ' primary' : ''}`} disabled={busy} onClick={() => approve(r)}>Approve +{usd(r.amountUsd)}</button></div>
             </div>
@@ -106,7 +113,7 @@ export default function App() {
         ) : (
           <ul className="ev">
             {events.map((e, i) => { const { amt, label } = eventLine(e); const ref = e.requestId || e.id; return (
-              <li key={`${e.at}-${i}`}>
+              <li key={`${e.at}-${i}`} style={{ '--i': Math.min(i, 10) }}>
                 <span><span className="b">{label}</span> <span className="muted">{when(e.at)}</span></span>
                 <span className="b num">{amt}</span>
                 <span className="sub">{[e.model, e.who, e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')}{ref ? <>{e.model || e.who ? ' · ' : ''}<span className="mono">{ref}</span></> : null}</span>

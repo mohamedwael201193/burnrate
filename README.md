@@ -43,7 +43,11 @@ These screens come from the local harness, not a Jira site. The spend is real: f
 
 ![Local recording: dashboard overview](.build/screens/local-recording-dashboard-overview-desktop.png)
 
-All 14 screens (desktop and phone) are in `.build/screens/`.
+All 14 harness screens (desktop and phone) are in `.build/screens/`, plus 2 landing screens (`landing-desktop.png`, `landing-mobile.png`).
+
+Static landing page: `static/landing/index.html` (self-contained, opens from file://; numbers are from the recorded local session and labelled as such).
+
+Animations (all off under `prefers-reduced-motion`): count-up numbers, animated budget strips, a burn-curve figure (cumulative recorded spend vs budget), a sliding tab indicator, and an ember header.
 
 ## How it works
 
