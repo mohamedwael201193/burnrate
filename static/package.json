@@ -1,0 +1,21 @@
+{
+  "name": "burnrate-static",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:panel": "vite build --config issue-panel/vite.config.js",
+    "build:dashboard": "vite build --config dashboard/vite.config.js",
+    "build": "npm run build:panel && npm run build:dashboard",
+    "build:shim": "vite build --mode shim --config issue-panel/vite.config.js && vite build --mode shim --config dashboard/vite.config.js"
+  },
+  "dependencies": {
+    "@forge/bridge": "^7.5.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+// DEV ONLY (vite --mode shim). Replaces @forge/bridge and calls the local recorded harness (scripts/local-harness.mjs),
+// which runs the real resolvers on a file store. Never part of the production dist.
+const issue = new URLSearchParams(location.search).get('issue');
+export async function invoke(name, payload) {
+  const r = await fetch(`/invoke/${encodeURIComponent(name)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, issueKey: issue }) });
+  if (!r.ok) throw new Error(`harness ${name}: HTTP ${r.status}`);
+  return r.json();
+}
+export const view = { theme: { enable: async () => {} } };
+export const router = { open: async () => {}, navigate: async () => {} };

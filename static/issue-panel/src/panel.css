@@ -1,0 +1,27 @@
+body { padding: 6px; }
+/* One bordered container; sections are separated by hairlines, never nested cards. */
+.card { border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--ground); padding: 14px; display: grid; gap: 14px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.head .t { font-weight: var(--w-b); display: flex; gap: 8px; align-items: baseline; }
+.block { border-top: 1px solid var(--hair); padding-top: 12px; display: grid; gap: 8px; }
+.block h3 { margin: 0; font-size: var(--fs); font-weight: var(--w-b); }
+.alert { border-left: 2px solid var(--bad); padding: 2px 0 2px 10px; font-weight: var(--w-b); }
+.alert.ok { border-left-color: var(--ok); font-weight: 400; animation: rise .5s ease both; }
+.verdict-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-s); color: var(--muted); }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.req { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.req:last-child { border-bottom: 0; }
+.req .why { color: var(--muted); overflow-wrap: anywhere; }
+.card.flash { animation: flash 1.4s ease; }
+@keyframes flash { 0% { border-color: var(--ok); box-shadow: 0 0 0 0 rgba(63,209,107,.6); } 60% { box-shadow: 0 0 0 10px rgba(63,209,107,0); } 100% { border-color: var(--hair-strong); } }
+.ev { list-style: none; margin: 0; padding: 0; display: grid; }
+.ev li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.ev li:last-child { border-bottom: 0; }
+.ev .sub { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-s); overflow-wrap: anywhere; }
+details.connect { border-top: 1px solid var(--hair); padding-top: 12px; }
+details.connect summary { cursor: pointer; font-weight: var(--w-b); list-style: none; display: flex; align-items: center; gap: 8px; }
+details.connect summary::-webkit-details-marker { display: none; }
+details.connect summary::before { content: ""; width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .2s; }
+details.connect[open] summary::before { transform: rotate(45deg); }
+details.connect > div { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .alert.ok, .card.flash { animation: none; } }

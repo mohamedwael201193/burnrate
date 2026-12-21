@@ -5,3 +5,8 @@ env-*.txt
 .build/raw*
 *.log
 .forge
+
+.build/local
+static/node_modules
+static/*/dist
+static/*/dist-shim
