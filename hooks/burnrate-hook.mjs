@@ -115,12 +115,14 @@ export function isProjectOverCap(budget) {
 export function isIssueOver(budget) {
   if (!budget) return false;
   if (budget.verdict === 'over') return true;
+  // No human ever set a budget: there is no approved money to spend against.
+  if (budget.verdict === 'unconfigured' || budget.budgetSet === false) return true;
   const spent = Number(budget.spentUsd);
   const cap = Number(budget.budgetUsd);
-  // spent == budget means the money is gone: the next tool call would overspend.
-  // (The Done validator still only refuses spent > budget; finishing exactly on
-  // budget is allowed there.)
-  if (Number.isFinite(spent) && Number.isFinite(cap) && spent >= cap && cap >= 0 && (spent > 0 || cap === 0)) return true;
+  // One exact-budget rule everywhere (verdict, hook, Done validator, project
+  // cap): spent AT the budget is exhausted, so this denies and Done refuses.
+  // An explicit $0 budget with $0 spent is exhausted by the same rule.
+  if (Number.isFinite(spent) && Number.isFinite(cap) && spent >= cap && cap >= 0) return true;
   const remaining = Number(budget.remainingUsd);
   return Number.isFinite(remaining) && remaining < 0 && budget.verdict !== 'at-risk';
 }
@@ -197,15 +199,19 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         + `${Number.isFinite(Number(budget.projectRemainingUsd)) ? `, project remaining ${fmt(budget.projectRemainingUsd)})` : (Number.isFinite(Number(budget.projectCommittedUsd)) ? ')' : '')}.`
         + ' A project admin must raise the project cap; an issue budget increase alone cannot pass it.'
       : '';
-    const headline = isIssueOver(budget)
-      ? `${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
-        + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}.`
-      : `${issue} is within its issue budget (spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}), but its project cap is exhausted.`;
+    const unconfigured = budget.verdict === 'unconfigured' || budget.budgetSet === false;
+    const headline = unconfigured
+      ? `${issue} has no AI budget set — no human has approved spend on it yet`
+        + `${Number(budget.spentUsd) > 0 ? ` (spent ${fmt(budget.spentUsd)} with no budget)` : ''}.`
+      : isIssueOver(budget)
+        ? `${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
+          + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}.`
+        : `${issue} is within its issue budget (spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}), but its project cap is exhausted.`;
     return {
       action: 'deny',
       reason: `Burnrate budget guard: ${headline}${project} `
         + 'This tool call is denied so no more money is spent. Do not retry it. '
-        + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for more budget, then stop and wait: '
+        + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for a budget, then stop and wait: '
         + 'only a person can approve, in the Burnrate panel on the issue. get-budget stays available.',
     };
   }

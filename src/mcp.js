@@ -15,7 +15,7 @@ export const TOOLS = [
   },
   {
     name: 'reserve_budget',
-    description: 'Reserve part of the issue AI budget BEFORE spending it. Refused when the amount exceeds the unreserved remainder; real spend (OpenTelemetry) then consumes the reservation.',
+    description: 'Reserve part of the issue AI budget BEFORE spending it. Refused when the amount exceeds the unreserved remainder, or when no human has set a budget for the issue yet; real spend (OpenTelemetry) then consumes the reservation.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, amountUsd: { type: 'number', description: 'USD to reserve' } }, required: ['issueKey', 'amountUsd'] },
   },
   {
@@ -100,7 +100,7 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   if (name === 'request_increase' && typeof deps.jira?.comment === 'function') {
     try {
       const r = JSON.parse(out.content[0].text);
-      if (r.ok) {
+      if (r.ok && !r.deduped) { // a deduped identical ask already has its comment
         await deps.jira.comment(issueKey,
           `Burnrate: an agent requested a ${fmtUsd(r.request.amountUsd)} AI budget increase for ${issueKey}` +
           `${r.request.reason ? ` — ${r.request.reason}` : ''}. ` +

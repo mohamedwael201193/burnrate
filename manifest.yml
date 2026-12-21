@@ -80,7 +80,8 @@ modules:
       function: reserveBudget
       actionVerb: CREATE
       description: Reserve part of an issue AI budget before spending it. Refused when
-        the amount exceeds the unreserved remainder. Reservations expire after 2 hours.
+        the amount exceeds the unreserved remainder, or when no human has set a
+        budget for the issue yet. Reservations expire after 2 hours.
       inputs:
         issueKey:
           title: Issue key

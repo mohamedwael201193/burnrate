@@ -18,7 +18,7 @@
 //   connect: { webTriggerUrl(moduleKey) -> Promise<string>, appId() -> string|undefined }
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
 import { mutate } from './transact.js';
 
 const PANEL_EVENTS = 20;
@@ -79,7 +79,7 @@ export async function notify(deps, issueKey, text) {
 // (KVS create-if-absent, wired in index.js) so ingest-mirror and validator cannot both post;
 // without a claim fn the ledger stamp is used (caller persists it).
 export async function notifyOverBudget(deps, ledger) {
-  if (!ledger || ledger.spentUsd <= ledger.budgetUsd || !ledger.overBudgetAt || ledger.overBudgetCommentedAt) return false;
+  if (!ledger || verdict(ledger) !== 'over' || !ledger.overBudgetAt || ledger.overBudgetCommentedAt) return false;
   if (typeof deps.claimOverComment === 'function') {
     let claimed = false;
     try { claimed = (await deps.claimOverComment(ledger.issueKey, ledger.overBudgetAt)) === true; } catch { return false; }
@@ -123,9 +123,10 @@ export async function setBudget({ payload, context }, deps) {
   return mutate(deps, issueKey, (l) => {
     const target = Number(payload?.budgetUsd);
     const everSet = (l.events || []).some((e) => e.kind === 'budget' || e.kind === 'approve');
-    // Raising above the current budget (or above the $5 default on a fresh ledger) needs
-    // project admin; otherwise any editor could bypass human approval by typing a number.
-    // Lowering, and setting up to the default, stay editor-level. The agent path is
+    // Raising above the current budget (or above $5 when first configuring an
+    // issue — there is no default budget any more) needs project admin;
+    // otherwise any editor could bypass human approval by typing a number.
+    // Lowering, and first-setting up to $5, stay editor-level. The agent path is
     // request_increase + a different human approving.
     const raising = Number.isFinite(target) && target > l.budgetUsd && (everSet || target > DEFAULT_BUDGET_USD);
     if (raising && !admin) {
@@ -228,7 +229,9 @@ export async function releaseReservation({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
-  return mutate(deps, issueKey, (l) => release(l, payload?.reservationId, who(context)));
+  // Edit Issues was checked above: a human freeing a stuck reservation is
+  // privileged over the reserving identity (see release() ownership rule).
+  return mutate(deps, issueKey, (l) => release(l, payload?.reservationId, who(context), { privileged: true }));
 }
 
 // Webtrigger URLs + the Forge MCP endpoint. NEVER the shared secret.
@@ -311,6 +314,12 @@ export const resolverFns = { getLedger, setBudget, approve, reject, approveForIs
 // must not freeze Jira. If the ledger was read and is over, refuse even if recording
 // gateSeenAt then fails. Recording gateSeenAt goes through transact like every mutation,
 // so the validator can never clobber spend that landed concurrently.
+// Exact-budget rule (see verdict): spent AT the budget refuses Done, same as
+// the hook denies. Spend with no budget ever set refuses too, and says so.
+const overMessage = (issueKey, seen) => (seen.budgetSet === false
+  ? `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} with no AI budget set. A human must set a budget in the Burnrate panel before this can move on.`
+  : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`);
+
 export async function validate(args, deps) {
   const issueKey = args?.issue?.key;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return { result: true };
@@ -321,11 +330,11 @@ export async function validate(args, deps) {
       if (!l.gateSeenAt) l.gateSeenAt = ranAt;
       l.gateLastSeenAt = ranAt; // every run, so the UI can say when the gate last ran
       syncOverBudget(l); // stamp the crossing if spend landed before this field existed
-      seen = { verdict: verdict(l), spentUsd: l.spentUsd, budgetUsd: l.budgetUsd, issueKey, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
+      seen = { verdict: verdict(l), spentUsd: l.spentUsd, budgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, budgetSet: isBudgetSet(l), issueKey, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
       if (seen.verdict === 'over') {
         return {
           result: false,
-          errorMessage: `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
+          errorMessage: overMessage(issueKey, seen),
         };
       }
       return { result: true };
@@ -342,7 +351,7 @@ export async function validate(args, deps) {
     if (seen?.verdict === 'over') {
       return {
         result: false,
-        errorMessage: `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
+        errorMessage: overMessage(issueKey, seen),
       };
     }
     console.log('Burnrate validator error, allowing transition', String(e));

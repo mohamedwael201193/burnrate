@@ -1,5 +1,9 @@
 # Rovo MCP OAuth prep — exact steps for parent browser / user
 
+> **Done 2026-12-21T22:28Z.** The OAuth call this file prepared for was
+> verified live on burnrate.atlassian.net; evidence in
+> `.build/ROVO-OAUTH-LIVE.md`. Everything below is the historical plan.
+
 Purpose: complete the one pending live proof — a real `rovo:mcp` OAuth call from
 Claude Code against Burnrate — and capture evidence that can replace the
 "pending" lines in `README.md` / `JUDGES.md`. Prepared 2026-12-21. No secret

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { emptyLedger, applyPoints, reserve, requestIncrease, approveIncrease, fmtUsd, summary } from '../src/budget.js';
+import { emptyLedger, applyPoints, reserve, release, requestIncrease, rejectIncrease, approveIncrease, fmtUsd, summary } from '../src/budget.js';
 import { getLedger, setBudget, approve, getConnectInfo, getDashboard, validate, runAction } from '../src/resolvers.js';
 import { handleMcpBody } from '../src/mcp.js';
 
@@ -55,10 +55,12 @@ test('validator message and reserve refusal use the shared formatter', async () 
 test('ids stay unique and monotonic after the arrays are sliced; old ledgers without counters still work', () => {
   const l = emptyLedger('BURN-1', 1000);
   const ids = new Set();
-  for (let i = 0; i < 130; i++) { const r = reserve(l, 0.01); assert.ok(!ids.has(r.reservationId)); ids.add(r.reservationId); }
+  // Closed rows prune oldest-first; open/pending rows are never evicted
+  // (see audit-fixes.test.js), so cycle through release/reject to pass the caps.
+  for (let i = 0; i < 130; i++) { const r = reserve(l, 0.01); assert.ok(r.ok); assert.ok(!ids.has(r.reservationId)); ids.add(r.reservationId); assert.equal(release(l, r.reservationId).ok, true); }
   assert.equal(l.reservations.length, 100);
   assert.equal(ids.size, 130);
-  for (let i = 0; i < 60; i++) { const r = requestIncrease(l, 1); assert.ok(!ids.has(r.request.id)); ids.add(r.request.id); }
+  for (let i = 0; i < 60; i++) { const r = requestIncrease(l, 1, `ask ${i}`); assert.ok(r.ok); assert.ok(!ids.has(r.request.id)); ids.add(r.request.id); assert.equal(rejectIncrease(l, r.request.id, 'human-1').ok, true); }
   assert.equal(l.increaseRequests.length, 50);
   assert.equal(l.increaseRequests.at(-1).id, 'inc-60');
   const old = emptyLedger('BURN-9', 5); delete old.resSeq; delete old.incSeq;
@@ -241,7 +243,7 @@ test('runAction: allowed paths work; invalid key gives the key reason without an
   assert.equal(r.ok, true);
   assert.equal(deps.db.get('BURN-1').reservations[0].who, 'rovo-x');
   assert.equal((await runAction('spend_report', { issueKey: 'BURN-1' }, deps)).reservedUsd, 2);
-  assert.equal((await runAction('release_budget', { issueKey: 'BURN-1', reservationId: r.reservationId }, deps)).ok, true);
+  assert.equal((await runAction('release_budget', { issueKey: 'BURN-1', reservationId: r.reservationId }, deps, 'rovo-x')).ok, true); // owner releases; others cannot
   assert.equal((await runAction('request_increase', { issueKey: 'BURN-1', amountUsd: 3 }, deps)).ok, true);
   const before = { b: deps.calls.canBrowse.length, e: deps.calls.canEdit.length };
   for (const p of [{ issueKey: 'nope' }, {}, undefined]) assert.deepEqual(await runAction('get_budget', p, deps), { ok: false, reason: 'issueKey must look like BURN-1' });

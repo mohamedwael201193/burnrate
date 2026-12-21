@@ -174,7 +174,8 @@ test('NaN telemetry cannot poison the ledger; normalize repairs stored shape', (
   assert.deepEqual([l.spentUsd, l.tokens], [0, 0]);
   const fixed = normalizeLedger({ spentUsd: 'x', reservations: 'no', sessions: [] }, 'BURN-9');
   assert.deepEqual([fixed.issueKey, fixed.spentUsd, fixed.reservations, fixed.sessions], ['BURN-9', 0, [], {}]);
-  assert.equal(normalizeLedger(undefined, 'BURN-9').budgetUsd, 5);
+  const fresh = normalizeLedger(undefined, 'BURN-9'); // no phantom default budget
+  assert.deepEqual([fresh.budgetUsd, fresh.budgetSet], [0, false]);
 });
 
 test('hook: unrelated MCP server cannot bypass; spent==budget denies; wrong-issue reply and plain http fail closed', async () => {

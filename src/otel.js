@@ -33,7 +33,11 @@ export function parseOtlpLogs(payload) {
           source: 'logs',
           issueKey: a['jira.issue'] || ra['jira.issue'] || a['burnrate.issue'] || ra['burnrate.issue'] || null,
           sessionId: a['session.id'] || 'unknown',
-          requestId: a.request_id || `${a['event.timestamp']}|${a['event.sequence']}`,
+          // Identity only from fields actually present: request_id, else the
+          // timestamp+sequence pair. Neither -> null, and applyPoints counts
+          // the spend without deduping (never a shared 'undefined|undefined').
+          requestId: a.request_id || (a['event.timestamp'] != null && a['event.sequence'] != null
+            ? `${a['event.timestamp']}|${a['event.sequence']}` : null),
           model: a.model || null,
           costUsd: Number(a.cost_usd) || 0,
           tokens: ['input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_creation_tokens'].reduce((t, k) => t + (Number(a[k]) || 0), 0),

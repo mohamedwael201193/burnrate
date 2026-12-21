@@ -1,5 +1,9 @@
 # Public repo prep — Burnrate (audit only, NOT flipped)
 
+> Snapshot note: this audit predates the `rovo:mcp` OAuth live proof
+> (2026-12-21T22:28Z, `.build/ROVO-OAUTH-LIVE.md`); its "pending" lines
+> describe the state at audit time, not current state.
+
 Audit date: 2026-12-21 (EET, late evening). Repo: `mohamedwael201193/burnrate`.
 Snapshot audited: local `HEAD` `42cad50` ("docs: truth pass - hook setup, unreserved
 flag, 80 tests, replay scenario"), 96 tracked files, 20 commits on `main`, no tags,
