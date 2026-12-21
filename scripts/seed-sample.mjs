@@ -115,11 +115,19 @@ export function buildIngestPayload(issueKey, plan) {
 }
 
 async function postJson(fetchImpl, url, secret, body, what) {
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': secret },
-    body: JSON.stringify(body),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  let res;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': secret },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    throw new Error(`${what} request failed (${e?.name === 'AbortError' ? 'no answer within 15s' : String(e?.message || e)})`);
+  } finally { clearTimeout(timer); }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* reported below */ }
@@ -154,11 +162,17 @@ export async function seedSample({ env = {}, issues, fetchImpl = fetch, log = co
       + '  export BURNRATE_SECRET="<shared secret>"\n'
       + '  node scripts/seed-sample.mjs');
   }
+  for (const [name, url] of [['BURNRATE_MCP_URL', mcpUrl], ['BURNRATE_INGEST_URL', ingestUrl]]) {
+    if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i.test(url)) {
+      throw new Error(`${name} must be https (the secret is sent to it); plain http is only allowed for localhost`);
+    }
+  }
   for (const k of issues) {
     if (!ISSUE_KEY_RE.test(k)) throw new Error(`issue key ${JSON.stringify(k)} does not look like BURN-1`);
   }
 
   log('Burnrate+ SAMPLE seed — illustrative data with realistic numbers, not real spend.');
+  log('  The issues must already exist in Jira; seeding a key with no issue creates a ledger nobody can see.');
   const results = [];
   for (const [i, issueKey] of issues.entries()) {
     const plan = PLAN[i % PLAN.length];
@@ -199,7 +213,7 @@ export async function seedSample({ env = {}, issues, fetchImpl = fetch, log = co
       + `${added > 0 ? ` [added ${fmt(added)} SAMPLE spend]` : ' [already seeded, nothing added]'}`);
     results.push({ issueKey, role: plan.role, addedUsd: added, state });
   }
-  log('Done. Open the Burnrate dashboard, or the panel on the over-budget issue: Done is refused there until a human approves the SAMPLE increase.');
+  log('Done. Open the Burnrate dashboard, or the panel on the over-budget issue. If the Burnrate validator is attached to Done (panel shows "Done gate: attached"), Done is refused there until a human approves the SAMPLE increase; if it shows "not attached", an admin must attach the validator first.');
   return results;
 }
 

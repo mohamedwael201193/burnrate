@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide, hookOutput, isAllowlistedTool, isOver, parseBudget, failClosed } from '../hooks/burnrate-hook.mjs';
+import { decide, formatUsd, hookOutput, isAllowlistedTool, isOver, parseBudget, failClosed } from '../hooks/burnrate-hook.mjs';
 import { PLAN, SAMPLE_MODEL, buildIngestPayload, planLines, seedSample } from '../scripts/seed-sample.mjs';
 import { emptyLedger } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
@@ -57,6 +57,34 @@ test('over budget denies, with the numbers and the request-increase instruction'
   assert.ok(!seen.opts.body.includes('test-secret'));
 });
 
+test('formatUsd: normal amounts stay $x.xx, sub-cent amounts keep enough precision', () => {
+  // Normal amounts, including zero and negatives.
+  assert.equal(formatUsd(0), '$0.00');
+  assert.equal(formatUsd(5), '$5.00');
+  assert.equal(formatUsd(5.63), '$5.63');
+  assert.equal(formatUsd(0.01), '$0.01');
+  assert.equal(formatUsd(-0.63), '-$0.63');
+  assert.equal(formatUsd('2.4'), '$2.40');
+  assert.equal(formatUsd(undefined), '$?');
+  assert.equal(formatUsd(Number.NaN), '$?');
+  // Sub-cent: two significant figures, never $0.00 for a non-zero amount.
+  assert.equal(formatUsd(0.00449301), '$0.0045');
+  assert.equal(formatUsd(0.001), '$0.001');
+  assert.equal(formatUsd(0.00021639), '$0.00022');
+  assert.equal(formatUsd(0.0099), '$0.0099');
+  assert.equal(formatUsd(-0.00349301), '-$0.0035');
+  assert.equal(formatUsd(0.0000001), '$0.0000001');
+});
+
+test('sub-cent over budget denies with readable amounts, not $0.00 of $0.00', async () => {
+  // The live 2026-12-21 capture: BURN-1 budget $0.001, spent $0.00449301.
+  const subCent = { issueKey: 'BURN-3', budgetUsd: 0.001, spentUsd: 0.00449301, reservedUsd: 0, remainingUsd: -0.00349301, verdict: 'over' };
+  const d = await decide({ input: input(), env: ENV, fetchImpl: async () => rpcReply(subCent) });
+  assert.equal(d.action, 'deny');
+  assert.match(d.reason, /spent \$0\.0045 of \$0\.001 \(remaining -\$0\.0035\)/);
+  assert.ok(!/spent \$0\.00\b|of \$0\.00\b/.test(d.reason), d.reason);
+});
+
 test('within budget allows silently (no permission decision, normal prompts still apply)', async () => {
   const d = await decide({ input: input(), env: ENV, fetchImpl: async () => rpcReply(WITHIN) });
   assert.deepEqual(d, { action: 'allow' });
@@ -103,7 +131,7 @@ test('cannot check: denies by default, allows when BURNRATE_FAIL_CLOSED=false', 
 
 test('over is also derived from spent > budget when verdict is missing; parseBudget shapes', () => {
   assert.equal(isOver({ spentUsd: 5.63, budgetUsd: 5 }), true);
-  assert.equal(isOver({ spentUsd: 5, budgetUsd: 5 }), false);
+  assert.equal(isOver({ spentUsd: 5, budgetUsd: 5 }), true); // exactly on budget: next tool call would overspend
   assert.equal(isOver(null), false);
   assert.deepEqual(parseBudget({ result: { structuredContent: OVER } }), OVER);
   assert.deepEqual(parseBudget({ result: OVER }), OVER);
@@ -213,7 +241,7 @@ test('seedSample end to end against the real ingest/MCP handlers, and re-running
       : await handleMcpRequest(request, deps, secret);
     return { ok: out.statusCode < 300, status: out.statusCode, text: async () => out.body };
   };
-  const env = { BURNRATE_MCP_URL: 'http://local/mcp', BURNRATE_INGEST_URL: 'http://local/ingest', BURNRATE_SECRET: secret };
+  const env = { BURNRATE_MCP_URL: 'http://127.0.0.1/mcp', BURNRATE_INGEST_URL: 'http://127.0.0.1/ingest', BURNRATE_SECRET: secret };
   const lines = [];
   const first = await seedSample({ env, issues: ['BURN-1', 'BURN-2', 'BURN-3'], fetchImpl, log: (l) => lines.push(l) });
   assert.match(lines.join('\n'), /SAMPLE seed/);

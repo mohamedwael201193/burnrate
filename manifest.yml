@@ -1,3 +1,5 @@
+# Jira-only app on purpose: no Confluence modules. rovo:mcp tools are blocked for
+# Jira+Confluence apps (staff-confirmed bug), and Jira-only keeps install simple.
 modules:
   jira:issuePanel:
     - key: burnrate-panel
@@ -35,7 +37,7 @@ modules:
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
-      description: Refuses the transition while the issue is over its AI budget.
+      description: Refuses the transition while the issue is over its AI budget. If Burnrate itself is unavailable the transition is allowed (fail-open), so an app outage cannot freeze Jira.
       function: validate
       projectTypes:
         - company-managed
@@ -78,7 +80,7 @@ modules:
       function: reserveBudget
       actionVerb: CREATE
       description: Reserve part of an issue AI budget before spending it. Refused when
-        the amount exceeds the unreserved remainder.
+        the amount exceeds the unreserved remainder. Reservations expire after 2 hours.
       inputs:
         issueKey:
           title: Issue key
@@ -111,8 +113,8 @@ modules:
       name: Request budget increase
       function: requestIncreaseAction
       actionVerb: CREATE
-      description: Ask a human to increase an issue AI budget. Agents cannot approve
-        their own increase.
+      description: Ask a human to increase an issue AI budget (max $1000 per request).
+        Agents cannot approve their own increase, and neither can the requesting user.
       inputs:
         issueKey:
           title: Issue key
@@ -166,8 +168,10 @@ resources:
   - key: dashboard-ui
     path: static/dashboard/dist
 permissions:
-  # storage:app: KVS ledgers. read:jira-work: asUser bulkfetch (visibility filter, titles) and mypermissions (EDIT_ISSUES check).
-  # write:jira-work: asApp PUT of the `burnrate` issue property. manage:jira-configuration was dropped: nothing needs it.
+  # Minimal scopes, each used: storage:app = KVS ledgers + per-issue lock keys.
+  # read:jira-work = asUser bulkfetch (visibility filter, titles) and mypermissions
+  # (Browse/Edit/Administer-projects checks). write:jira-work = asApp PUT of the
+  # `burnrate` issue property only. No Confluence, user, or configuration scopes.
   scopes:
     - storage:app
     - read:jira-work

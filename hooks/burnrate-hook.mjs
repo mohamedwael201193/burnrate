@@ -7,8 +7,9 @@
 // The two tools an over-budget agent still needs are always allowed through, unchecked:
 //   get-budget / get_budget            (read the verdict)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
-// Any MCP server name works: mcp__burnrate__get_budget, mcp__burnrate-backup__request_increase,
-// mcp__<anything>__get-budget, or the bare tool name.
+// The server segment must look like Burnrate/Atlassian/Rovo (mcp__burnrate__get_budget,
+// mcp__atlassian__request-increase) or the bare tool name: an unrelated MCP server that
+// happens to expose a tool called get_budget must not bypass the guard.
 //
 // Environment (set before starting Claude Code, or in .claude/settings.json "env"):
 //   BURNRATE_MCP_URL       fallback MCP webtrigger URL (the mcp-endpoint URL from the Setup tab)
@@ -31,8 +32,11 @@ const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 // Tool names arrive as e.g. "Bash", "mcp__burnrate__get_budget", "mcp__burnrate__get-budget".
 export function isAllowlistedTool(toolName) {
   if (typeof toolName !== 'string' || !toolName) return false;
-  const bare = toolName.split('__').pop().trim().toLowerCase();
-  return ALLOWLISTED.has(bare);
+  const parts = toolName.split('__').map((x) => x.trim().toLowerCase());
+  if (!ALLOWLISTED.has(parts[parts.length - 1])) return false;
+  if (parts.length === 1) return true; // bare get_budget / request-increase
+  const server = parts.slice(1, -1).join('__');
+  return /burnrate|atlassian|rovo/.test(server);
 }
 
 export function failClosed(env = {}) {
@@ -41,11 +45,22 @@ export function failClosed(env = {}) {
   return true; // default, and for "true"/"1"/"closed"/anything unrecognised
 }
 
-const fmt = (n) => {
+// Normal amounts stay $x.xx. A non-zero sub-cent amount gets enough decimals to show
+// two significant figures ($0.0045, $0.001, $0.00022) instead of rounding to $0.00 —
+// real test-session spend is fractions of a cent, and "spent $0.00 of $0.00" reads as a bug.
+export function formatUsd(n) {
   const v = Number(n);
   if (!Number.isFinite(v)) return '$?';
-  return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
-};
+  const abs = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (abs === 0 || abs >= 0.01) return `${sign}$${abs.toFixed(2)}`;
+  if (abs < 1e-12) return `${sign}$${abs.toExponential(1)}`;
+  const decimals = Math.min(12, Math.max(3, -Math.floor(Math.log10(abs)) + 1));
+  // Trim trailing zeros, but keep at least 3 decimals so $0.001 stays visibly sub-cent.
+  const text = abs.toFixed(decimals).replace(/(\.\d{3}\d*?)0+$/, '$1');
+  return `${sign}$${text}`;
+}
+const fmt = formatUsd;
 
 // Pull the budget summary out of an MCP tools/call reply. The fallback endpoint returns the
 // summary as JSON text in result.content[0].text; structuredContent and a bare summary object
@@ -70,7 +85,12 @@ export function isOver(budget) {
   if (budget.verdict === 'over') return true;
   const spent = Number(budget.spentUsd);
   const cap = Number(budget.budgetUsd);
-  return Number.isFinite(spent) && Number.isFinite(cap) && spent > cap;
+  // spent == budget means the money is gone: the next tool call would overspend.
+  // (The Done validator still only refuses spent > budget; finishing exactly on
+  // budget is allowed there.)
+  if (Number.isFinite(spent) && Number.isFinite(cap) && spent >= cap && cap >= 0 && (spent > 0 || cap === 0)) return true;
+  const remaining = Number(budget.remainingUsd);
+  return Number.isFinite(remaining) && remaining < 0 && budget.verdict !== 'at-risk';
 }
 
 async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
@@ -116,6 +136,9 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
   const secret = String(env.BURNRATE_SECRET || '').trim();
   const issue = String(env.BURNRATE_ISSUE || '').trim();
   if (!url) return cannotCheck('BURNRATE_MCP_URL is not set');
+  if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i.test(url)) {
+    return cannotCheck('BURNRATE_MCP_URL must be https (the secret is sent to it); plain http is only allowed for localhost');
+  }
   if (!secret) return cannotCheck('BURNRATE_SECRET is not set');
   if (!ISSUE_KEY_RE.test(issue)) return cannotCheck(`BURNRATE_ISSUE ${JSON.stringify(issue)} does not look like a Jira issue key (e.g. BURN-1)`);
 
@@ -123,6 +146,9 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
   let budget;
   try {
     budget = await fetchBudget({ url, secret, issue, timeoutMs, fetchImpl });
+    if (budget.issueKey && budget.issueKey !== issue) {
+      return cannotCheck(`budget reply was for ${budget.issueKey}, not ${issue}`);
+    }
   } catch (e) {
     return cannotCheck(e?.name === 'AbortError' ? `no answer within ${timeoutMs} ms` : String(e?.message || e));
   }

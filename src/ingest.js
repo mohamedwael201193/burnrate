@@ -41,6 +41,7 @@ export async function handleIngest(request, deps, secret) {
   let payload;
   try { payload = JSON.parse(request.body || '{}'); } catch (e) { return reply(400, { error: 'body is not JSON (set OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json)' }); }
   const { points } = parseOtlp(payload);
+  if (points.length > 5000) return reply(413, { error: 'too many datapoints in one payload (max 5000); shorten the export interval' });
   if (!points.length) return reply(200, { ok: true, note: 'no claude_code.api_request log events or cost/token metric datapoints in payload' });
   const fallback = (request.userPath || '').replace(/^\//, '').split('/')[0] || request.queryParameters?.issue?.[0] || null;
   const byIssue = new Map();
@@ -52,9 +53,17 @@ export async function handleIngest(request, deps, secret) {
     byIssue.get(k).push(p);
   }
   const results = [];
-  for (const [issueKey, pts] of byIssue) {
-    const run=async(ledger)=>{const applied=applyPoints(ledger,pts); return {value:{...applied,...summary(ledger)}};};
-    results.push(deps.transact?await deps.transact(issueKey,run):await (async()=>{const l=await deps.load(issueKey);const v=await run(l);await deps.save(l);return v.value;})());
+  try {
+    for (const [issueKey, pts] of byIssue) {
+      const run = async (ledger) => { const applied = applyPoints(ledger, pts); return { value: { ...applied, ...summary(ledger) } }; };
+      results.push(deps.transact ? await deps.transact(issueKey, run)
+        : await (async () => { const l = await deps.load(issueKey); const v = await run(l); await deps.save(l); return v.value; })());
+    }
+  } catch (e) {
+    // Lock contention / KVS outage: 503 so the OTel exporter retries the batch.
+    // Dedupe (request_id / datapoint id) makes the retry safe even if an earlier
+    // issue in this payload was already applied.
+    return reply(503, { error: `ledger unavailable, retry (${String(e?.message || e)})` });
   }
   return reply(200, { ok: true, results });
 }

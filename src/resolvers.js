@@ -1,17 +1,25 @@
 // Forge-free resolver + validator logic (dependency-injected like ingest.js). src/index.js only wires Forge APIs in.
 //
 // deps = {
-//   load(issueKey) -> ledger, save(ledger),
+//   load(issueKey) -> ledger, save(ledger), transact(issueKey, fn) -> value   (all mutations go through transact)
 //   listLedgers() -> [ledger]            all ledgers (KVS query, cursor paged)
 //   jira: {
 //     bulkFetch(keys) -> [{key, summary, status}]   issues the CALLING USER can browse (asUser), max 100 keys per call
 //     canBrowse(issueKey) -> boolean                caller has BROWSE_PROJECTS on the issue (asUser)
-//     canEdit(issueKey) -> boolean               caller has EDIT_ISSUES on the issue (asUser)
+//     canEdit(issueKey) -> boolean                  caller has EDIT_ISSUES on the issue (asUser)
+//     canAdmin(issueKey) -> boolean                 caller has ADMINISTER_PROJECTS on the issue (asUser)
+//     canAdminProject?(projectKey) -> boolean       caller has ADMINISTER_PROJECTS on the project (asUser)
+//     comment?(issueKey, text) -> boolean           post a Jira comment as the app (fail-soft: never blocks the action)
 //   },
+//   getProjectCap?(projectKey) -> capUsd|{capUsd}|null     KVS key project-cap:<KEY> (wired in index.js)
+//   setProjectCap?(projectKey, capUsd|null, who)            capUsd null clears the cap
+//   listProjectCaps?() -> {KEY: capUsd|{capUsd}}            all stored caps (dashboard filters to visible projects)
+//   claimOverComment?(issueKey, overBudgetAt) -> boolean    atomic once-per-crossing claim for the over-budget comment
 //   connect: { webTriggerUrl(moduleKey) -> Promise<string>, appId() -> string|undefined }
 // }
 import { callTool, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, fmtUsd, setBudget as applyBudget, approveIncrease } from './budget.js';
+import { summary, verdict, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { mutate } from './transact.js';
 
 const PANEL_EVENTS = 20;
 const DASH_EVENTS = 200;
@@ -20,56 +28,182 @@ const issueKeyOf = (context) => context?.extension?.issue?.key;
 const who = (context) => context?.accountId || 'human';
 
 // Fail closed: any error or a missing answer means "no".
-async function mayEdit(deps, issueKey) {
-  try { return (await deps.jira.canEdit(issueKey)) === true; } catch { return false; }
+async function may(deps, fn, issueKey) {
+  try { return (await deps.jira[fn](issueKey)) === true; } catch { return false; }
 }
+const mayEdit = (deps, k) => may(deps, 'canEdit', k);
 const READS = new Set(['get_budget', 'spend_report']);
 const NO_ACCESS = { ok: false, reason: 'Issue not found, or you do not have permission for this in Jira.' };
 
 // rovo:mcp actions: the caller is a Jira user. Reads need Browse, writes need Edit; checked BEFORE any ledger load, fail closed,
 // and the denial is identical whether or not a ledger exists (no ledger numbers leak).
-export async function runAction(name, payload, deps, who) { who = who || payload?.context?.accountId || payload?.accountId || 'rovo-mcp-user';
-  const issueKey = payload?.issueKey;
+// `who` must come from the Forge function context argument (index.js passes context.accountId) —
+// never from payload fields, which are LLM-extracted inputs and spoofable.
+export async function runAction(name, payload, deps, who) {
+  who = who || 'rovo-mcp-user'; // honest unknown; self-approval check cannot match this
+  payload = payload && typeof payload === 'object' ? payload : {};
+  // Input issueKey is LLM-extracted; fall back to the platform context's issue when it is unusable.
+  // Either way the asUser permission check below is the real authorization.
+  const ctxKey = payload.context?.jira?.issueKey;
+  const issueKey = ISSUE_KEY_RE.test(payload.issueKey || '') ? payload.issueKey
+    : (typeof ctxKey === 'string' && ISSUE_KEY_RE.test(ctxKey) ? ctxKey : payload.issueKey);
   if (typeof issueKey === 'string' && ISSUE_KEY_RE.test(issueKey)) {
-    let allowed = false;
-    try { allowed = (await (READS.has(name) ? deps.jira.canBrowse(issueKey) : deps.jira.canEdit(issueKey))) === true; } catch { allowed = false; }
+    const allowed = await may(deps, READS.has(name) ? 'canBrowse' : 'canEdit', issueKey);
     if (!allowed) return NO_ACCESS;
   }
-  const out = await callTool(name, payload || {}, deps, who);
+  const out = await callTool(name, { ...payload, issueKey }, deps, who);
+  if (!out) return { ok: false, reason: `unknown tool ${name}` };
   return JSON.parse(out.content[0].text);
 }
 
-const denied = (l) => ({ ok: false, reason: 'You need the Edit issues permission on this issue to do that.', ...summary(l) });
+// Fail-soft Jira comment: a comment failure must never fail the budget action itself.
+export async function notify(deps, issueKey, text) {
+  try {
+    if (typeof deps.jira?.comment !== 'function') return false;
+    return (await deps.jira.comment(issueKey, text)) !== false;
+  } catch { return false; }
+}
+
+// One comment per over-budget crossing. Production dedupes atomically via deps.claimOverComment
+// (KVS create-if-absent, wired in index.js) so ingest-mirror and validator cannot both post;
+// without a claim fn the ledger stamp is used (caller persists it).
+export async function notifyOverBudget(deps, ledger) {
+  if (!ledger || ledger.spentUsd <= ledger.budgetUsd || !ledger.overBudgetAt || ledger.overBudgetCommentedAt) return false;
+  if (typeof deps.claimOverComment === 'function') {
+    let claimed = false;
+    try { claimed = (await deps.claimOverComment(ledger.issueKey, ledger.overBudgetAt)) === true; } catch { return false; }
+    if (!claimed) return false;
+  }
+  const ok = await notify(deps, ledger.issueKey,
+    `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}. ` +
+    'A human must approve a budget increase in the Burnrate panel before this issue can move to Done.');
+  if (ok && typeof deps.claimOverComment !== 'function') ledger.overBudgetCommentedAt = new Date().toISOString();
+  return ok;
+}
+
+const denied = async (deps, issueKey) => {
+  try { return { ok: false, reason: 'You need the Edit issues permission on this issue to do that.', ...summary(await deps.load(issueKey)) }; }
+  catch { return { ok: false, reason: 'You need the Edit issues permission on this issue to do that.' }; }
+};
 const noIssue = { ok: false, reason: 'No issue in context.' };
 
 export async function getLedger({ context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
+  // Defense in depth: the panel context implies the user is viewing the issue, but verify
+  // Browse as the caller when the check is wired (production always wires it; the local
+  // harness has no Jira and omits it).
+  if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
-  return { ...summary(l), events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: l.increaseRequests || [] };
+  return { ...summary(l), events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: (l.increaseRequests || []).slice(-20) };
 }
 
 export async function setBudget({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
-  const l = await deps.load(issueKey);
-  if (!(await mayEdit(deps, issueKey))) return denied(l);
-  const raising = Number(payload?.budgetUsd) > l.budgetUsd && (l.events||[]).some(e=>e.kind==='budget'||e.kind==='approve');
-  if (raising) { let admin=false; try{admin=(await deps.jira.canAdmin?.(issueKey))===true;}catch{} if(!admin) return {ok:false,reason:'Raising an existing budget needs project admin, or use the agent request + human approve flow.',...summary(l)}; }
-  const out = applyBudget(l, payload?.budgetUsd, who(context));
-  if (out.ok) await deps.save(l);
+  if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
+  const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  // Permission checks run before the transaction; the raising decision uses the fresh
+  // ledger inside it, so a concurrent change cannot slip a raise past the admin rule.
+  return mutate(deps, issueKey, (l) => {
+    const target = Number(payload?.budgetUsd);
+    const everSet = (l.events || []).some((e) => e.kind === 'budget' || e.kind === 'approve');
+    // Raising above the current budget (or above the $5 default on a fresh ledger) needs
+    // project admin; otherwise any editor could bypass human approval by typing a number.
+    // Lowering, and setting up to the default, stay editor-level. The agent path is
+    // request_increase + a different human approving.
+    const raising = Number.isFinite(target) && target > l.budgetUsd && (everSet || target > DEFAULT_BUDGET_USD);
+    if (raising && !admin) {
+      return { ok: false, reason: 'Raising a budget needs project admin, or use the agent request + human approve flow.', ...summary(l) };
+    }
+    return applyBudget(l, payload?.budgetUsd, who(context));
+  });
+}
+
+// Human-only: the approver is the Jira user clicking in the panel/dashboard. Not reachable from MCP/webtrigger.
+// approveIncrease also refuses self-approval (requester == approver). payload.amountUsd = partial grant.
+async function doApprove(deps, issueKey, payload, approver) {
+  const out = await mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd));
+  if (out.ok) {
+    await notify(deps, issueKey,
+      `Burnrate: budget increase approved for ${issueKey} — granted ${fmtUsd(out.grantedUsd)}` +
+      `${out.partial ? ` of the ${fmtUsd(out.approved.amountUsd)} requested (partial approval)` : ''}. ` +
+      `New AI budget ${fmtUsd(out.budgetUsd)} (spent ${fmtUsd(out.spentUsd)}).`);
+  }
+  return out;
+}
+async function doReject(deps, issueKey, payload, rejecter) {
+  const out = await mutate(deps, issueKey, (l) => rejectIncrease(l, payload?.id || payload?.requestId, rejecter, payload?.reason || ''));
+  if (out.ok) {
+    await notify(deps, issueKey,
+      `Burnrate: budget increase of ${fmtUsd(out.rejected.amountUsd)} for ${issueKey} was rejected. ` +
+      `AI budget stays ${fmtUsd(out.budgetUsd)} (spent ${fmtUsd(out.spentUsd)}).`);
+  }
   return out;
 }
 
-// Human-only: the approver is the Jira user clicking in the panel. Not reachable from MCP/webtrigger.
 export async function approve({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
-  const l = await deps.load(issueKey);
-  if (!(await mayEdit(deps, issueKey))) return denied(l);
-  const out = approveIncrease(l, payload?.id, who(context));
-  if (out.ok) await deps.save(l);
-  return out;
+  if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
+  return doApprove(deps, issueKey, payload, who(context));
+}
+export async function reject({ payload, context }, deps) {
+  const issueKey = issueKeyOf(context);
+  if (!issueKey) return noIssue;
+  if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
+  return doReject(deps, issueKey, payload, who(context));
+}
+
+// Dashboard queue: no issue in context, so the payload names it — {issueKey, id, amountUsd?} for
+// approve (amountUsd = partial grant), {issueKey, id, reason?} for reject. Edit permission is
+// checked on that issue BEFORE any ledger load, and a denial carries no ledger numbers.
+const queueIssueKey = (payload) => (typeof payload?.issueKey === 'string' && ISSUE_KEY_RE.test(payload.issueKey) ? payload.issueKey : null);
+const EDIT_DENIED = { ok: false, reason: 'You need the Edit issues permission on this issue to do that.' };
+export async function approveForIssue({ payload, context }, deps) {
+  const issueKey = queueIssueKey(payload);
+  if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
+  if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
+  return doApprove(deps, issueKey, payload, who(context));
+}
+export async function rejectForIssue({ payload, context }, deps) {
+  const issueKey = queueIssueKey(payload);
+  if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
+  if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
+  return doReject(deps, issueKey, payload, who(context));
+}
+
+// Project cap (admin only): payload {projectKey, capUsd, issueKey?}; capUsd null clears it.
+// Admin is checked on the project when wired, else on a named issue in that project; fail closed.
+const PROJECT_KEY_RE = /^[A-Z][A-Z0-9_]+$/;
+export async function setProjectCap({ payload, context }, deps) {
+  const projectKey = typeof payload?.projectKey === 'string' ? payload.projectKey : null;
+  if (!projectKey || !PROJECT_KEY_RE.test(projectKey)) return { ok: false, reason: 'projectKey must look like BURN' };
+  const clearing = payload.capUsd === null;
+  const raw = payload.capUsd !== undefined ? payload.capUsd : payload.amountUsd;
+  const capUsd = clearing ? null : (typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN);
+  if (!clearing && (!Number.isFinite(capUsd) || capUsd < 0 || capUsd > MAX_PROJECT_CAP_USD)) {
+    return { ok: false, reason: `capUsd must be a number between 0 and ${MAX_PROJECT_CAP_USD}, or null to clear` };
+  }
+  if (typeof deps.setProjectCap !== 'function') return { ok: false, reason: 'Project caps are not available on this installation.' };
+  let admin = false;
+  if (typeof deps.jira?.canAdminProject === 'function') {
+    try { admin = (await deps.jira.canAdminProject(projectKey)) === true; } catch { admin = false; }
+  } else if (queueIssueKey(payload) && projectKeyOf(payload.issueKey) === projectKey && typeof deps.jira?.canAdmin === 'function') {
+    admin = await may(deps, 'canAdmin', payload.issueKey);
+  }
+  if (!admin) return { ok: false, reason: 'Setting a project cap needs project admin.' };
+  try { await deps.setProjectCap(projectKey, capUsd, who(context)); }
+  catch (e) { return { ok: false, reason: `Could not store the project cap: ${String(e?.message || e)}` }; }
+  return { ok: true, projectKey, capUsd };
+}
+
+// Human release of a stuck reservation (agents can also release their own via MCP).
+export async function releaseReservation({ payload, context }, deps) {
+  const issueKey = issueKeyOf(context);
+  if (!issueKey) return noIssue;
+  if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
+  return mutate(deps, issueKey, (l) => release(l, payload?.reservationId, who(context)));
 }
 
 // Webtrigger URLs + the Forge MCP endpoint. NEVER the shared secret.
@@ -101,30 +235,90 @@ export async function getDashboard(req, deps) {
     .flatMap((l) => (l.events || []).map((e) => ({ issueKey: l.issueKey, ...e })))
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, DASH_EVENTS);
+  // Project caps for VISIBLE projects only (a cap for a project the user cannot see is not leaked).
+  // A cap-store failure is fail-soft: budgets still show, caps read as unset.
+  const capOf = (v) => (Number.isFinite(v) ? v : Number.isFinite(v?.capUsd) ? v.capUsd : null);
+  const projectCaps = {};
+  try {
+    const wanted = [...new Set(rows.map((l) => l.projectKey || projectKeyOf(l.issueKey)).filter(Boolean))];
+    if (typeof deps.listProjectCaps === 'function') {
+      const all = (await deps.listProjectCaps()) || {};
+      for (const pk of wanted) if (capOf(all[pk]) !== null) projectCaps[pk] = capOf(all[pk]);
+    } else if (typeof deps.getProjectCap === 'function') {
+      for (const pk of wanted) { const c = capOf(await deps.getProjectCap(pk)); if (c !== null) projectCaps[pk] = c; }
+    }
+  } catch { /* caps unset */ }
+  const ledgerRows = rows.map((l) => ({
+    ...summary(l),
+    forecast: forecast(l),
+    projectCapUsd: projectCaps[l.projectKey || projectKeyOf(l.issueKey)] ?? null,
+    title: visible.get(l.issueKey).summary || null,
+    status: visible.get(l.issueKey).status || null,
+  }));
+  // Approval queue across visible issues, oldest first: {issueKey, projectKey, id, amountUsd, reason, who, at}.
+  const queue = rows
+    .flatMap((l) => (l.increaseRequests || []).filter((r) => r.status === 'pending')
+      .map((r) => ({ issueKey: l.issueKey, projectKey: l.projectKey || projectKeyOf(l.issueKey), id: r.id, amountUsd: r.amountUsd, reason: r.reason || '', who: r.who, at: r.at })))
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   return {
     ok: true,
-    ledgers: rows.map((l) => ({ ...summary(l), title: visible.get(l.issueKey).summary || null, status: visible.get(l.issueKey).status || null })),
+    ledgers: ledgerRows,
     events,
+    queue,
+    projectCaps,
+    projects: projectTotals(rows, projectCaps),
+    csv: exportCsv(ledgerRows),
     connect: await getConnectInfo(req, deps),
   };
 }
 
-export const resolverFns = { getLedger, setBudget, approve, getConnectInfo, getDashboard };
-
-// --- Workflow validator: refuse the transition while the issue is over budget.
-export async function validate(args, deps) {
-  const issueKey = args?.issue?.key;
-  if (!issueKey) return { result: true };
-  let l; try { l = await deps.load(issueKey); } catch(e) { console.log('Burnrate validator error, allowing transition', String(e)); return { result:true, warning:'Burnrate gate unavailable; transition allowed.' }; }
-  if (!l.gateSeenAt) { l.gateSeenAt=new Date().toISOString(); try{await deps.save(l);}catch{} }
-  if (verdict(l) === 'over') {
-    return {
-      result: false,
-      errorMessage: `Burnrate: ${issueKey} has spent ${fmtUsd(l.spentUsd)} of its ${fmtUsd(l.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
-    };
-  }
-  return { result: true };
+// CSV download data, with the same browse-filtering as the dashboard (never unfiltered ledgers).
+export async function getCsvExport(req, deps) {
+  const dash = await getDashboard(req, deps);
+  if (!dash.ok) return dash;
+  return { ok: true, filename: 'burnrate-budgets.csv', csv: dash.csv, rows: dash.ledgers.length };
 }
 
-export async function releaseReservation({payload,context},deps){ const issueKey=issueKeyOf(context); if(!issueKey)return noIssue; const l=await deps.load(issueKey); if(!(await mayEdit(deps,issueKey)))return denied(l); const {release}=await import('./budget.js'); const out=release(l,payload?.reservationId,who(context)); if(out.ok)await deps.save(l); return out; }
-resolverFns.releaseReservation=releaseReservation;
+export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, getConnectInfo, getDashboard, getCsvExport };
+
+// --- Workflow validator: refuse the transition while the issue is over budget.
+// Fail-open ONLY when the budget state is unknown (load/lock failure): a Burnrate outage
+// must not freeze Jira. If the ledger was read and is over, refuse even if recording
+// gateSeenAt then fails. Recording gateSeenAt goes through transact like every mutation,
+// so the validator can never clobber spend that landed concurrently.
+export async function validate(args, deps) {
+  const issueKey = args?.issue?.key;
+  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return { result: true };
+  let seen = null;
+  try {
+    const out = await mutate(deps, issueKey, (l) => {
+      if (!l.gateSeenAt) l.gateSeenAt = new Date().toISOString();
+      syncOverBudget(l); // stamp the crossing if spend landed before this field existed
+      seen = { verdict: verdict(l), spentUsd: l.spentUsd, budgetUsd: l.budgetUsd, issueKey, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
+      if (seen.verdict === 'over') {
+        return {
+          result: false,
+          errorMessage: `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
+        };
+      }
+      return { result: true };
+    });
+    if (seen?.verdict === 'over') {
+      // One Jira comment per crossing, fail-soft: it never changes the validator verdict.
+      const commented = await notifyOverBudget(deps, seen);
+      if (commented && typeof deps.claimOverComment !== 'function') {
+        try { await mutate(deps, issueKey, (l) => { l.overBudgetCommentedAt = seen.overBudgetCommentedAt; }); } catch { /* stamp is best-effort */ }
+      }
+    }
+    return out;
+  } catch (e) {
+    if (seen?.verdict === 'over') {
+      return {
+        result: false,
+        errorMessage: `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
+      };
+    }
+    console.log('Burnrate validator error, allowing transition', String(e));
+    return { result: true, warning: 'Burnrate gate unavailable; transition allowed.' };
+  }
+}

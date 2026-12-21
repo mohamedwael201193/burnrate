@@ -64,6 +64,11 @@ export default function App() {
     setTab(i);
     window.scrollTo(0, 0);
   };
+  // Overview's review action lands on that issue's queue in Issues, not out in Jira.
+  const goIssues = (key) => {
+    if (key) setSelected(key);
+    go(ISSUES);
+  };
 
   return (
     <div className="shell">
@@ -80,9 +85,9 @@ export default function App() {
         {!d && !err && <Skeleton />}
         <div className="panel" role="tabpanel" id="pn" aria-labelledby={`t${tab}`} key={tab} hidden={!d}>
           {d && tab === OVERVIEW && (
-            <Overview d={d} steps={journey(d.ledgers, d.events || [])} goSetup={() => go(SETUP)} goIssues={() => go(ISSUES)} />
+            <Overview d={d} steps={journey(d.ledgers, d.events || [])} goSetup={() => go(SETUP)} goIssues={goIssues} refresh={load} />
           )}
-          {d && tab === ISSUES && <Issues d={d} selected={selected} select={setSelected} />}
+          {d && tab === ISSUES && <Issues d={d} selected={selected} select={setSelected} refresh={load} />}
           {d && tab === ACTIVITY && <Activity d={d} />}
           {d && tab === SETUP && <Setup d={d} />}
         </div>
@@ -134,7 +139,7 @@ function Status({ err, hasData, at }) {
   return (
     <div className="status num" title={at ? when(at) : undefined}>
       <span className={`status-dot${err ? ' off' : IS_SHIM || !at ? ' still' : ''}`} />
-      {text}
+      <span className="status-t">{text}</span>
     </div>
   );
 }

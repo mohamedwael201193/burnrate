@@ -232,3 +232,15 @@ function BreakMark({ x, y, cord }) {
     </g>
   );
 }
+
+// Words for the drawing, wherever a fuse is the main figure: reserved is held, not spent.
+export function FuseLegend() {
+  return (
+    <ul className="fz-legend" aria-label="How to read the fuse">
+      <li><span className="fz-sw spent" aria-hidden="true" />Spent (burnt)</li>
+      <li><span className="fz-sw reserved" aria-hidden="true" />Reserved (held, not spent)</li>
+      <li><span className="fz-sw remaining" aria-hidden="true" />Remaining</li>
+      <li><span className="fz-sw gate" aria-hidden="true" />Done gate, 100%</li>
+    </ul>
+  );
+}

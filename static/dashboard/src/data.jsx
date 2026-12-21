@@ -1,6 +1,7 @@
 import React from 'react';
 import { router } from '@forge/bridge';
 import { usedPct } from '../../shared/lib.jsx';
+import { pendingRequests } from './Queue.jsx';
 
 // Small helpers shared by the dashboard views. All of them only read what getDashboard returned.
 
@@ -26,16 +27,20 @@ export function KeyLink({ k }) {
   return <a className="key" href={`/browse/${k}`} onClick={openIssue(k)}>{k}</a>;
 }
 
-// Requests still waiting for a person, per issue. The count comes from the ledger. Amount and author are only shown
-// when the matching increase-request event is in the feed (it may have been cut off): never guessed.
-export function waiting(ledgers, events) {
-  const approved = new Set(events.filter((e) => e.kind === 'approve').map((e) => `${e.issueKey}|${e.id}`));
-  return ledgers.filter((x) => x.pendingIncreases > 0).map((x) => ({
-    issueKey: x.issueKey,
-    title: x.title,
-    count: x.pendingIncreases,
-    asks: events
-      .filter((e) => e.kind === 'increase-request' && e.issueKey === x.issueKey && !approved.has(`${x.issueKey}|${e.id}`))
-      .slice(0, x.pendingIncreases),
-  }));
+// Requests still waiting for a person, per issue. The queue rows come from the
+// ledger's increaseRequests when getDashboard sends them (authoritative status);
+// until then they fall back to increase-request events in the feed that no approve
+// event has closed. The count is the ledger's pendingIncreases either way, and an
+// amount is only shown when a real request row carries it: never guessed.
+export function waiting(ledgers, events, dashboard) {
+  const closed = new Set(
+    events.filter((e) => e.kind === 'approve' || e.kind === 'reject').map((e) => `${e.issueKey}|${e.id}`),
+  );
+  return ledgers.flatMap((x) => {
+    const asks = pendingRequests(x, dashboard) ?? events
+      .filter((e) => e.kind === 'increase-request' && e.issueKey === x.issueKey && e.id && !closed.has(`${x.issueKey}|${e.id}`))
+      .slice(0, x.pendingIncreases || 0);
+    const count = Math.max(x.pendingIncreases || 0, asks.length);
+    return count > 0 ? [{ issueKey: x.issueKey, title: x.title, count, asks }] : [];
+  });
 }

@@ -1,12 +1,16 @@
 /* Dashboard layout. Body text is 16px here; the issue panel stays at 14px. */
 :root { --fs: 16px; --rail: 208px; }
 
-html, body { min-height: 100%; background: var(--ground); }
+html, body { background: var(--ground); overflow-x: clip; }
+/* The coal strip sits under the shade: near-opaque in light, so it reads as a faint
+   texture on white Jira instead of a black banner. */
 body {
   background:
-    linear-gradient(rgba(13, 13, 14, .84), rgba(13, 13, 14, .95) 420px, var(--ground) 860px),
+    linear-gradient(var(--shade-a), var(--shade-b) 420px, var(--ground) 860px),
     url('./coal.webp') top center / 1600px auto repeat-x var(--ground);
 }
+html[data-color-mode="light"] body { background: var(--ground); }
+@media (prefers-color-scheme: light) { html:not([data-color-mode="dark"]) body { background: var(--ground); } }
 
 h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; }
 h2 { font-size: 20px; line-height: 1.3; }
@@ -19,9 +23,9 @@ a.key:hover { text-decoration: underline; }
 .amt { font-weight: 600; white-space: nowrap; text-align: right; }
 
 /* ---------- shell ---------- */
-.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
-.rail { border-right: 1px solid var(--hair); background: rgba(13, 13, 14, .6); }
-.rail-in { position: sticky; top: 0; height: 100vh; min-height: 420px; display: flex; flex-direction: column; gap: 32px; padding: 24px 12px; }
+.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
+.rail { border-right: 1px solid var(--hair); background: var(--rail-bg); }
+.rail-in { position: sticky; top: 0; display: flex; flex-direction: column; gap: 32px; padding: 24px 12px; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 16px; font-weight: 600; }
 .nav { display: grid; gap: 4px; }
 .nav button {
@@ -44,12 +48,12 @@ a.key:hover { text-decoration: underline; }
 .nav button[aria-selected="true"] { color: var(--text); background: var(--raised); }
 .nav button[aria-selected="true"] .gl { color: var(--ember); }
 .nav button:focus-visible { outline-offset: -2px; border-radius: 8px; }
-.status { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 12px; color: var(--muted); font-size: 12px; }
+.status { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 12px; color: var(--muted); font-size: 12px; }
 .status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: breathe 2.4s ease-in-out infinite; }
 .status-dot.still, .status-dot.off { animation: none; }
 .status-dot.off { background: var(--bad); }
 
-.main { width: 100%; max-width: 1240px; padding: 24px clamp(24px, 4vw, 56px) 72px; }
+.main { width: 100%; max-width: 1240px; min-width: 0; padding: 24px clamp(24px, 4vw, 56px) 40px; }
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; animation: enter .4s var(--ease) both; }
 .panel[hidden] { display: none; }
 .shim + .panel, .shim + .loading, .shim + .failed { margin-top: 24px; }
@@ -65,7 +69,10 @@ a.key:hover { text-decoration: underline; }
 .hero h1 { font-size: 44px; line-height: 1.1; }
 .hero p { margin-top: 12px; color: var(--muted); max-width: 62ch; }
 .hero .strong { color: var(--text); font-weight: 600; }
-.hero .btn { flex: none; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; }
+.page-head.with-action { display: flex; align-items: start; justify-content: space-between; gap: 16px 32px; }
+.page-head.with-action > div { display: grid; gap: 8px; min-width: 0; }
+.page-head.with-action .btn { flex: none; }
 
 /* ---------- overview: burn board. One grid for head and rows, so one gate line runs through all of them ---------- */
 .board { --cols: minmax(180px, 250px) minmax(0, 1fr) 150px; --gap: 32px; }
@@ -86,7 +93,7 @@ a.key:hover { text-decoration: underline; }
 }
 .board li { border-top: 1px solid var(--hair); }
 .board li:last-child { border-bottom: 1px solid var(--hair); }
-.board li:hover { background: rgba(245, 245, 246, .025); }
+.board li:hover { background: var(--row-hover); }
 .board li:hover .row-issue .key { text-decoration: underline; }
 .row:focus-visible { outline-offset: -2px; }
 .row-issue { display: grid; align-content: center; gap: 4px; padding: 16px 0; min-width: 0; }
@@ -106,13 +113,63 @@ a.key:hover { text-decoration: underline; }
 .col-curve h2, .col-wait h2 { margin-bottom: -4px; }
 .col-wait { display: grid; gap: 16px; align-content: start; min-width: 0; padding-left: 48px; border-left: 1px solid var(--hair); }
 .asks { display: grid; gap: 20px; }
-.asks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 16px; font-size: 14px; }
-.asks li > .gl { margin-top: 2px; color: var(--ember); }
-.asks li > div { display: grid; gap: 4px; }
+.asks > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 16px; font-size: 14px; }
+.asks > li > .gl { margin-top: 2px; color: var(--ember); }
+.asks > li > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .asks p b { font-family: var(--mono); font-size: 14px; }
 .ask-amt { color: var(--text); font-weight: 600; }
 .asks a { justify-self: start; padding: 4px 0; text-decoration: none; font-weight: 600; }
 .asks a:hover { text-decoration: underline; }
+
+/* ---------- increase queue (Overview + Issues): decide without leaving the dashboard ---------- */
+.queue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.q-msg { color: var(--ok); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.q-msg.err { color: var(--bad); }
+.q-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.q-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.q-row + .q-row { padding-top: 16px; border-top: 1px solid var(--hair); }
+.q-why { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.q-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.q-controls .btn { white-space: nowrap; }
+.q-part { display: inline-flex; align-items: center; gap: 6px; }
+.q-part input {
+  width: 84px; height: 36px; padding: 0 10px;
+  border: 1px solid var(--hair-strong); border-radius: 8px;
+  background: var(--surface); font-variant-numeric: tabular-nums;
+}
+.wait-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--warn); font-size: 12px; font-weight: 600; }
+.wait-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* ---------- 80% alert, project cap, forecast ---------- */
+.alert80 {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 16px;
+  padding: 16px; border: 1px solid var(--warn); border-radius: 10px; background: var(--surface);
+  font-size: 14px;
+}
+.alert80 > .gl { margin-top: 2px; color: var(--warn); }
+.alert80 ul { display: grid; gap: 4px; margin-top: 4px; color: var(--muted); }
+.alert80 .mono { color: var(--text); }
+.insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 32px 48px; }
+.caps ul, .forecast ul { display: grid; gap: 16px; margin-top: 12px; }
+.cap-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 14px; }
+.cap-pct { font-size: 20px; font-weight: 600; }
+.cap-pct.at-risk { color: var(--warn); }
+.cap-pct.over { color: var(--bad); }
+.cap-flag { color: var(--warn); font-weight: 600; }
+.cap-flag.over { color: var(--bad); }
+.cap-bar { display: flex; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+.cap-bar span { display: block; height: 100%; background: var(--ok); transition: width .5s var(--ease); }
+.cap-bar span.at-risk { background: var(--warn); }
+.cap-bar span.over { background: var(--bad); }
+.cap-bar span.cap-res { background: repeating-linear-gradient(45deg, transparent 0 3px, var(--info) 3px 4px); border-left: 1px solid var(--info); }
+.cap-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.cap-set input {
+  width: 96px; height: 36px; padding: 0 10px;
+  border: 1px solid var(--hair-strong); border-radius: 8px;
+  background: var(--surface); font-variant-numeric: tabular-nums;
+}
+.forecast li { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.forecast .mono { color: var(--text); }
 
 /* ---------- overview: journey ---------- */
 .path { display: grid; gap: 24px; padding-top: 32px; border-top: 1px solid var(--hair); }
@@ -131,7 +188,7 @@ a.key:hover { text-decoration: underline; }
 
 /* ---------- issues ---------- */
 .split { display: grid; grid-template-columns: minmax(0, 336px) minmax(0, 1fr); gap: 48px; align-items: start; }
-.list { max-height: max(620px, calc(100vh - 168px)); overflow-y: auto; border-top: 1px solid var(--hair); }
+.list { border-top: 1px solid var(--hair); }
 .list li { position: relative; border-bottom: 1px solid var(--hair); }
 .list button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; padding: 16px; border: 0; background: none; text-align: left; cursor: pointer; }
 .list button:hover { background: var(--surface); }
@@ -197,7 +254,6 @@ a.key:hover { text-decoration: underline; }
   .hero h1 { font-size: clamp(28px, 4.4vw, 44px); }
   .board { --cols: minmax(150px, 200px) minmax(0, 1fr) 130px; --gap: 24px; }
   .split { grid-template-columns: minmax(0, 1fr); }
-  .list { max-height: none; overflow: visible; }
   .list li > .detail { padding: 16px 16px 32px; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .col-wait { padding: 32px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
@@ -207,16 +263,29 @@ a.key:hover { text-decoration: underline; }
    Not a fixed bottom bar: if the host sizes the iframe to its content, "bottom" is the end of the page. ---------- */
 @media (max-width: 899px) {
   .shell { display: block; }
-  .rail { position: sticky; top: 0; z-index: 5; border-right: 0; border-bottom: 1px solid var(--hair-strong); background: var(--ground); }
-  .rail-in { position: static; height: auto; min-height: 0; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 10px 16px 0; }
-  .brand, .status { padding: 0; margin: 0; }
+  /* Sticky bar: solid ground (never the translucent rail tint) so scrolled content
+     cannot show through or paint over it; scroll-padding keeps focused/anchored
+     content clear of it. Brand, status and nav sit in named grid areas, so a long
+     status line truncates instead of wrapping down over the nav. */
+  html { scroll-padding-top: 128px; }
+  .rail { position: sticky; top: 0; z-index: 20; border-right: 0; border-bottom: 1px solid var(--hair-strong); background: var(--ground); }
+  .rail-in {
+    position: static; height: auto; min-height: 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand status" "nav nav";
+    align-items: center; gap: 2px 12px; padding: 10px 16px 0;
+  }
+  .brand { grid-area: brand; min-width: 0; padding: 0; }
+  .status { grid-area: status; min-width: 0; margin: 0; padding: 0; }
+  .status-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nav {
-    order: 1;
-    flex: 1 0 100%;
+    grid-area: nav;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
   }
-  .nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 55px; padding: 0; font-size: 12px; line-height: 1.2; }
+  .nav button { flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 55px; padding: 6px 2px; font-size: 12px; line-height: 1.2; }
+  .nav button .gl { flex: none; }
+  .nav button span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nav button[aria-selected="true"] { background: none; box-shadow: inset 0 -2px 0 var(--ember); border-radius: 0; }
   .main { padding: 16px 16px 48px; }
   .panel { gap: 40px; }
@@ -225,7 +294,10 @@ a.key:hover { text-decoration: underline; }
 @media (max-width: 719px) {
   h1, .hero h1 { font-size: 28px; }
   .hero { flex-direction: column; align-items: stretch; }
+  .hero-actions { flex-direction: column; align-items: stretch; }
   .hero .btn { width: 100%; }
+  .page-head.with-action { flex-direction: column; }
+  .q-controls .btn.primary { flex: 1 0 100%; }
 
   .board-head { display: block; }
   .board-head h2 { padding: 0; }

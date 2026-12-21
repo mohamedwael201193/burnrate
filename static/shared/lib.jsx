@@ -6,7 +6,7 @@ import { Glyph } from './Glyphs.jsx';
 export { Num };
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
-export { default as Fuse, usedPct, pctText, sharedScale, gateLeft } from './Fuse.jsx';
+export { default as Fuse, FuseLegend, usedPct, pctText, sharedScale, gateLeft } from './Fuse.jsx';
 export { default as Slip } from './Slip.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
@@ -29,6 +29,7 @@ export const KIND = {
   release: 'Released',
   'increase-request': 'Increase asked',
   approve: 'Approved',
+  reject: 'Rejected',
   budget: 'Budget set',
   expire: 'Reservation expired',
 };
@@ -41,7 +42,9 @@ export function eventAmount(e) {
   return amt == null ? '' : `${e.kind === 'spend' ? '+' : ''}${usd(amt)}`;
 }
 
-// Second line of an event: model or actor, tokens, and the request or reservation id.
+// Second line of an event: model or actor, and tokens. Request and reservation ids
+// stay in the data (keys, approve calls) but are never printed: they are noise to a
+// human deciding, and the amount, actor and time already identify the row.
 export function EventMeta({ e }) {
   const parts = [
     e.model,
@@ -49,13 +52,7 @@ export function EventMeta({ e }) {
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
   ].filter(Boolean);
-  const ref = e.requestId || e.id;
-  return (
-    <>
-      {parts.map((p) => <span key={p}>{p}</span>)}
-      {ref && <span className="mono">{ref}</span>}
-    </>
-  );
+  return <>{parts.map((p) => <span key={p}>{p}</span>)}</>;
 }
 
 export function Chip({ verdict }) {

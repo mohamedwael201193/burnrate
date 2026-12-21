@@ -2,40 +2,88 @@ import api, { route, webTrigger, getAppContext } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import ResolverModule from '@forge/resolver';
 const Resolver = ResolverModule.default || ResolverModule;
-import { emptyLedger, summary } from './budget.js';
+import { emptyLedger, summary, normalizeLedger } from './budget.js';
+import { createTransact, createKvsLock } from './transact.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
-import { resolverFns, runAction, validate as validateTransition } from './resolvers.js';
+import { resolverFns, runAction, validate as validateTransition, notifyOverBudget } from './resolvers.js';
 
 const key = (issueKey) => `ledger:${issueKey}`;
+const lockKey = (issueKey) => `lock:ledger:${issueKey}`;
+const projectCapKey = (projectKey) => `project-cap:${projectKey}`;
 
-// NOTE: read-modify-write on one KVS key per issue. Concurrent writers to the same issue can lose an update;
-// acceptable for one agent session per ticket (documented limitation).
-const locks=new Map();
-export function withIssueLock(k,fn){ const prev=locks.get(k)||Promise.resolve(); const run=prev.then(fn,fn); locks.set(k,run.catch(()=>{})); return run; }
+// Post a Jira comment as the app (ADF body, REST v3). Fail-soft: returns false on any
+// failure and never throws, so a comment can never break a budget action or ingest.
+async function jiraComment(issueKey, text) {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: String(text).slice(0, 2000) }] }] } }),
+    });
+    if (!res.ok) { console.log('Burnrate comment failed, HTTP', res.status); return false; }
+    return true;
+  } catch (e) {
+    console.log('Burnrate comment failed', String(e));
+    return false;
+  }
+}
+// Atomic once-per-crossing claim for the over-budget comment (create-if-absent, no ttl).
+async function claimOverComment(issueKey, overBudgetAt) {
+  try {
+    await kvs.set(`over-comment:${issueKey}:${overBudgetAt}`, { at: new Date().toISOString() }, { keyPolicy: 'FAIL_IF_EXISTS' });
+    return true;
+  } catch { return false; } // already claimed (or KVS down: skip rather than spam)
+}
+
+// Every ledger mutation goes through transact (src/transact.js): in-process chain plus a
+// cross-instance KVS lock via the conditional FAIL_IF_EXISTS write, so concurrent Forge
+// instances (ingest + MCP + panel + validator on one issue) cannot lose each other's
+// updates. Residual limits are documented in transact.js. The issue-property mirror is
+// best-effort and runs after the lock is released, never inside the critical section.
+async function mirror(ledger) {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${ledger.issueKey}/properties/burnrate`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(summary(ledger)),
+    });
+    if (!res.ok) console.log('issue property mirror failed, HTTP', res.status); // requestJira does not throw on 4xx/5xx
+  } catch (e) {
+    console.log('issue property mirror failed', String(e));
+  }
+  // Over-budget crossing comment (once per crossing via the KVS claim; fail-soft).
+  await notifyOverBudget({ jira: { comment: jiraComment }, claimOverComment }, ledger);
+}
+const loadLedger = async (issueKey) => normalizeLedger(await kvs.get(key(issueKey)), issueKey);
+const saveLedger = async (ledger) => { await kvs.set(key(ledger.issueKey), ledger); };
 const deps = {
-  transact(issueKey, fn){ return withIssueLock(issueKey, async()=>{ const l=await this.load(issueKey); const out=await fn(l); if(out?.save!==false) await this.save(l); return out?.value??out; }); },
-  async load(issueKey) {
-    return (await kvs.get(key(issueKey))) || emptyLedger(issueKey);
-  },
-  async save(ledger) {
-    await kvs.set(key(ledger.issueKey), ledger);
-    // Mirror the verdict to the `burnrate` issue property: auditable in Jira and JQL-searchable (jira:entityProperty).
-    try {
-      const res = await api.asApp().requestJira(route`/rest/api/3/issue/${ledger.issueKey}/properties/burnrate`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(summary(ledger)),
-      });
-      if (!res.ok) console.log('issue property mirror failed, HTTP', res.status); // requestJira does not throw on 4xx/5xx
-    } catch (e) {
-      console.log('issue property mirror failed', String(e));
-    }
-  },
+  load: loadLedger,
+  jira: { comment: jiraComment }, // request_increase (MCP/Rovo) + validator over-budget comments
+  claimOverComment,
+  // Non-transactional save (fallback paths only): durable write + mirror.
+  async save(ledger) { await saveLedger(ledger); await mirror(ledger); },
+  transact: createTransact({
+    load: loadLedger,
+    save: saveLedger,
+    afterSave: mirror,
+    // Atomic create-if-absent lock with logical expiry (no KVS ttl: ghost keys).
+    ...createKvsLock({
+      get: (k) => kvs.get(k),
+      set: (k, v, o) => kvs.set(k, v, o),
+      del: (k) => kvs.delete(k),
+      lockKey,
+    }),
+  }),
 };
 
-// Does the calling Jira user hold `permission` on the issue? Non-2xx -> false (fail closed).
+// Does the calling Jira user hold `permission` on the issue/project? Non-2xx -> false (fail closed).
 async function hasPermission(issueKey, permission) {
   const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?issueKey=${issueKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return false;
+  return (await res.json())?.permissions?.[permission]?.havePermission === true;
+}
+async function hasProjectPermission(projectKey, permission) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
   if (!res.ok) return false;
   return (await res.json())?.permissions?.[permission]?.havePermission === true;
 }
@@ -50,7 +98,7 @@ const resolverDeps = {
       let q = kvs.query().where('key', WhereConditions.beginsWith('ledger:')).limit(100);
       if (cursor) q = q.cursor(cursor);
       const page = await q.getMany();
-      for (const r of page.results) if (r.value) out.push(r.value);
+      for (const r of page.results) if (r.value) out.push(normalizeLedger(r.value, r.value.issueKey || String(r.key).slice('ledger:'.length)));
       cursor = page.nextCursor;
     } while (cursor && out.length < 1000);
     return out;
@@ -69,7 +117,27 @@ const resolverDeps = {
     },
     canEdit: (issueKey) => hasPermission(issueKey, 'EDIT_ISSUES'),
     canAdmin: (issueKey) => hasPermission(issueKey, 'ADMINISTER_PROJECTS'),
+    canAdminProject: (projectKey) => hasProjectPermission(projectKey, 'ADMINISTER_PROJECTS'),
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
+    comment: jiraComment,
+  },
+  // Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
+  async getProjectCap(projectKey) { return (await kvs.get(projectCapKey(projectKey))) ?? null; },
+  async setProjectCap(projectKey, capUsd, who) {
+    if (capUsd === null) { await kvs.delete(projectCapKey(projectKey)); return; }
+    await kvs.set(projectCapKey(projectKey), { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null });
+  },
+  async listProjectCaps() {
+    const out = {};
+    let cursor;
+    do {
+      let q = kvs.query().where('key', WhereConditions.beginsWith('project-cap:')).limit(100);
+      if (cursor) q = q.cursor(cursor);
+      const page = await q.getMany();
+      for (const r of page.results) if (r.value) out[String(r.key).slice('project-cap:'.length)] = r.value;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return out;
   },
   connect: { webTriggerUrl: (k) => webTrigger.getUrl(k), appId: () => getAppContext().appAri.appId },
 };
@@ -86,7 +154,8 @@ export const mcp = (request) => handleMcpRequest(request, deps, secret());
 
 // --- rovo:mcp actions (Rovo/Atlassian MCP path; same tool logic).
 // Calling Jira user must pass Browse (reads) / Edit (writes) on the issue; see runAction.
-const viaAction = (name) => (payload, context) => runAction(name, {...payload, context: context||payload?.context}, resolverDeps);
+// Identity comes from the Forge context argument only (payload inputs are LLM-extracted).
+const viaAction = (name) => (payload, context) => runAction(name, payload, resolverDeps, context?.accountId);
 export const getBudget = viaAction('get_budget');
 export const reserveBudget = viaAction('reserve_budget');
 export const releaseBudget = viaAction('release_budget');

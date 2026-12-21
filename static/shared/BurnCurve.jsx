@@ -24,18 +24,22 @@ export function spendSeries(events) {
   return s.map((e) => ({ ...e, c: (c += e.d) }));
 }
 
-// Clean round steps (1, 2, 5 x 10^n), about three of them under the top of the scale.
-function niceTicks(top) {
-  const raw = top / 3;
+// Clean round steps (1, 2, 5 x 10^n). The scale ceiling is a round step at least
+// 12% above the highest value drawn, so the end point and its label never sit on
+// the top edge and the budget line never coincides with the frame.
+function niceScale(rawTop) {
+  const raw = rawTop / 3;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) || raw;
-  const out = [];
+  let top = Math.ceil((rawTop * 1.12) / step) * step;
+  if (top < rawTop * 1.12) top += step;
+  const ticks = [];
   const seen = new Set();
   for (let v = 0; v <= top * 1.0001; v += step) {
     const t = fmtUsd(Number(v.toPrecision(6)));
-    if (!seen.has(t)) { seen.add(t); out.push({ v, t }); }
+    if (!seen.has(t)) { seen.add(t); ticks.push({ v, t }); }
   }
-  return out;
+  return { top, ticks };
 }
 
 // quietTotals: the page already prints the total and the budget, so the curve does not repeat them.
@@ -66,8 +70,7 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
   const cmax = pts[n - 1].c;
   const low = budget > 0 && cmax < budget * LOW;
   const drawBudget = budget > 0 && !low;
-  const top = Math.max(drawBudget ? budget : 0, cmax);
-  const ticks = niceTicks(top);
+  const { top, ticks } = niceScale(Math.max(drawBudget ? budget : 0, cmax));
 
   const t0 = pts[0].t;
   const t1 = pts[n - 1].t;
@@ -128,8 +131,8 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
           <svg width={w} height={height} aria-hidden="true">
             <defs>
               <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="#F96808" stopOpacity=".16" />
-                <stop offset="1" stopColor="#F96808" stopOpacity="0" />
+                <stop offset="0" style={{ stopColor: 'var(--ember-fill)' }} stopOpacity=".16" />
+                <stop offset="1" style={{ stopColor: 'var(--ember-fill)' }} stopOpacity="0" />
               </linearGradient>
               <clipPath id={`o${id}`}><rect x="0" y="-10" width={w} height={yb != null ? yb + 10 : 0} /></clipPath>
               <clipPath id={`u${id}`}><rect x="0" y={yb != null ? yb : -10} width={w} height={height + 20} /></clipPath>

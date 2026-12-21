@@ -1,11 +1,13 @@
-import React from 'react';
-import { BurnCurve, Chip, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, eventAmount, pctText, plural, sharedScale, usd, when } from '../../shared/lib.jsx';
+import React, { useState } from 'react';
+import { BurnCurve, Chip, EventMeta, Fuse, FuseLegend, Glyph, KIND, KIND_GLYPH, Num, eventAmount, pctText, plural, sharedScale, usd, when } from '../../shared/lib.jsx';
 import { useMedia } from '../../shared/motion.jsx';
-import { byUse, openIssue } from './data.jsx';
+import { byUse, openIssue, waiting } from './data.jsx';
+import { RequestQueue } from './Queue.jsx';
+import { CsvButton } from './Insights.jsx';
 
 const RECENT = 6;
 
-export default function Issues({ d, selected, select }) {
+export default function Issues({ d, selected, select, refresh }) {
   const inline = useMedia('(max-width: 1079px)');
   const rows = byUse(d.ledgers);
   if (!rows.length) {
@@ -23,9 +25,12 @@ export default function Issues({ d, selected, select }) {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Issues</h1>
-        <p>{plural(rows.length, 'issue')} with an AI budget, most used first.</p>
+      <header className="page-head with-action">
+        <div>
+          <h1>Issues</h1>
+          <p>{plural(rows.length, 'issue')} with an AI budget, most used first.</p>
+        </div>
+        <CsvButton d={d} />
       </header>
       <div className="split">
         <ul className="list" aria-label="Issues by share of budget used">
@@ -36,21 +41,27 @@ export default function Issues({ d, selected, select }) {
                 <button type="button" onClick={() => pick(x.issueKey)} aria-expanded={inline ? on : undefined} aria-current={!inline && on ? 'true' : undefined}>
                   <span className="list-top"><span className="key">{x.issueKey}</span><Chip verdict={x.verdict} /></span>
                   <span className="row-title">{x.title}</span>
+                  {x.pendingIncreases > 0 && (
+                    <span className="wait-badge">{plural(x.pendingIncreases, 'increase request')} waiting</span>
+                  )}
                   <Fuse {...x} size="sm" scaleMax={scale} i={i} />
                 </button>
-                {inline && on && <Detail x={x} events={d.events || []} />}
+                {inline && on && <Detail x={x} d={d} refresh={refresh} />}
               </li>
             );
           })}
         </ul>
-        {!inline && current && <Detail key={current.issueKey} x={current} events={d.events || []} heading />}
+        {!inline && current && <Detail key={current.issueKey} x={current} d={d} refresh={refresh} heading />}
       </div>
     </>
   );
 }
 
-function Detail({ x, events, heading = false }) {
+function Detail({ x, d, refresh, heading = false }) {
+  const events = d.events || [];
   const own = events.filter((e) => e.issueKey === x.issueKey);
+  const asks = waiting([x], events, d)[0]?.asks || [];
+  const [done, setDone] = useState(null);
   return (
     <article className="detail" aria-label={`${x.issueKey} budget`}>
       {heading && (
@@ -66,9 +77,18 @@ function Detail({ x, events, heading = false }) {
           <span className={`spent-p num ${x.verdict}`}>{x.budgetUsd > 0 ? `${pctText(x)} of budget` : 'No budget to spend from'}</span>
         </p>
         <Fuse {...x} size="lg" />
+        <FuseLegend />
       </div>
 
       <GateLine x={x} />
+
+      {(asks.length > 0 || done) && (
+        <section aria-label={`Increase requests on ${x.issueKey}`}>
+          <h3>Increase requests</h3>
+          {done && <p className="q-msg" role="status">{done}</p>}
+          <RequestQueue issueKey={x.issueKey} requests={asks} refresh={refresh} onDone={setDone} />
+        </section>
+      )}
 
       <dl className="facts num">
         <div><dt>Budget</dt><dd><Num value={x.budgetUsd} fmt={usd} /></dd></div>
@@ -107,7 +127,7 @@ function Detail({ x, events, heading = false }) {
 
 // Same facts and wording as the issue panel, from the same ledger fields.
 function GateLine({ x }) {
-  const pending = x.pendingIncreases > 0 && ` ${plural(x.pendingIncreases, 'increase request')} waiting for a human on the issue panel.`;
+  const pending = x.pendingIncreases > 0 && ` ${plural(x.pendingIncreases, 'increase request')} waiting for a human below.`;
   if (x.verdict === 'over') {
     return (
       <p className="gate-line over">

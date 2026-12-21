@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, LABEL, Num, ShimBanner, Slip,
+  BurnCurve, Chip, ConnectBlocks, EventMeta, Fuse, FuseLegend, Glyph, KIND, KIND_GLYPH, LABEL, Num, ShimBanner, Slip,
   eventAmount, pctText, usd, when,
 } from '../../shared/lib.jsx';
 
@@ -105,6 +105,7 @@ export default function Panel() {
       <div className="figure">
         <Verdict l={l} />
         <Fuse {...l} size="lg" />
+        <FuseLegend />
       </div>
 
       {l.verdict === 'over' && (
@@ -176,7 +177,6 @@ function slipRows(out) {
   const a = out.approved || {};
   return [
     { k: 'Issue', v: out.issueKey },
-    { k: 'Request', v: a.id },
     { k: 'Asked by', v: a.who },
     { k: 'Increase', v: a.amountUsd == null ? null : `+${usd(a.amountUsd)}` },
     { k: 'New budget', v: usd(out.budgetUsd) },
@@ -232,7 +232,7 @@ function Balance({ l }) {
       </dl>
       {open.length > 0 && (
         <ul className="holds" aria-label="Open reservations">
-          {open.map((r) => <li key={r.id}><span className="mono">{r.id}</span><span className="num">{usd(r.remainingUsd)} held</span></li>)}
+          {open.map((r) => <li key={r.id}><span>Held reservation</span><span className="num">{usd(r.remainingUsd)} held</span></li>)}
         </ul>
       )}
     </section>

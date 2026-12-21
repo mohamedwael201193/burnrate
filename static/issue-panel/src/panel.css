@@ -1,7 +1,10 @@
-/* Issue panel: one container, sections apart by hairlines. The verdict, the fuse and the Approve button come first. */
-body { padding: 4px; }
+/* Issue panel: one container, sections apart by hairlines. The verdict, the fuse and the Approve button come first.
+   The card takes the host theme's ground (white in light Jira, near-black in dark)
+   with a hairline edge, so it reads as part of the issue sidebar, not a pasted box. */
+html, body { overflow-x: clip; }
+body { padding: 4px; background: transparent; }
 
-.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--ground); }
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--hair); border-radius: 10px; background: var(--ground); color: var(--text); }
 .card > section, .card > details { padding-top: 16px; border-top: 1px solid var(--hair); min-width: 0; }
 h2 { font-size: 14px; }
 h3 { margin-bottom: 12px; font-size: 14px; }

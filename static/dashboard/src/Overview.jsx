@@ -1,10 +1,12 @@
-import React from 'react';
-import { BurnCurve, Fuse, Glyph, Num, gateLeft, pctText, plural, sharedScale, usd, when } from '../../shared/lib.jsx';
+import React, { useState } from 'react';
+import { BurnCurve, Fuse, FuseLegend, Glyph, Num, gateLeft, pctText, plural, sharedScale, usd } from '../../shared/lib.jsx';
 import { byUse, openIssue, sum, waiting } from './data.jsx';
+import { RequestQueue } from './Queue.jsx';
+import { Alert80, CsvButton, Insights } from './Insights.jsx';
 
 const TOP = 8;
 
-export default function Overview({ d, steps, goSetup, goIssues }) {
+export default function Overview({ d, steps, goSetup, goIssues, refresh }) {
   const L = d.ledgers;
   const E = d.events || [];
   const target = L.find((x) => x.pendingIncreases > 0);
@@ -15,11 +17,16 @@ export default function Overview({ d, steps, goSetup, goIssues }) {
           <h1>{statement(L)}</h1>
           <Totals L={L} />
         </div>
-        {target && (
-          <button type="button" className="btn primary" onClick={openIssue(target.issueKey)}>Review request on {target.issueKey}</button>
-        )}
-        {!L.length && <button type="button" className="btn primary" onClick={goSetup}>Connect Claude Code</button>}
+        <div className="hero-actions">
+          {target && (
+            <button type="button" className="btn primary" onClick={() => goIssues(target.issueKey)}>Review request on {target.issueKey}</button>
+          )}
+          {!L.length && <button type="button" className="btn primary" onClick={goSetup}>Connect Claude Code</button>}
+          {L.length > 0 && <CsvButton d={d} />}
+        </div>
       </header>
+
+      <Alert80 d={d} />
 
       {L.length > 0 && (
         <>
@@ -37,8 +44,9 @@ export default function Overview({ d, steps, goSetup, goIssues }) {
                 quietTotals
               />
             </section>
-            <Waiting items={waiting(byUse(L), E)} goIssues={goIssues} />
+            <Waiting items={waiting(byUse(L), E, d)} goIssues={goIssues} refresh={refresh} />
           </div>
+          <Insights d={d} refresh={refresh} />
         </>
       )}
 
@@ -107,6 +115,7 @@ function Board({ L, goIssues }) {
           </li>
         ))}
       </ul>
+      <FuseLegend />
       {(rows.length > TOP || unattached.length > 0) && (
         <div className="board-foot">
           {unattached.length > 0 && (
@@ -115,7 +124,7 @@ function Board({ L, goIssues }) {
             </p>
           )}
           {rows.length > TOP && (
-            <button type="button" className="link" onClick={goIssues}>All {rows.length} issues</button>
+            <button type="button" className="link" onClick={() => goIssues()}>All {rows.length} issues</button>
           )}
         </div>
       )}
@@ -123,29 +132,30 @@ function Board({ L, goIssues }) {
   );
 }
 
-function Waiting({ items, goIssues }) {
+function Waiting({ items, goIssues, refresh }) {
   const shown = items.slice(0, 4);
+  const [done, setDone] = useState(null); // survives the decided row leaving the queue
   return (
     <section className="col-wait">
       <h2>Waiting for a person</h2>
-      {!items.length && <p className="lead">No agent is waiting for an approval. Requests for more budget show up here.</p>}
+      {done && <p className="q-msg" role="status">{done}</p>}
+      {!items.length && <p className="lead">No agent is waiting for an approval. Requests for more budget show up here, and a person decides them here.</p>}
       <ul className="asks">
         {shown.map((x) => (
           <li key={x.issueKey}>
             <Glyph name="ask" />
             <div>
               <p><b>{x.issueKey}</b> has {plural(x.count, 'open request')}</p>
-              {x.asks.map((a) => (
-                <p className="muted num" key={`${a.id}-${a.at}`}>
-                  <span className="ask-amt">+{usd(a.amountUsd)}</span> asked by {a.who || 'agent'}, {when(a.at)}
-                </p>
-              ))}
-              <a href={`/browse/${x.issueKey}`} onClick={openIssue(x.issueKey)}>Decide in the panel on the issue</a>
+              {x.asks.length > 0 ? (
+                <RequestQueue issueKey={x.issueKey} requests={x.asks} refresh={refresh} onDone={setDone} />
+              ) : (
+                <button type="button" className="link" onClick={() => goIssues(x.issueKey)}>Open {x.issueKey} in Issues to decide</button>
+              )}
             </div>
           </li>
         ))}
       </ul>
-      {items.length > shown.length && <button type="button" className="link" onClick={goIssues}>{items.length - shown.length} more in Issues</button>}
+      {items.length > shown.length && <button type="button" className="link" onClick={() => goIssues()}>{items.length - shown.length} more in Issues</button>}
     </section>
   );
 }

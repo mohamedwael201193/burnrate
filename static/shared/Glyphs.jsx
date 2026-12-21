@@ -56,6 +56,7 @@ export const KIND_GLYPH = {
   release: 'release',
   'increase-request': 'ask',
   approve: 'approve',
+  reject: 'lock',
   budget: 'budget',
   expire: 'expire',
 };
@@ -67,7 +68,7 @@ export function Logo({ size = 28 }) {
       <path d="M18 24V6.500h7V24" stroke="var(--text)" strokeWidth="2" />
       <path d="M21.500 6.500V24" stroke="var(--text)" strokeWidth="1.500" />
       <path d="M2.500 9.500C2.500 5.500 9.500 4.500 9.500 9.500c0 5-7 4.500-7 9 0 3.500 5.500 3.200 9 .5" stroke="var(--muted)" strokeWidth="2" />
-      <circle cx="13" cy="17.500" r="3.200" fill="var(--ember)" />
+      <circle cx="13" cy="17.500" r="3.200" fill="var(--ember-fill)" />
       <circle cx="13" cy="17.500" r="1.300" fill="var(--ember-hot)" />
     </svg>
   );

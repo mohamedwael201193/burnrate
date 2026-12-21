@@ -112,11 +112,11 @@ export default function App() {
           <div className="callout">No Claude Code spend has reached this ticket yet. Open Connect Claude Code below, set the variables, then run <span className="mono">claude</span>. Real cost per request appears here.</div>
         ) : (
           <ul className="ev">
-            {events.map((e, i) => { const { amt, label } = eventLine(e); const ref = e.requestId || e.id; return (
+            {events.map((e, i) => { const { amt, label } = eventLine(e); return (
               <li key={`${e.at}-${i}`} style={{ '--i': Math.min(i, 10) }}>
                 <span><span className="b">{label}</span> <span className="muted">{when(e.at)}</span></span>
                 <span className="b num">{amt}</span>
-                <span className="sub">{[e.model, e.who, e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')}{ref ? <>{e.model || e.who ? ' · ' : ''}<span className="mono">{ref}</span></> : null}</span>
+                <span className="sub">{[e.model, e.who, e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')}</span>
               </li>); })}
           </ul>
         )}

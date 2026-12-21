@@ -1,6 +1,6 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd } from './budget.js';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -37,35 +37,56 @@ export const TOOLS = [
 
 const text = (obj, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }], isError });
 
-// deps: { load(issueKey) -> ledger, save(ledger) -> void }
-export async function callTool(name, args = {}, deps, who = 'mcp-agent') {
+// deps: { load, save, transact?, jira?: { comment?(issueKey, text) } } — writes always go
+// through transact when provided (production), so concurrent instances cannot lose each
+// other's updates. A successful request_increase posts one Jira comment when wired
+// (index.js asApp), fail-soft: a comment failure never fails the tool call.
+const READONLY = new Set(['get_budget', 'spend_report']);
+export async function callTool(name, args, deps, who = 'mcp-agent') {
+  args = args && typeof args === 'object' ? args : {};
   const issueKey = args.issueKey;
   if (!TOOLS.some((t) => t.name === name)) return null;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text({ ok: false, reason: 'issueKey must look like BURN-1' }, true);
-  if (deps.transact && !READONLY.has(name)) return deps.transact(issueKey, async(l)=>({value:await dispatch(name,args,l,deps,who), save:false}));
-  const l = await deps.load(issueKey);
-  return dispatch(name,args,l,deps,who);
+  let out;
+  if (READONLY.has(name)) out = dispatch(name, args, await deps.load(issueKey), who);
+  else if (deps.transact) out = await deps.transact(issueKey, async (l) => ({ value: dispatch(name, args, l, who) }));
+  else {
+    const l = await deps.load(issueKey);
+    const before = JSON.stringify(l);
+    out = dispatch(name, args, l, who);
+    if (JSON.stringify(l) !== before) await deps.save(l); // also persists expiry on a refused op
+  }
+  if (name === 'request_increase' && typeof deps.jira?.comment === 'function') {
+    try {
+      const r = JSON.parse(out.content[0].text);
+      if (r.ok) {
+        await deps.jira.comment(issueKey,
+          `Burnrate: an agent requested a ${fmtUsd(r.request.amountUsd)} AI budget increase for ${issueKey}` +
+          `${r.request.reason ? ` — ${r.request.reason}` : ''}. ` +
+          `Spent ${fmtUsd(r.spentUsd)} of ${fmtUsd(r.budgetUsd)}. A human can approve, partially approve, or reject it in the Burnrate panel/dashboard.`);
+      }
+    } catch { /* comment is best-effort */ }
+  }
+  return out;
 }
-const READONLY=new Set(['get_budget','spend_report']);
-async function dispatch(name,args,l,deps,who){
+
+// Pure mutation/read on an already-loaded ledger. Never saves: the caller owns persistence.
+function dispatch(name, args, l, who) {
   switch (name) {
     case 'get_budget':
       return text(summary(l));
     case 'spend_report':
-      return text({ ...summary(l), events: (l.events || []).slice(-20), increaseRequests: l.increaseRequests || [] });
+      return text({ ...summary(l), forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
     case 'reserve_budget': {
       const out = reserve(l, args.amountUsd, who);
-      if (out.ok) await deps.save(l);
       return text(out, !out.ok);
     }
     case 'release_budget': {
       const out = release(l, args.reservationId, who);
-      if (out.ok) await deps.save(l);
       return text(out, !out.ok);
     }
     case 'request_increase': {
       const out = requestIncrease(l, args.amountUsd, args.reason || '', who);
-      if (out.ok) await deps.save(l);
       return text(out, !out.ok);
     }
     default:
@@ -95,7 +116,9 @@ export async function handleRpc(msg, deps) {
     case 'tools/list':
       return ok(msg.id, { tools: TOOLS });
     case 'tools/call': {
-      const result = await callTool(msg.params?.name, msg.params?.arguments || {}, deps);
+      let result;
+      try { result = await callTool(msg.params?.name, msg.params?.arguments || {}, deps); }
+      catch (e) { return err(msg.id, -32603, `Burnrate could not complete the call (${String(e?.message || e)}). Nothing was written; retry.`); }
       if (!result) return err(msg.id, -32602, `Unknown tool: ${msg.params?.name}`);
       return ok(msg.id, result);
     }
