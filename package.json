@@ -11,7 +11,7 @@
   "name": "burnrate",
   "private": true,
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js test/*.test.mjs",
     "build:ui": "npm --prefix static run build",
     "harness": "node scripts/local-harness.mjs"
   },

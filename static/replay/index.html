@@ -178,7 +178,7 @@ footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--m
     BURN-1 spent $2.37 of $2.00 (remaining −$0.37, OVER, +$1.00 increase pending a human);
     BURN-2 spent $1.84 of $5.00 (remaining $3.16, within);
     BURN-3 spent $0.62 of $1.00 (remaining $0.38, within).
-    After approval BURN-3's budget is $7.00 with $1.37 remaining.</p>
+    After approval BURN-1's budget is $3.00 with $0.63 remaining.</p>
   </noscript>
 
   <section class="sec">
@@ -191,8 +191,8 @@ footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--m
     over budget, and the Claude Code PreToolUse hook (<code>hooks/burnrate-hook.mjs</code>) denies tool calls
     before more money is spent. The agent can still call <code>get-budget</code> and
     <code>request-increase</code> — asking is allowed, approving is not. There is no approve tool.</p>
-    <p><b>Step 6 is the human.</b> A person with Edit Issues clicks Approve in the Burnrate panel, the budget
-    rises to $7.00, and work — and Done — unblock. That click is the only way the number moves.</p>
+    <p><b>Step 6 is the human.</b> A person (not the requester) clicks Approve in the Burnrate panel, the budget
+    rises to $3.00, and work — and Done — unblock. That click is the only way the number moves.</p>
     <h2 style="margin-top:32px">Reproduce it on your own site</h2>
     <pre>export BURNRATE_MCP_URL="&lt;fallback MCP webtrigger URL from the Setup tab&gt;"
 export BURNRATE_INGEST_URL="&lt;OTel ingest webtrigger URL from the Setup tab&gt;"
@@ -213,15 +213,15 @@ node scripts/seed-sample.mjs --dry-run  # print the plan first, touch nothing</p
 'use strict';
 // SAMPLE scenario, identical to scripts/seed-sample.mjs. Recorded replay: no network, no live data.
 var ISSUES = [
-  { key: 'BURN-1', title: 'Refactor the export pipeline (sample)', requests: 6, finalTokens: 783600 },
-  { key: 'BURN-2', title: 'Migrate auth to passkeys (sample)', requests: 7, finalTokens: 1541080 },
-  { key: 'BURN-3', title: 'Rewrite the search indexer (sample)', requests: 7, finalTokens: 1838195 }
+  { key: 'BURN-1', title: 'Refactor the export pipeline (sample)', requests: 6, finalTokens: 773805 },
+  { key: 'BURN-2', title: 'Migrate auth to passkeys (sample)', requests: 6, finalTokens: 600760 },
+  { key: 'BURN-3', title: 'Rewrite the search indexer (sample)', requests: 3, finalTokens: 202430 }
 ];
 // spent / reserved / budget per issue, per step.
 var STEPS = [
   {
     title: '1. A human sets the budgets',
-    desc: 'Budgets are set in the Burnrate panel: BURN-1 $2.00, BURN-2 $5.00, BURN-3 $1.00. Only a person with Edit Issues can set or raise a budget — no agent tool can.',
+    desc: 'Budgets are set in the Burnrate panel: BURN-1 $2.00, BURN-2 $5.00, BURN-3 $1.00. Only a person can set a budget (raising one needs project admin) — no agent tool can.',
     spent: [0, 0, 0], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
     log: ['<span class="dim">panel</span>  BURN-1 budget set to $2.00 by a human',
           '<span class="dim">panel</span>  BURN-2 budget set to $5.00 by a human',
@@ -230,11 +230,11 @@ var STEPS = [
   {
     title: '2. Real spend lands on the ticket',
     desc: 'Claude Code exports OpenTelemetry; every api_request event carries its cost_usd and request_id, so retries never double count. The ledger on each issue climbs.',
-    spent: [0.93, 0.71, 0.25], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
+    spent: [0.73, 0.55, 0.18], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
     log: ['<span class="dim">otel</span>   claude_code.api_request  BURN-1  $0.31  (sample-req-1)',
-          '<span class="dim">otel</span>   claude_code.api_request  BURN-2  $0.83  (sample-req-5)',
-          '<span class="dim">otel</span>   claude_code.api_request  BURN-3  $0.91  (sample-req-3)',
-          '<span class="dim">ledger</span> BURN-1 spent $0.93 of $2.00 — verdict within']
+          '<span class="dim">otel</span>   claude_code.api_request  BURN-2  $0.24  (sample-req-1)',
+          '<span class="dim">otel</span>   claude_code.api_request  BURN-3  $0.18  (sample-req-1)',
+          '<span class="dim">ledger</span> BURN-1 spent $0.73 of $2.00 — verdict within']
   },
   {
     title: '3. One issue crosses the line',
@@ -243,15 +243,15 @@ var STEPS = [
     log: ['<span class="dim">ledger</span> BURN-1 spent $2.37 / $2.00 — OVER by $0.37',
           '<span class="dim">ledger</span> BURN-2 spent $1.84 / $5.00 — within, $3.16 left',
           '<span class="warn">ledger</span> BURN-3 spent $0.62 / $1.00 — within, $0.38 left',
-          '<span class="deny">validator</span> Done refused for BURN-3: over budget']
+          '<span class="deny">validator</span> Done refused for BURN-1: over budget']
   },
   {
     title: '4. The hook stops the agent',
-    desc: 'Agents reserve before expensive work (BURN-1 holds $0.60, BURN-2 holds $0.25, leaving $0.03). On BURN-3 the PreToolUse hook checks the budget before every tool call and denies — so no more money is spent finding out.',
+    desc: 'On BURN-1 the PreToolUse hook checks the budget before every tool call and denies — so no more money is spent finding out. Spend that landed with no reservation covering it is flagged unreserved on the ledger.',
     spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
-    log: ['<span class="dim">mcp</span>    reserve_budget  BURN-1  $0.60  → remaining $2.00',
-          '<span class="dim">mcp</span>    reserve_budget  BURN-2  $0.25  → remaining $0.03',
-          '<span class="deny">hook</span>   PreToolUse Bash on BURN-3 → permissionDecision: "deny"',
+    log: ['<span class="dim">mcp</span>    get_budget      BURN-1  → verdict "over", unreserved $2.37',
+          '<span class="dim">mcp</span>    get_budget      BURN-2  → verdict "within"',
+          '<span class="deny">hook</span>   PreToolUse Bash on BURN-1 → permissionDecision: "deny"',
           '<span class="dim">hook</span>   "BURN-1 is OVER budget — spent $2.37 of $2.00. Do not retry."',
           '<span class="good">hook</span>   get-budget and request-increase still allowed']
   },
@@ -259,18 +259,18 @@ var STEPS = [
     title: '5. The agent asks; a human decides',
     desc: 'The only move left is request-increase. It creates a pending request on the issue. Agents cannot approve their own increase — there is no approve tool, by design.',
     spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [1, 0, 0],
-    log: ['<span class="dim">mcp</span>    get_budget      BURN-3  → verdict "over"',
-          '<span class="warn">mcp</span>    request_increase BURN-3  +$2.00  [SAMPLE] seeded demo data…',
-          '<span class="dim">panel</span>  pending request on BURN-3, waiting for a human']
+    log: ['<span class="dim">mcp</span>    get_budget      BURN-1  → verdict "over"',
+          '<span class="warn">mcp</span>    request_increase BURN-1  +$1.00  [SAMPLE] seeded demo data…',
+          '<span class="dim">panel</span>  pending request on BURN-1, waiting for a human']
   },
   {
     title: '6. Approved: work resumes',
-    desc: 'A person clicks Approve +$2.00 in the panel. BURN-3\u2019s budget becomes $7.00, $1.37 remains, the hook lets tool calls through again and Done unblocks. Sample scenario ends here — on a real site, the next dollar is real.',
+    desc: 'A person clicks Approve +$1.00 in the panel. BURN-1\u2019s budget becomes $3.00, $0.63 remains, the hook lets tool calls through again and Done unblocks. Sample scenario ends here — on a real site, the next dollar is real.',
     spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [3, 5, 1], pending: [0, 0, 0],
-    log: ['<span class="good">panel</span>  human approved +$2.00 on BURN-3 → budget $7.00',
+    log: ['<span class="good">panel</span>  human approved +$1.00 on BURN-1 → budget $3.00',
           '<span class="dim">ledger</span> BURN-1 spent $2.37 / $3.00 — within, $0.63 left',
-          '<span class="good">hook</span>   PreToolUse on BURN-3 → allowed (no decision, normal prompts apply)',
-          '<span class="good">validator</span> Done allowed for BURN-3']
+          '<span class="good">hook</span>   PreToolUse on BURN-1 → allowed (no decision, normal prompts apply)',
+          '<span class="good">validator</span> Done allowed for BURN-1']
   }
 ];
 

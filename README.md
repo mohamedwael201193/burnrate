@@ -2,11 +2,11 @@
 
 **The agent is stopped by a hook before its next tool call when its Jira issue is over its AI budget.** Sample: a $2.00 budget, $2.37 spent — the Claude Code `PreToolUse` hook checks the issue ledger and blocks the next tool until a person approves more in the Burnrate panel. Real OpenTelemetry cost lands on the ticket, the agent reserves through MCP before expensive work, and a workflow validator also refuses Done while over budget.
 
-> **Honest state:** hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done and Done refusal + human raise + Done pass verified live in Jira 2026-12-21 (budget cut to $0.001, Done refused, human raised budget, Done passed); external MCP tools enabled in Atlassian Admin; install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 72/72 (`npm test`). Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. Still pending: `rovo:mcp` OAuth call.
+> **Honest state:** hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done and Done refusal + human raise + Done pass verified live in Jira 2026-12-21 (budget cut to $0.001, Done refused, human raised budget, Done passed); external MCP tools enabled in Atlassian Admin; install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 80/80 (`npm test`). Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. Still pending: `rovo:mcp` OAuth call.
 
 ## Status
 
-Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; the sample scenario used in these docs is $2.00 budget / $2.37 spent / +$1.00 request), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done, Done refusal + human raise + Done pass verified live in Jira 2026-12-21, hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`), external MCP enabled, install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed, backend tests 72/72, design-redo screens regenerated (16 screens in `.build/screens/`). Pending: live `rovo:mcp` OAuth call, demo video YouTube upload.
+Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; the sample scenario used in these docs is $2.00 budget / $2.37 spent / +$1.00 request), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done, Done refusal + human raise + Done pass verified live in Jira 2026-12-21, hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`), external MCP enabled, install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed, backend tests 80/80, design-redo screens regenerated (16 screens in `.build/screens/`). Pending: live `rovo:mcp` OAuth call, demo video YouTube upload.
 
 "Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
 
@@ -22,7 +22,7 @@ Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real
 | Ingest and MCP fallback fail closed without the correct secret | `src/ingest.js` `checkSecret` | `npm test` | tested locally |
 | Agent tools include no approve tool | `src/mcp.js` `TOOLS`; `manifest.yml` `rovo:mcp` | `npm test` checks the fallback list; the `rovo:mcp` list was read from `manifest.yml` | tested locally |
 | Human approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
-| Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` (72/72) with a stubbed Jira permission answer; budget cut to $0.001 and human raise done in the live panel 2026-12-21 | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` (80/80) with a stubbed Jira permission answer; budget cut to $0.001 and human raise done in the live panel 2026-12-21 | set-budget/raise verified live; approve-request click tested locally |
 | `rovo:mcp` tools check the caller: reads need Browse, writes need Edit Issues; a refusal reveals nothing about the issue | `src/resolvers.js` `runAction` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
 | Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | Live in Jira 2026-12-21: budget $0.001 vs spent $0.0045, Done refused with Burnrate message; budget raised to $5 by human, Done passed | verified live |
 | Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | attached + refusal verified on burnrate.atlassian.net, 2026-12-21 | verified live |
@@ -174,7 +174,7 @@ burnrateRemainingUsd < 0
 | `node scripts/screens.mjs` | Dev-only screenshots of the local recording. Needs playwright-core and Chromium in `$PW_DIR`. | no |
 | `node scripts/otlp-capture.mjs [dir] [port]` | Local OTLP receiver that writes each POST body to a fixture file (default port 4318) | no |
 
-`npm test` runs without `npm ci`. Backend tests: 72/72 passing (2026-12-21).
+`npm test` runs without `npm ci`. Backend tests: 80/80 passing (2026-12-21).
 
 ## Architecture and file map
 
@@ -203,6 +203,13 @@ burnrateRemainingUsd < 0
 **Egress.** `manifest.yml` declares no `permissions.external`, so the app makes no outbound requests.
 
 **Scopes:** `storage:app`, `read:jira-work` (browse check and titles as the viewing user, and the Edit Issues check), `write:jira-work` (the app writes the `burnrate` issue property).
+
+
+## Hook setup (Claude Code)
+
+Copy `.claude/settings.example.json` to `.claude/settings.json`, set `BURNRATE_MCP_URL` (fallback MCP webtrigger URL from the Setup tab — the hook uses the fallback endpoint with the shared secret, not `rovo:mcp`), `BURNRATE_SECRET`, and `BURNRATE_ISSUE`. The hook is fail-closed by default (`BURNRATE_FAIL_CLOSED=true`): if the budget cannot be checked, tool calls are denied; set it to `false` to fail open. It denies at spent ≥ budget; `get-budget`/`request-increase` always pass; it never auto-approves.
+
+Spend that lands with no open reservation covering it is flagged: per-event `unreservedUsd`, ledger total `unreservedUsd`/`unreservedSpend` in summaries and CSV export, shown in the activity feed. Raising an existing budget needs project admin; an increase approver must differ from the requester. The Done validator fails open if Burnrate itself errors, so an app outage cannot freeze Jira. Rogue-agent drill: `node scripts/rogue-agent-drill.mjs` (also in `npm test`).
 
 ## Limitations
 
