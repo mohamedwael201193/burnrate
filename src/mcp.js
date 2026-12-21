@@ -105,7 +105,8 @@ export async function handleMcpBody(bodyText, deps) {
   let parsed;
   try { parsed = JSON.parse(bodyText || ''); } catch { return { status: 400, body: err(null, -32700, 'Parse error') }; }
   if (Array.isArray(parsed)) {
-    const out = (await Promise.all(parsed.map((m) => handleRpc(m, deps)))).filter(Boolean);
+    const out = []; // sequential: two writes to one issue in a batch must not race on load/save
+    for (const m of parsed) { const r = await handleRpc(m, deps); if (r) out.push(r); }
     return out.length ? { status: 200, body: out } : { status: 202, body: null };
   }
   const res = await handleRpc(parsed, deps);

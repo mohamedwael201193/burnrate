@@ -1,9 +1,9 @@
-import api, { route } from '@forge/api';
-import { kvs } from '@forge/kvs';
+import api, { route, webTrigger, getAppContext } from '@forge/api';
+import { kvs, WhereConditions } from '@forge/kvs';
 import Resolver from '@forge/resolver';
-import { emptyLedger, approveIncrease, summary, verdict } from './budget.js';
+import { emptyLedger, summary } from './budget.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
-import { callTool } from './mcp.js';
+import { resolverFns, runAction, validate as validateTransition } from './resolvers.js';
 
 const key = (issueKey) => `ledger:${issueKey}`;
 
@@ -15,72 +15,82 @@ const deps = {
   },
   async save(ledger) {
     await kvs.set(key(ledger.issueKey), ledger);
-    // Mirror the verdict to an issue property so it is visible/auditable in Jira.
+    // Mirror the verdict to the `burnrate` issue property: auditable in Jira and JQL-searchable (jira:entityProperty).
     try {
-      await api.asApp().requestJira(route`/rest/api/3/issue/${ledger.issueKey}/properties/burnrate`, {
+      const res = await api.asApp().requestJira(route`/rest/api/3/issue/${ledger.issueKey}/properties/burnrate`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(summary(ledger)),
       });
+      if (!res.ok) console.log('issue property mirror failed, HTTP', res.status); // requestJira does not throw on 4xx/5xx
     } catch (e) {
       console.log('issue property mirror failed', String(e));
     }
   },
 };
 
+// Does the calling Jira user hold `permission` on the issue? Non-2xx -> false (fail closed).
+async function hasPermission(issueKey, permission) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?issueKey=${issueKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return false;
+  return (await res.json())?.permissions?.[permission]?.havePermission === true;
+}
+
+// Dashboard/resolver deps: all ledgers (cursor paged) and Jira calls made AS THE CALLING USER.
+const resolverDeps = {
+  ...deps,
+  async listLedgers() {
+    const out = [];
+    let cursor;
+    do {
+      let q = kvs.query().where('key', WhereConditions.beginsWith('ledger:')).limit(100);
+      if (cursor) q = q.cursor(cursor);
+      const page = await q.getMany();
+      for (const r of page.results) if (r.value) out.push(r.value);
+      cursor = page.nextCursor;
+    } while (cursor && out.length < 1000);
+    return out;
+  },
+  jira: {
+    // Only issues the user can browse come back; anything else is simply absent. Errors throw (caller fails closed).
+    async bulkFetch(keys) {
+      const res = await api.asUser().requestJira(route`/rest/api/3/issue/bulkfetch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ issueIdsOrKeys: keys, fields: ['summary', 'status'] }),
+      });
+      if (!res.ok) throw new Error(`Jira bulkfetch returned HTTP ${res.status}`);
+      const data = await res.json();
+      return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary, status: i.fields?.status?.name }));
+    },
+    canEdit: (issueKey) => hasPermission(issueKey, 'EDIT_ISSUES'),
+    canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
+  },
+  connect: { webTriggerUrl: (k) => webTrigger.getUrl(k), appId: () => getAppContext().appAri.appId },
+};
+
 // Shared secret: `forge variables set --encrypt BURNRATE_SECRET <value> -e <env>`.
 const secret = () => process.env.BURNRATE_SECRET;
 
-// --- Webtrigger 1: Claude Code OTel exporter POSTs OTLP http/json metrics here.
+// --- Webtrigger 1: Claude Code OTel exporter POSTs OTLP http/json here.
 export const ingest = (request) => handleIngest(request, deps, secret());
 
 // --- Webtrigger 2: MCP Streamable-HTTP (stateless JSON-RPC) for `claude mcp add --transport http`.
+// No Jira user here: this path is authorised by the shared secret only (per-issue Jira permissions cannot apply).
 export const mcp = (request) => handleMcpRequest(request, deps, secret());
 
 // --- rovo:mcp actions (Rovo/Atlassian MCP path; same tool logic).
-const viaAction = (name, who = 'rovo-mcp') => async (payload) => {
-  const out = await callTool(name, payload, deps, who);
-  return JSON.parse(out.content[0].text);
-};
+// Calling Jira user must pass Browse (reads) / Edit (writes) on the issue; see runAction.
+const viaAction = (name, who = 'rovo-mcp') => (payload) => runAction(name, payload, resolverDeps, who);
 export const getBudget = viaAction('get_budget');
 export const reserveBudget = viaAction('reserve_budget');
 export const releaseBudget = viaAction('release_budget');
 export const requestIncreaseAction = viaAction('request_increase');
 export const spendReport = viaAction('spend_report');
 
-// --- Workflow validator: refuse the transition while the issue is over budget.
-export async function validate(args) {
-  const issueKey = args?.issue?.key;
-  if (!issueKey) return { result: true };
-  const ledger = await deps.load(issueKey);
-  if (verdict(ledger) === 'over') {
-    return {
-      result: false,
-      errorMessage: `Burnrate: ${issueKey} has spent $${ledger.spentUsd.toFixed(2)} of its $${ledger.budgetUsd.toFixed(2)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`,
-    };
-  }
-  return { result: true };
-}
+export const validate = (args) => validateTransition(args, deps);
 
-// --- Issue panel resolver (minimal; the final UI is built separately).
+// --- Resolver shared by the issue panel and the dashboard (Custom UI).
 const resolver = new Resolver();
-resolver.define('getLedger', async ({ context }) => {
-  const l = await deps.load(context?.extension?.issue?.key);
-  return { ...summary(l), events: (l.events || []).slice(-10), increaseRequests: l.increaseRequests || [] };
-});
-resolver.define('setBudget', async ({ payload, context }) => {
-  const l = await deps.load(context?.extension?.issue?.key);
-  const v = Number(payload.budgetUsd);
-  if (!Number.isFinite(v) || v < 0) return { ok: false, reason: 'budget must be >= 0', ...summary(l) };
-  l.budgetUsd = v;
-  await deps.save(l);
-  return summary(l);
-});
-// Human-only: the approver is the Jira user clicking in the panel. Not reachable from MCP/webtrigger.
-resolver.define('approve', async ({ payload, context }) => {
-  const l = await deps.load(context?.extension?.issue?.key);
-  const out = approveIncrease(l, payload.id, context?.accountId || 'human');
-  if (out.ok) await deps.save(l);
-  return out;
-});
+for (const [name, fn] of Object.entries(resolverFns)) resolver.define(name, (req) => fn(req, resolverDeps));
 export const panelResolver = resolver.getDefinitions();

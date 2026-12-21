@@ -1,11 +1,37 @@
 modules:
   jira:issuePanel:
     - key: burnrate-panel
-      resource: main
+      resource: panel-ui
       resolver:
         function: panelResolver
       title: Burnrate
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:globalPage:
+    - key: burnrate-dashboard
+      resource: dashboard-ui
+      resolver:
+        function: panelResolver
+      title: Burnrate+
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:entityProperty:
+    # Index the `burnrate` issue property (written by the app on every ledger change) so JQL can search it,
+    # e.g. burnrateVerdict = over, burnrateSpentUsd > 1, burnrateRemainingUsd < 0.
+    - key: burnrate-property
+      entityType: issue
+      propertyKey: burnrate
+      values:
+        - path: verdict
+          type: string
+          searchAlias: burnrateVerdict
+        - path: spentUsd
+          type: number
+          searchAlias: burnrateSpentUsd
+        - path: remainingUsd
+          type: number
+          searchAlias: burnrateRemainingUsd
+        - path: budgetUsd
+          type: number
+          searchAlias: burnrateBudgetUsd
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
@@ -130,14 +156,17 @@ modules:
     - key: panelResolver
       handler: index.panelResolver
 resources:
-  - key: main
-    path: src/frontend/index.jsx
+  - key: panel-ui
+    path: static/issue-panel/dist
+  - key: dashboard-ui
+    path: static/dashboard/dist
 permissions:
+  # storage:app: KVS ledgers. read:jira-work: asUser bulkfetch (visibility filter, titles) and mypermissions (EDIT_ISSUES check).
+  # write:jira-work: asApp PUT of the `burnrate` issue property. manage:jira-configuration was dropped: nothing needs it.
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
-    - manage:jira-configuration
 app:
   runtime:
     name: nodejs24.x
@@ -146,4 +175,7 @@ app:
   rovo:
     tag: burnrate
     description: Per-issue AI spend budgets for Jira
-    keywords: ai budget spend finops
+    keywords:
+      - ai-budget
+      - ai-spend
+      - finops

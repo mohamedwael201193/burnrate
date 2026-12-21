@@ -1,11 +1,31 @@
 // Pure budget logic — no Forge imports, unit-tested locally (npm test).
 export const DEFAULT_BUDGET_USD = 5;
-const MAX_EVENTS = 50;
+const MAX_EVENTS = 200;
 const MAX_SEEN = 300;
 const MAX_REQ = 400;
 const MAX_SESSIONS = 40;
 const round = (n) => Math.round(n * 1e8) / 1e8;
 const now = () => new Date().toISOString();
+
+// Shared money formatter: 2 decimals from $1 up, up to 4 below $1 (trailing zeros trimmed to 2), so sub-cent budgets stay readable.
+export function fmtUsd(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '$?';
+  const sign = v < 0 ? '-' : '';
+  const a = Math.abs(v);
+  if (a >= 1 || a === 0) return `${sign}$${a.toFixed(2)}`;
+  const t = a.toFixed(4);
+  if (Number(t) === 0) return `${sign}<$0.0001`;
+  return `${sign}$${t.replace(/(\.\d\d)0+$/, '$1').replace(/(\.\d\d\d)0$/, '$1')}`;
+}
+
+// Monotonic id counter stored on the ledger (old ledgers without one resume from the highest id still present).
+function nextId(l, prefix, list) {
+  const k = `${prefix}Seq`;
+  if (!Number.isInteger(l[k])) l[k] = Math.max(0, ...(list || []).map((x) => Number(String(x.id).split('-')[1]) || 0));
+  l[k] += 1;
+  return `${prefix}-${l[k]}`;
+}
 
 export function emptyLedger(issueKey, budgetUsd = DEFAULT_BUDGET_USD) {
   return {
@@ -20,6 +40,8 @@ export function emptyLedger(issueKey, budgetUsd = DEFAULT_BUDGET_USD) {
     seen: [], // recent datapoint ids → exporter retries never double count
     events: [],
     increaseRequests: [],
+    resSeq: 0, // monotonic counters for res-N / inc-N ids
+    incSeq: 0,
     updatedAt: null,
   };
 }
@@ -67,7 +89,7 @@ function consumeReservations(l, usd) {
 // points: output of parseOtlpMetrics(...).points for ONE issue.
 // delta: value is added. cumulative: only growth over the per-(session,metric,type) high-water mark is added.
 export function applyPoints(l, points, at = now()) {
-  let dUsd = 0, dTok = 0, dups = 0, skipped = 0;
+  let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null;
   l.reqSeen = l.reqSeen || [];
   for (const p of points) {
     const s = (l.sessions[p.sessionId] = l.sessions[p.sessionId] || { costUsd: 0, tokens: 0, model: null, at, src: p.source || 'metrics' });
@@ -79,6 +101,8 @@ export function applyPoints(l, points, at = now()) {
       l.reqSeen = [...l.reqSeen, p.requestId].slice(-MAX_REQ);
       incUsd = Math.max(0, p.costUsd);
       incTok = Math.max(0, p.tokens);
+      // One spend event per api_request (exact, with request id).
+      if (incUsd > 0 || incTok > 0) pushEvent(l, { at, kind: 'spend', requestId: p.requestId, model: p.model || null, deltaUsd: round(incUsd), deltaTokens: incTok, spentUsd: round(l.spentUsd + dUsd + incUsd) });
     } else {
       const id = [p.sessionId, p.metric, p.type, p.startNano, p.timeNano, p.value].join('|');
       if (p.timeNano && (l.seen || []).includes(id)) { dups++; continue; }
@@ -92,7 +116,8 @@ export function applyPoints(l, points, at = now()) {
         inc = Math.max(0, p.value);
       }
       if (p.timeNano) l.seen = [...(l.seen || []), id].slice(-MAX_SEEN);
-      if (p.metric === 'cost') incUsd = inc; else incTok = inc;
+      if (p.metric === 'cost') { incUsd = inc; mUsd += inc; } else { incTok = inc; mTok += inc; }
+      if (p.model && !mModel) mModel = p.model;
     }
     if (p.model) s.model = p.model;
     s.at = at;
@@ -108,18 +133,22 @@ export function applyPoints(l, points, at = now()) {
   l.tokens += dTok;
   l.updatedAt = at;
   if (dUsd > 0) consumeReservations(l, dUsd);
-  if (dUsd > 0 || dTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: dUsd, deltaTokens: dTok, spentUsd: l.spentUsd, model: points.find((p) => p.model)?.model || null });
+  // Metrics carry no per-request identity: one aggregated event per batch.
+  if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
   return { deltaUsd: dUsd, deltaTokens: dTok, duplicates: dups, skippedOtherSource: skipped };
 }
 
+// Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
+const toAmount = (x) => (typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN);
+
 export function reserve(l, amountUsd, who = 'agent') {
-  const amount = Number(amountUsd);
+  const amount = toAmount(amountUsd);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
   const free = l.budgetUsd - l.spentUsd - reservedUsd(l);
   if (amount > free + 1e-9) {
-    return { ok: false, reason: `requested $${amount.toFixed(2)} but only $${Math.max(0, free).toFixed(2)} is unreserved. Do not spend; call request_increase and wait for a human to approve.`, ...summary(l) };
+    return { ok: false, reason: `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved. Do not spend; call request_increase and wait for a human to approve.`, ...summary(l) };
   }
-  const r = { id: `res-${(l.reservations || []).length + 1}`, amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now() };
+  const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now() };
   l.reservations = [...(l.reservations || []), r].slice(-100);
   l.updatedAt = r.at;
   pushEvent(l, { at: r.at, kind: 'reserve', who, amountUsd: amount, id: r.id });
@@ -138,13 +167,23 @@ export function release(l, id, who = 'agent') {
 }
 
 export function requestIncrease(l, amountUsd, reason = '', who = 'agent') {
-  const amount = Number(amountUsd);
+  const amount = toAmount(amountUsd);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
-  const req = { id: `inc-${(l.increaseRequests || []).length + 1}`, amountUsd: amount, reason: String(reason).slice(0, 500), who, status: 'pending', at: now() };
+  const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: String(reason).slice(0, 500), who, status: 'pending', at: now() };
   l.increaseRequests = [...(l.increaseRequests || []), req].slice(-50);
   pushEvent(l, { at: req.at, kind: 'increase-request', who, amountUsd: amount, id: req.id });
   l.updatedAt = req.at;
   return { ok: true, request: req, note: 'A human approves this in the Burnrate panel on the issue. Agents cannot approve their own increase.', ...summary(l) };
+}
+
+// Human-only: set the budget and record who did it (wired to the panel resolver, not MCP).
+export function setBudget(l, budgetUsd, who = 'human') {
+  const v = toAmount(budgetUsd);
+  if (!Number.isFinite(v) || v < 0) return { ok: false, reason: 'budget must be a number >= 0', ...summary(l) };
+  l.budgetUsd = round(v);
+  l.updatedAt = now();
+  pushEvent(l, { at: l.updatedAt, kind: 'budget', who, amountUsd: l.budgetUsd });
+  return { ok: true, ...summary(l) };
 }
 
 // Human-only path: wired to the issue panel resolver, deliberately NOT exposed over MCP.
