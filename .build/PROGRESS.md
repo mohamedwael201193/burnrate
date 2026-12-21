@@ -1,0 +1,31 @@
+# Burnrate+ build progress
+
+## 2026-12-21 ~20:45 EET — supervisor (Opus 5.5 Medium) launch
+- Brief read. Env keys present: GITHUB_REPO, GITHUB_TOKEN, RENDER_API_KEY, VERCEL_TOKEN, VERCEL_TOKEN_2. **No Atlassian/Forge token** → `forge login` blocked until owner adds FORGE_EMAIL + FORGE_API_TOKEN.
+- forge CLI not installed globally; node v24, gh authed (mohamedwael201193). RAM ~0 GB free → max 2 agents in parallel.
+
+### Scaffold review (7 files) — verdict: KEEP core logic, FIX, DISCARD sample + UI
+Keep: src/budget.js (ledger/reserve/increase/approve), src/otel.js (OTLP parse), src/index.js (webtrigger/actions/validator wiring), test/budget.test.js, manifest skeleton.
+Fix:
+1. OTel temporality bug: Claude Code exports metrics with DELTA temporality by default; scaffold's per-session high-water-mark drops every delta smaller than the previous one. Must honour `aggregationTemporality` (1=delta add, 2=cumulative high-water) and key per session+metric type.
+2. Webtrigger path: Claude Code appends `/v1/metrics` to OTEL_EXPORTER_OTLP_ENDPOINT → collides with scaffold's userPath=issue-key. Use OTEL_EXPORTER_OTLP_METRICS_ENDPOINT (full URL) + issue via OTEL_RESOURCE_ATTRIBUTES=burnrate.issue=KEY; add shared-secret header check.
+3. `rovo:mcp` module existence/shape unverified → verify live; build a webtrigger-hosted Streamable-HTTP MCP endpoint as guaranteed path for Claude Code.
+4. Validator return shape / company-managed workflow requirement → verify live docs.
+Discard: `seedSample` (brief: NO mock data anywhere); UI Kit panel (can't carry the design spec → Custom UI later).
+
+### Agents launched
+- A: Haiku High — corpus + rules + design digest → .build/DIGEST.md
+- B: Sonnet Medium — kill-gate prep: live doc verification, scaffold fixes, real Claude Code OTLP capture locally, tests, git/GitHub repo.
+
+## ~21:05 EET — reader done (DIGEST.md, 34/34 named items)
+- MCP bonus = `rovo:mcp` Forge module ONLY (webtrigger MCP doesn't count) → builder redirected; endpoint https://mcp.atlassian.com/forge/<appId>, admin toggle + OAuth.
+- Kill gate = 4 items: (a) real OTel POST parsed, (b) KVS + issue property written, (c) validator refuses Done (company-managed), (d) claude mcp add + live tool call. (a)-(c) fail → pivot Q-Day; only (d) fail → drop MCP claim.
+- Ingest primary = OTel log events `claude_code.api_request` (cost_usd, request_id dedupe); metrics secondary → builder told.
+- Design: dark ground #101010 + coal texture, surface #1D1D20, hairline ~#333, accent #F96808 (one glowing primary per view), info #2078DA. Custom UI needed for glow/hairline. Palette = recommendation pending owner eyes.
+- Hold order "استني متبداش" in brief predates the launch prompt; launch prompt = release.
+
+## 2026-12-21 ~21:50 EET — builder (Sonnet) core pass
+- T1 VERIFIED: see .build/VERIFIED.md (validator form+return, webtrigger userPath/dynamic response, rovo:mcp real+Preview, OTel delta default). Unverified: webtrigger size limits (page 404), REST attach of Forge validator (not documented; forum shows failures), exact `nodejs24.x` manifest string (docs say Node 22/24/26 supported).
+- T2 REAL CAPTURE done with claude 2.1.353 on this VM: metrics (delta, aggregationTemporality 1) AND logs (`claude_code.api_request` with cost_usd/request_id). Fixtures test/fixtures/otlp-real-*.json (PII attrs redacted; originals gitignored in .build/raw*).
+- T3 DONE: temporality-aware metrics accumulation; logs path with request_id dedupe (primary); one source per session (no double count); shared-secret (BURNRATE_SECRET env var, fail-closed); issue key from jira.issue/burnrate.issue/userPath; reservations consumed FIFO by real spend + release; seedSample removed; webtrigger MCP backup (src/mcp.js) + rovo:mcp with 5 tools incl. release-budget. `npm test`: 13/13 pass.
+- T4 BLOCKED on owner: `forge whoami` → NOT_LOGGED_IN; env file has 0 FORGE_* keys. Owner: create API token at https://id.atlassian.com/manage-profile/security/api-tokens (account owning burnrate.atlassian.net), add `FORGE_EMAIL=` and `FORGE_API_TOKEN=` to the env file. Also an admin click (enable external MCP tools) + OAuth consent. Sequence: .build/KILLGATE.md. Note ~/.config/@forge EPERM on this VM → use XDG_CONFIG_HOME=/var/tmp/forgecfg.
