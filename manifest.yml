@@ -1,0 +1,149 @@
+modules:
+  jira:issuePanel:
+    - key: burnrate-panel
+      resource: main
+      resolver:
+        function: panelResolver
+      title: Burnrate
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:workflowValidator:
+    - key: burnrate-validator
+      name: Burnrate budget validator
+      description: Refuses the transition while the issue is over its AI budget.
+      function: validate
+      projectTypes:
+        - company-managed
+        - team-managed
+  webtrigger:
+    - key: otel-ingest
+      function: ingest
+      urlFormat: v2
+      response:
+        type: dynamic
+    - key: mcp-endpoint
+      function: mcp
+      urlFormat: v2
+      response:
+        type: dynamic
+  rovo:mcp:
+    - key: burnrate-mcp
+      name: Burnrate MCP
+      tools:
+        - get-budget
+        - reserve-budget
+        - release-budget
+        - request-increase
+        - spend-report
+  action:
+    - key: get-budget
+      name: Get AI budget
+      function: getBudget
+      actionVerb: GET
+      description: Get the AI spend budget, spent, reserved and remaining amounts for a Jira issue. Call this before starting expensive agent work.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
+    - key: reserve-budget
+      name: Reserve AI budget
+      function: reserveBudget
+      actionVerb: CREATE
+      description: Reserve part of an issue AI budget before spending it. Refused when the amount exceeds the unreserved remainder.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
+        amountUsd:
+          title: Amount USD
+          type: number
+          required: true
+          description: Amount in USD to reserve
+    - key: release-budget
+      name: Release AI budget reservation
+      function: releaseBudget
+      actionVerb: UPDATE
+      description: Release the unused part of an AI budget reservation made earlier with reserve-budget.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
+        reservationId:
+          title: Reservation id
+          type: string
+          required: true
+          description: Reservation id returned by reserve-budget, for example res-1
+    - key: request-increase
+      name: Request budget increase
+      function: requestIncreaseAction
+      actionVerb: CREATE
+      description: Ask a human to increase an issue AI budget. Agents cannot approve their own increase.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
+        amountUsd:
+          title: Amount USD
+          type: number
+          required: true
+          description: Additional USD requested
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Why the extra budget is needed
+    - key: spend-report
+      name: AI spend report
+      function: spendReport
+      actionVerb: GET
+      description: Full AI spend report for a Jira issue including recent spend events and increase requests.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
+  function:
+    - key: ingest
+      handler: index.ingest
+    - key: mcp
+      handler: index.mcp
+    - key: getBudget
+      handler: index.getBudget
+    - key: reserveBudget
+      handler: index.reserveBudget
+    - key: releaseBudget
+      handler: index.releaseBudget
+    - key: requestIncreaseAction
+      handler: index.requestIncreaseAction
+    - key: spendReport
+      handler: index.spendReport
+    - key: validate
+      handler: index.validate
+    - key: panelResolver
+      handler: index.panelResolver
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  rovo:
+    tag: burnrate
+    description: Per-issue AI spend budgets for Jira
+    keywords: ai budget spend finops
