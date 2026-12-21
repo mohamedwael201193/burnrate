@@ -1,0 +1,1329 @@
+{
+ "resourceLogs": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "jira.issue",
+      "value": {
+       "stringValue": "BURN-1"
+      }
+     },
+     {
+      "key": "host.arch",
+      "value": {
+       "stringValue": "amd64"
+      }
+     },
+     {
+      "key": "os.type",
+      "value": {
+       "stringValue": "linux"
+      }
+     },
+     {
+      "key": "os.version",
+      "value": {
+       "stringValue": "7.0.0-58-generic"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "claude-code"
+      }
+     },
+     {
+      "key": "service.version",
+      "value": {
+       "stringValue": "2.1.353"
+      }
+     }
+    ],
+    "droppedAttributesCount": 0
+   },
+   "scopeLogs": [
+    {
+     "scope": {
+      "name": "com.anthropic.claude_code.events",
+      "version": "2.1.353"
+     },
+     "logRecords": [
+      {
+       "timeUnixNano": "1797878526110000000",
+       "observedTimeUnixNano": "1797878526110000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.110Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 10
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "3952"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526141000000",
+       "observedTimeUnixNano": "1797878526141000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.141Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 11
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4012"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526512000000",
+       "observedTimeUnixNano": "1797878526512000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.512Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 12
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4377"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526515000000",
+       "observedTimeUnixNano": "1797878526515000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.515Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 13
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4380"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526517000000",
+       "observedTimeUnixNano": "1797878526517000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.517Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 14
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4381"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526783000000",
+       "observedTimeUnixNano": "1797878526783000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.783Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 15
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4648"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878526891000000",
+       "observedTimeUnixNano": "1797878526891000000",
+       "body": {
+        "stringValue": "claude_code.mcp_server_connection"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "mcp_server_connection"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:06.891Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 16
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "status",
+         "value": {
+          "stringValue": "connected"
+         }
+        },
+        {
+         "key": "transport_type",
+         "value": {
+          "stringValue": "claudeai-proxy"
+         }
+        },
+        {
+         "key": "server_scope",
+         "value": {
+          "stringValue": "claudeai"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "stringValue": "4754"
+         }
+        },
+        {
+         "key": "is_plugin",
+         "value": {
+          "boolValue": false
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878527235000000",
+       "observedTimeUnixNano": "1797878527235000000",
+       "body": {
+        "stringValue": "claude_code.api_request"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "api_request"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:07.234Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 17
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "model",
+         "value": {
+          "stringValue": "claude-haiku-5-5"
+         }
+        },
+        {
+         "key": "input_tokens",
+         "value": {
+          "intValue": 2
+         }
+        },
+        {
+         "key": "output_tokens",
+         "value": {
+          "intValue": 4
+         }
+        },
+        {
+         "key": "cache_read_tokens",
+         "value": {
+          "intValue": 21419
+         }
+        },
+        {
+         "key": "cache_creation_tokens",
+         "value": {
+          "intValue": 0
+         }
+        },
+        {
+         "key": "cache_creation_5m_tokens",
+         "value": {
+          "intValue": 0
+         }
+        },
+        {
+         "key": "cache_creation_1h_tokens",
+         "value": {
+          "intValue": 0
+         }
+        },
+        {
+         "key": "cost_usd",
+         "value": {
+          "doubleValue": 0.00021639
+         }
+        },
+        {
+         "key": "cost_usd_micros",
+         "value": {
+          "intValue": 216
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "intValue": 4716
+         }
+        },
+        {
+         "key": "ttft_ms",
+         "value": {
+          "intValue": 4705
+         }
+        },
+        {
+         "key": "request_id",
+         "value": {
+          "stringValue": "req_011CiFMyGGz9bVAG55DVnGJt"
+         }
+        },
+        {
+         "key": "client_request_id",
+         "value": {
+          "stringValue": "7d030f3b-337b-4eda-9147-5c4aced8d4fe"
+         }
+        },
+        {
+         "key": "context_window_size",
+         "value": {
+          "intValue": 1000000
+         }
+        },
+        {
+         "key": "speed",
+         "value": {
+          "stringValue": "normal"
+         }
+        },
+        {
+         "key": "query_source",
+         "value": {
+          "stringValue": "sdk"
+         }
+        },
+        {
+         "key": "effort",
+         "value": {
+          "stringValue": "medium"
+         }
+        },
+        {
+         "key": "cache_outcome",
+         "value": {
+          "stringValue": "cold"
+         }
+        },
+        {
+         "key": "cache_ttl",
+         "value": {
+          "stringValue": "1h"
+         }
+        },
+        {
+         "key": "canonical_model",
+         "value": {
+          "stringValue": "claude-haiku-5-5"
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      },
+      {
+       "timeUnixNano": "1797878527239000000",
+       "observedTimeUnixNano": "1797878527239000000",
+       "body": {
+        "stringValue": "claude_code.assistant_response"
+       },
+       "attributes": [
+        {
+         "key": "jira.issue",
+         "value": {
+          "stringValue": "BURN-1"
+         }
+        },
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "7e588cea-0515-4280-884c-f0adfc84a813"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "REDACTED"
+         }
+        },
+        {
+         "key": "anthropic.provider",
+         "value": {
+          "stringValue": "firstParty"
+         }
+        },
+        {
+         "key": "anthropic.custom_base_url",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "anthropic.plan",
+         "value": {
+          "stringValue": "pro"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "assistant_response"
+         }
+        },
+        {
+         "key": "event.timestamp",
+         "value": {
+          "stringValue": "2026-12-21T18:42:07.239Z"
+         }
+        },
+        {
+         "key": "event.sequence",
+         "value": {
+          "intValue": 18
+         }
+        },
+        {
+         "key": "prompt.id",
+         "value": {
+          "stringValue": "463d8079-9255-4dcf-9db5-00519e593cbe"
+         }
+        },
+        {
+         "key": "response_length",
+         "value": {
+          "intValue": 2
+         }
+        },
+        {
+         "key": "response",
+         "value": {
+          "stringValue": "<REDACTED>"
+         }
+        },
+        {
+         "key": "request_id",
+         "value": {
+          "stringValue": "req_011CiFMyGGz9bVAG55DVnGJt"
+         }
+        },
+        {
+         "key": "message.uuid",
+         "value": {
+          "stringValue": "de8a7b90-ced3-4eb9-bc22-afc71bb2c86d"
+         }
+        },
+        {
+         "key": "model",
+         "value": {
+          "stringValue": "claude-haiku-5-5"
+         }
+        },
+        {
+         "key": "query_source",
+         "value": {
+          "stringValue": "sdk"
+         }
+        },
+        {
+         "key": "canonical_model",
+         "value": {
+          "stringValue": "claude-haiku-5-5"
+         }
+        }
+       ],
+       "droppedAttributesCount": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
