@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Burnrate+ PreToolUse hook for Claude Code: the hard stop the Done validator cannot be.
 // Before every tool call it asks the Burnrate fallback MCP endpoint for the issue budget.
-// While the issue is OVER budget it denies the tool call, so the agent stops spending
-// instead of finishing the work and only then discovering Done is refused.
+// While the issue is OVER budget — or its project is over the project cap reported
+// in the same get_budget summary — it denies the tool call, so the agent stops
+// spending instead of finishing the work and only then discovering Done is refused.
 //
 // The two tools an over-budget agent still needs are always allowed through, unchecked:
 //   get-budget / get_budget            (read the verdict)
@@ -75,12 +76,29 @@ export function parseBudget(rpc) {
     try { candidates.unshift(JSON.parse(text)); } catch { /* not JSON: fall through */ }
   }
   for (const c of candidates) {
-    if (c && typeof c === 'object' && ('verdict' in c || 'spentUsd' in c || 'budgetUsd' in c)) return c;
+    if (c && typeof c === 'object' && ('verdict' in c || 'spentUsd' in c || 'budgetUsd' in c || 'projectCapUsd' in c || 'projectOverCap' in c)) return c;
   }
   return null;
 }
 
-export function isOver(budget) {
+// Project over its cap, from the get_budget project fields: the server's explicit
+// flag, project spend at/past the cap (money gone, same rule as the issue), or
+// committed (spent + reserved) past the cap / negative project remainder.
+// Committed exactly AT the cap is not over: reserved work may still proceed.
+export function isProjectOverCap(budget) {
+  if (!budget) return false;
+  if (budget.projectOverCap === true || budget.projectCommittedOverCap === true) return true;
+  const cap = Number(budget.projectCapUsd);
+  if (!Number.isFinite(cap) || cap < 0) return false;
+  const spent = Number(budget.projectSpentUsd);
+  if (Number.isFinite(spent) && spent >= cap && (spent > 0 || cap === 0)) return true;
+  const committed = Number(budget.projectCommittedUsd);
+  if (Number.isFinite(committed) && committed > cap) return true;
+  const remaining = Number(budget.projectRemainingUsd);
+  return Number.isFinite(remaining) && remaining < 0;
+}
+
+export function isIssueOver(budget) {
   if (!budget) return false;
   if (budget.verdict === 'over') return true;
   const spent = Number(budget.spentUsd);
@@ -91,6 +109,10 @@ export function isOver(budget) {
   if (Number.isFinite(spent) && Number.isFinite(cap) && spent >= cap && cap >= 0 && (spent > 0 || cap === 0)) return true;
   const remaining = Number(budget.remainingUsd);
   return Number.isFinite(remaining) && remaining < 0 && budget.verdict !== 'at-risk';
+}
+
+export function isOver(budget) {
+  return isIssueOver(budget) || isProjectOverCap(budget);
 }
 
 async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
@@ -154,13 +176,33 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
   }
 
   if (isOver(budget)) {
+    const project = isProjectOverCap(budget)
+      ? ` Its project${budget.projectKey ? ` ${budget.projectKey}` : ''} is OVER its project cap`
+        + `${Number.isFinite(Number(budget.projectCapUsd)) ? ` — project spent ${fmt(budget.projectSpentUsd)} of the ${fmt(budget.projectCapUsd)} cap` : ''}`
+        + `${Number.isFinite(Number(budget.projectCommittedUsd)) ? ` (spent + reserved ${fmt(budget.projectCommittedUsd)}` : ''}`
+        + `${Number.isFinite(Number(budget.projectRemainingUsd)) ? `, project remaining ${fmt(budget.projectRemainingUsd)})` : (Number.isFinite(Number(budget.projectCommittedUsd)) ? ')' : '')}.`
+        + ' A project admin must raise the project cap; an issue budget increase alone cannot pass it.'
+      : '';
+    const headline = isIssueOver(budget)
+      ? `${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
+        + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}.`
+      : `${issue} is within its issue budget (spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}), but its project cap is exhausted.`;
     return {
       action: 'deny',
-      reason: `Burnrate budget guard: ${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
-        + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}. `
+      reason: `Burnrate budget guard: ${headline}${project} `
         + 'This tool call is denied so no more money is spent. Do not retry it. '
         + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for more budget, then stop and wait: '
         + 'only a person can approve, in the Burnrate panel on the issue. get-budget stays available.',
+    };
+  }
+
+  // Project cap fully committed (but not over): reserved work may proceed, warn.
+  if (Number.isFinite(Number(budget.projectCapUsd)) && Number.isFinite(Number(budget.projectRemainingUsd)) && Number(budget.projectRemainingUsd) <= 0) {
+    return {
+      action: 'allow',
+      context: `Burnrate: ${issue} is within its issue budget, but its project${budget.projectKey ? ` ${budget.projectKey}` : ''} cap is fully committed — `
+        + `project spent + reserved ${fmt(budget.projectCommittedUsd)} of the ${fmt(budget.projectCapUsd)} cap, project remaining ${fmt(budget.projectRemainingUsd)}. `
+        + 'New reservations will be refused until a project admin raises the cap.',
     };
   }
 

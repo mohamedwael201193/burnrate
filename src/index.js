@@ -56,8 +56,27 @@ async function mirror(ledger) {
 }
 const loadLedger = async (issueKey) => normalizeLedger(await kvs.get(key(issueKey)), issueKey);
 const saveLedger = async (ledger) => { await kvs.set(key(ledger.issueKey), ledger); };
+// All ledgers (cursor paged) + project caps. Wired into the MCP deps below as well
+// as the resolver deps: reserve_budget enforces the project cap and get_budget
+// reports it, on the secret-authenticated MCP path too, not only in the panel.
+async function listLedgers() {
+  const out = [];
+  let cursor;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith('ledger:')).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    for (const r of page.results) if (r.value) out.push(normalizeLedger(r.value, r.value.issueKey || String(r.key).slice('ledger:'.length)));
+    cursor = page.nextCursor;
+  } while (cursor && out.length < 1000);
+  return out;
+}
+// Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
+const getProjectCap = async (projectKey) => (await kvs.get(projectCapKey(projectKey))) ?? null;
 const deps = {
   load: loadLedger,
+  listLedgers,
+  getProjectCap,
   jira: { comment: jiraComment }, // request_increase (MCP/Rovo) + validator over-budget comments
   claimOverComment,
   // Non-transactional save (fallback paths only): durable write + mirror.
@@ -90,19 +109,7 @@ async function hasProjectPermission(projectKey, permission) {
 
 // Dashboard/resolver deps: all ledgers (cursor paged) and Jira calls made AS THE CALLING USER.
 const resolverDeps = {
-  ...deps,
-  async listLedgers() {
-    const out = [];
-    let cursor;
-    do {
-      let q = kvs.query().where('key', WhereConditions.beginsWith('ledger:')).limit(100);
-      if (cursor) q = q.cursor(cursor);
-      const page = await q.getMany();
-      for (const r of page.results) if (r.value) out.push(normalizeLedger(r.value, r.value.issueKey || String(r.key).slice('ledger:'.length)));
-      cursor = page.nextCursor;
-    } while (cursor && out.length < 1000);
-    return out;
-  },
+  ...deps, // includes listLedgers + getProjectCap
   jira: {
     // Only issues the user can browse come back; anything else is simply absent. Errors throw (caller fails closed).
     async bulkFetch(keys) {
@@ -121,8 +128,6 @@ const resolverDeps = {
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
     comment: jiraComment,
   },
-  // Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
-  async getProjectCap(projectKey) { return (await kvs.get(projectCapKey(projectKey))) ?? null; },
   async setProjectCap(projectKey, capUsd, who) {
     if (capUsd === null) { await kvs.delete(projectCapKey(projectKey)); return; }
     await kvs.set(projectCapKey(projectKey), { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null });

@@ -7,6 +7,22 @@ export const projectKeyOf = (issueKey) => {
   const m = /^([A-Z][A-Z0-9_]+)-\d+$/.exec(String(issueKey || ''));
   return m ? m[1] : null;
 };
+
+// Fallback/channel labels, never a verified person. A request recorded under one of
+// these cannot be proven to come from someone other than the approver (the classic
+// hole: request as 'rovo-mcp-user', approve as fallback 'human'), so approving it
+// requires a project admin, and a generic approver is refused outright.
+export const GENERIC_IDENTITIES = ['agent', 'mcp-agent', 'rovo-mcp-user', 'human', 'unknown'];
+const GENERIC_SET = new Set(GENERIC_IDENTITIES);
+export function isGenericIdentity(who) {
+  return typeof who !== 'string' || !who.trim() || GENERIC_SET.has(who.trim().toLowerCase());
+}
+export const isVerifiedIdentity = (who) => !isGenericIdentity(who);
+// Legacy requests predate identityVerified: derive it from the recorded requester.
+export function increaseIdentityVerified(req) {
+  if (!req || isGenericIdentity(req.who)) return false;
+  return req.identityVerified !== false;
+}
 const MAX_EVENTS = 200;
 const MAX_SEEN = 300;
 const MAX_REQ = 400;
@@ -122,7 +138,7 @@ export function forecast(l, at = now()) {
   return forecastFromEvents(l.events, l.budgetUsd - l.spentUsd - reservedUsd(l), at);
 }
 
-export function summary(l) {
+export function summary(l, projectOpts = null) {
   expireReservations(l); // before reserved/remaining are computed, not after
   const reserved = reservedUsd(l);
   const pct = (n) => (l.budgetUsd > 0 ? round((n / l.budgetUsd) * 100) : null);
@@ -149,7 +165,109 @@ export function summary(l) {
     gateSeenAt: l.gateSeenAt || null,
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
     updatedAt: l.updatedAt,
+    // Project-cap fields only when cap info was supplied (see projectCapInfo):
+    // absent entirely when no cap is wired/set, so plain summaries are unchanged.
+    ...projectSummaryFields(normalizeProject(projectOpts, l)),
   };
+}
+
+// --- Project cap -------------------------------------------------------------
+// A project cap bounds the whole project: spent + reserved across its issues may
+// not exceed it (reserve enforces this), and raising issue budgets so that total
+// project budgets (or committed + the raise) pass the cap is refused. Callers
+// that have cap data pass it as opts.project (from projectCapInfo) or flat
+// {projectCapUsd, projectCommittedUsd, ...}; without it, behaviour is unchanged.
+export function projectCapValue(raw) {
+  const v = Number.isFinite(raw) ? raw : (raw && Number.isFinite(raw.capUsd) ? raw.capUsd : null);
+  return v !== null && v >= 0 ? round(v) : null;
+}
+export function projectCapInfo(ledgers, projectKey, capRaw, currentLedger = null) {
+  const capUsd = projectCapValue(capRaw);
+  if (capUsd === null || !projectKey) return null;
+  const rows = new Map();
+  for (const l of ledgers || []) {
+    if (l && (l.projectKey || projectKeyOf(l.issueKey)) === projectKey) rows.set(l.issueKey, l);
+  }
+  // The caller's fresh copy of the current issue wins over a possibly stale list row.
+  if (currentLedger && (currentLedger.projectKey || projectKeyOf(currentLedger.issueKey)) === projectKey) {
+    rows.set(currentLedger.issueKey, currentLedger);
+  }
+  const all = [...rows.values()];
+  const others = all.filter((l) => !currentLedger || l.issueKey !== currentLedger.issueKey);
+  const sum = (rs, f) => round(rs.reduce((s, l) => s + f(l), 0));
+  const spentUsd = sum(all, (l) => l.spentUsd || 0);
+  const reserved = sum(all, (l) => reservedUsd(l));
+  return {
+    projectKey,
+    projectCapUsd: capUsd,
+    projectSpentUsd: spentUsd,
+    projectReservedUsd: reserved,
+    projectCommittedUsd: round(spentUsd + reserved),
+    projectRemainingUsd: round(capUsd - spentUsd - reserved),
+    projectOverCap: spentUsd > capUsd + 1e-9,
+    projectBudgetUsd: sum(all, (l) => l.budgetUsd || 0),
+    projectOtherSpentUsd: sum(others, (l) => l.spentUsd || 0),
+    projectOtherReservedUsd: sum(others, (l) => reservedUsd(l)),
+    projectOtherCommittedUsd: sum(others, (l) => (l.spentUsd || 0) + reservedUsd(l)),
+    projectOtherBudgetUsd: sum(others, (l) => l.budgetUsd || 0),
+    projectIssues: all.length,
+  };
+}
+// Recompute totals around ledger `l` as it is NOW (post-mutation summaries and
+// in-transaction checks stay exact even if the snapshot predates this write).
+function normalizeProject(opts, l) {
+  if (!opts || typeof opts !== 'object' || !l) return null;
+  const p = opts.project && typeof opts.project === 'object' ? opts.project : opts;
+  const capUsd = projectCapValue(p.projectCapUsd ?? p.capUsd ?? p.projectCap ?? opts.projectCapUsd);
+  if (capUsd === null) return null;
+  const curSpent = l.spentUsd || 0;
+  const curReserved = reservedUsd(l);
+  const other = (otherVal, totalVal, cur) => Math.max(0, Number.isFinite(otherVal) ? otherVal : (Number.isFinite(totalVal) ? totalVal - cur : 0));
+  const otherSpent = other(p.projectOtherSpentUsd, p.projectSpentUsd, curSpent);
+  const otherReserved = other(p.projectOtherReservedUsd, p.projectReservedUsd, curReserved);
+  const otherBudget = other(p.projectOtherBudgetUsd, p.projectBudgetUsd, l.budgetUsd || 0);
+  const spentUsd = round(otherSpent + curSpent);
+  const reserved = round(otherReserved + curReserved);
+  const committedUsd = round(spentUsd + reserved);
+  return {
+    projectKey: p.projectKey || l.projectKey || projectKeyOf(l.issueKey),
+    projectCapUsd: capUsd,
+    projectSpentUsd: spentUsd,
+    projectReservedUsd: reserved,
+    projectCommittedUsd: committedUsd,
+    projectRemainingUsd: round(capUsd - committedUsd),
+    projectOverCap: spentUsd > capUsd + 1e-9,
+    projectCommittedOverCap: committedUsd > capUsd + 1e-9,
+    projectPctOfCap: capUsd > 0 ? round((committedUsd / capUsd) * 100) : null,
+    projectBudgetUsd: round(otherBudget + (l.budgetUsd || 0)),
+    projectOtherSpentUsd: round(otherSpent),
+    projectOtherReservedUsd: round(otherReserved),
+    projectOtherCommittedUsd: round(otherSpent + otherReserved),
+    projectOtherBudgetUsd: round(otherBudget),
+  };
+}
+function projectSummaryFields(p) {
+  if (!p) return {};
+  const { projectCapUsd, projectSpentUsd, projectReservedUsd, projectCommittedUsd, projectRemainingUsd,
+    projectOverCap, projectCommittedOverCap, projectPctOfCap, projectBudgetUsd } = p;
+  return { projectCapUsd, projectSpentUsd, projectReservedUsd, projectCommittedUsd, projectRemainingUsd,
+    projectOverCap, projectCommittedOverCap, projectPctOfCap, projectBudgetUsd };
+}
+// Refuse a budget RAISE that would pass the project cap: either total project
+// budgets would exceed it, or committed spend plus the raise would. Lowering (or
+// staying) is always allowed, even while already over the cap.
+function projectCapRefusal(l, opts, newBudgetUsd) {
+  const p = normalizeProject(opts, l);
+  if (!p || !(newBudgetUsd > l.budgetUsd + 1e-9)) return null;
+  const allocation = round(p.projectOtherBudgetUsd + newBudgetUsd);
+  if (allocation > p.projectCapUsd + 1e-9) {
+    return { ok: false, reason: `Raising this budget to ${fmtUsd(newBudgetUsd)} would take total ${p.projectKey} project budgets to ${fmtUsd(allocation)}, beyond the ${fmtUsd(p.projectCapUsd)} project cap. A project admin must raise the project cap first.`, ...summary(l, opts) };
+  }
+  const delta = round(newBudgetUsd - l.budgetUsd);
+  if (p.projectCommittedUsd + delta > p.projectCapUsd + 1e-9) {
+    return { ok: false, reason: `Raising this budget by ${fmtUsd(delta)} would pass the ${fmtUsd(p.projectCapUsd)} ${p.projectKey} project cap (project spent + reserved is already ${fmtUsd(p.projectCommittedUsd)}). A project admin must raise the project cap first.`, ...summary(l, opts) };
+  }
+  return null;
 }
 
 const pushEvent = (l, e) => { l.events = [...(l.events || []), e].slice(-MAX_EVENTS); };
@@ -228,69 +346,93 @@ export function applyPoints(l, points, at = now()) {
 // Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
 const toAmount = (x) => (typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN);
 
-export function reserve(l, amountUsd, who = 'agent') { expireReservations(l);
+export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReservations(l);
   const amount = toAmount(amountUsd);
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l, opts) };
+  const project = normalizeProject(opts, l);
+  if (project && amount > project.projectRemainingUsd + 1e-9) {
+    return { ok: false, reason: `requested ${fmtUsd(amount)} but the ${project.projectKey} project cap allows only ${fmtUsd(Math.max(0, project.projectRemainingUsd))} more (project spent + reserved ${fmtUsd(project.projectCommittedUsd)} of the ${fmtUsd(project.projectCapUsd)} cap). Do not spend; a project admin must raise the project cap.`, ...summary(l, opts) };
+  }
   const free = l.budgetUsd - l.spentUsd - reservedUsd(l);
   if (amount > free + 1e-9) {
-    return { ok: false, reason: `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved. Do not spend; call request_increase and wait for a human to approve.`, ...summary(l) };
+    return { ok: false, reason: `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved. Do not spend; call request_increase and wait for a human to approve.`, ...summary(l, opts) };
   }
   const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now() };
   l.reservations = [...(l.reservations || []), r].slice(-100);
   l.updatedAt = r.at;
   pushEvent(l, { at: r.at, kind: 'reserve', who, amountUsd: amount, id: r.id });
-  return { ok: true, reservationId: r.id, reservedNowUsd: amount, ...summary(l) };
+  return { ok: true, reservationId: r.id, reservedNowUsd: amount, ...summary(l, opts) };
 }
 
-export function release(l, id, who = 'agent') {
+export function release(l, id, who = 'agent', opts = null) {
   expireReservations(l); // an expired reservation is already freed; releasing it must not double-count
   const r = (l.reservations || []).find((x) => x.id === id && x.status === 'open');
-  if (!r) return { ok: false, reason: 'no open reservation with that id', ...summary(l) };
+  if (!r) return { ok: false, reason: 'no open reservation with that id', ...summary(l, opts) };
   const freed = r.remainingUsd;
   r.status = 'released';
   r.remainingUsd = 0;
   l.updatedAt = now();
   pushEvent(l, { at: l.updatedAt, kind: 'release', who, amountUsd: freed, id });
-  return { ok: true, releasedUsd: freed, ...summary(l) };
+  return { ok: true, releasedUsd: freed, ...summary(l, opts) };
 }
 
-export function requestIncrease(l, amountUsd, reason = '', who = 'agent') {
+export function requestIncrease(l, amountUsd, reason = '', who = 'agent', opts = null) {
   const amount = toAmount(amountUsd);
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
-  if (amount > MAX_INCREASE_USD) return { ok: false, reason: `one increase request is capped at ${fmtUsd(MAX_INCREASE_USD)}; ask for less, or a project admin can set a larger budget directly`, ...summary(l) };
-  const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: String(reason).slice(0, 500), who, status: 'pending', at: now() };
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l, opts) };
+  if (amount > MAX_INCREASE_USD) return { ok: false, reason: `one increase request is capped at ${fmtUsd(MAX_INCREASE_USD)}; ask for less, or a project admin can set a larger budget directly`, ...summary(l, opts) };
+  // A generic label can never be a verified identity, whatever the caller claims;
+  // a real accountId is verified unless the caller says it was not authenticated.
+  const identityVerified = !isGenericIdentity(who) && opts?.identityVerified !== false;
+  const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: String(reason).slice(0, 500), who, identityVerified, status: 'pending', at: now() };
   l.increaseRequests = [...(l.increaseRequests || []), req].slice(-50);
-  pushEvent(l, { at: req.at, kind: 'increase-request', who, amountUsd: amount, id: req.id });
+  pushEvent(l, { at: req.at, kind: 'increase-request', who, identityVerified, amountUsd: amount, id: req.id });
   l.updatedAt = req.at;
-  return { ok: true, request: req, note: 'A human approves this in the Burnrate panel on the issue. Agents cannot approve their own increase.', ...summary(l) };
+  const note = identityVerified
+    ? 'A human approves this in the Burnrate panel on the issue. Agents cannot approve their own increase.'
+    : 'The requester identity is not verified, so a project admin must approve this in the Burnrate panel on the issue. Agents cannot approve their own increase.';
+  return { ok: true, request: req, note, ...summary(l, opts) };
 }
 
 // Human-only: set the budget and record who did it (wired to the panel resolver, not MCP).
-export function setBudget(l, budgetUsd, who = 'human') {
+export function setBudget(l, budgetUsd, who = 'human', opts = null) {
+  if (isGenericIdentity(who)) return { ok: false, reason: 'Setting a budget needs a verified Jira account; a generic or missing identity cannot do it.', ...summary(l, opts) };
   const v = toAmount(budgetUsd);
-  if (!Number.isFinite(v) || v < 0 || v > MAX_BUDGET_USD) return { ok: false, reason: `budget must be a number between 0 and ${MAX_BUDGET_USD}`, ...summary(l) };
+  if (!Number.isFinite(v) || v < 0 || v > MAX_BUDGET_USD) return { ok: false, reason: `budget must be a number between 0 and ${MAX_BUDGET_USD}`, ...summary(l, opts) };
+  const capRefusal = projectCapRefusal(l, opts, round(v));
+  if (capRefusal) return capRefusal;
   l.budgetUsd = round(v);
   l.updatedAt = now();
   syncOverBudget(l, l.updatedAt); // lowering below spent is also an over-budget crossing
   pushEvent(l, { at: l.updatedAt, kind: 'budget', who, amountUsd: l.budgetUsd });
-  return { ok: true, ...summary(l) };
+  return { ok: true, ...summary(l, opts) };
 }
 
 // Human-only path: wired to the issue panel / dashboard resolvers, deliberately NOT exposed over MCP.
 // amountUsd (optional) = partial approval: grant less than requested (never more). Omitted = full amount.
-export function approveIncrease(l, id, approver = 'human', amountUsd) {
+// opts: { approverIsAdmin?: boolean, project?: projectCapInfo } — the resolver
+// passes the real ADMINISTER_PROJECTS result; it is never taken from a payload.
+export function approveIncrease(l, id, approver = 'human', amountUsd, opts = {}) {
   const req = (l.increaseRequests || []).find((r) => r.id === id && r.status === 'pending');
-  if (!req) return { ok: false, reason: 'no pending request with that id', ...summary(l) };
+  if (!req) return { ok: false, reason: 'no pending request with that id', ...summary(l, opts) };
+  if (isGenericIdentity(approver)) return { ok: false, reason: 'Approving needs a verified Jira account; a generic or missing identity cannot approve.', ...summary(l, opts) };
   // No self-approval: whoever asked (recorded accountId on the Rovo path) cannot be the approver.
-  if (approver && req.who === approver) return { ok: false, reason: 'You requested this increase, so another human must approve it.', ...summary(l) };
+  if (req.who === approver) return { ok: false, reason: 'You requested this increase, so another human must approve it.', ...summary(l, opts) };
+  // Unverified requester (generic label / no accountId): the approver might be the
+  // same person behind a fallback identity, so only a project admin may approve.
+  const approverIsAdmin = opts?.approverIsAdmin === true || opts?.isAdmin === true || opts?.admin === true;
+  if (!increaseIdentityVerified(req) && !approverIsAdmin) {
+    return { ok: false, reason: 'This increase was requested without a verified identity, so a project admin must approve it.', ...summary(l, opts) };
+  }
   let granted = req.amountUsd;
   if (amountUsd !== undefined && amountUsd !== null) {
     granted = toAmount(amountUsd);
-    if (!Number.isFinite(granted) || granted <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
-    if (granted > req.amountUsd + 1e-9) return { ok: false, reason: `partial approval cannot exceed the requested ${fmtUsd(req.amountUsd)}`, ...summary(l) };
+    if (!Number.isFinite(granted) || granted <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l, opts) };
+    if (granted > req.amountUsd + 1e-9) return { ok: false, reason: `partial approval cannot exceed the requested ${fmtUsd(req.amountUsd)}`, ...summary(l, opts) };
     granted = round(Math.min(granted, req.amountUsd));
   }
-  if (l.budgetUsd + granted > MAX_BUDGET_USD) return { ok: false, reason: `approving would take the budget past the ${fmtUsd(MAX_BUDGET_USD)} cap`, ...summary(l) };
+  if (l.budgetUsd + granted > MAX_BUDGET_USD) return { ok: false, reason: `approving would take the budget past the ${fmtUsd(MAX_BUDGET_USD)} cap`, ...summary(l, opts) };
+  const capRefusal = projectCapRefusal(l, opts, round(l.budgetUsd + granted));
+  if (capRefusal) return capRefusal;
   req.status = 'approved';
   req.approvedBy = approver;
   req.approvedUsd = granted;
@@ -298,8 +440,8 @@ export function approveIncrease(l, id, approver = 'human', amountUsd) {
   l.budgetUsd = round(l.budgetUsd + granted);
   l.updatedAt = now();
   syncOverBudget(l, l.updatedAt);
-  pushEvent(l, { at: l.updatedAt, kind: 'approve', who: approver, amountUsd: granted, requestedUsd: req.amountUsd, partial: req.partial, id });
-  return { ok: true, approved: req, grantedUsd: granted, partial: req.partial, ...summary(l) };
+  pushEvent(l, { at: l.updatedAt, kind: 'approve', who: approver, amountUsd: granted, requestedUsd: req.amountUsd, partial: req.partial, requestIdentityVerified: increaseIdentityVerified(req), approverIsAdmin, id });
+  return { ok: true, approved: req, grantedUsd: granted, partial: req.partial, ...summary(l, opts) };
 }
 
 // Human-only: refuse a pending increase. Budget is untouched; the request leaves the queue.

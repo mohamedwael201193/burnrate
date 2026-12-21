@@ -10,3 +10,7 @@ env-*.txt
 static/node_modules
 static/*/dist
 static/*/dist-shim
+
+.claude/settings.json
+.build/forge-home*/
+.build/*.json

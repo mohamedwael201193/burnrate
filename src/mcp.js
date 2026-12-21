@@ -1,6 +1,6 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf } from './budget.js';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -37,23 +37,64 @@ export const TOOLS = [
 
 const text = (obj, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }], isError });
 
-// deps: { load, save, transact?, jira?: { comment?(issueKey, text) } } — writes always go
-// through transact when provided (production), so concurrent instances cannot lose each
-// other's updates. A successful request_increase posts one Jira comment when wired
-// (index.js asApp), fail-soft: a comment failure never fails the tool call.
+// deps: { load, save, transact?, listLedgers?, getProjectCap?, jira?: { comment?(issueKey, text) } }
+// — writes always go through transact when provided (production), so concurrent instances
+// cannot lose each other's updates. When listLedgers + getProjectCap are both wired
+// (production, see index.js) the project cap is enforced in reserve_budget and reported
+// in get_budget/spend_report summaries; without them behaviour is unchanged.
+// A successful request_increase posts one Jira comment when wired (index.js asApp),
+// fail-soft: a comment failure never fails the tool call.
 const READONLY = new Set(['get_budget', 'spend_report']);
-export async function callTool(name, args, deps, who = 'mcp-agent') {
+
+// Project-cap snapshot for one issue, or {project:null} when caps are not wired /
+// no cap is set. {error} when wired but unreadable: reserve and get_budget then
+// fail closed (a cap that cannot be checked must not silently stop applying, and
+// the hook treats an error reply as "cannot check"). The current ledger, when the
+// caller has the fresh copy, replaces its row in the list.
+export async function loadProjectCapInfo(deps, issueKey, currentLedger = null) {
+  if (typeof deps?.listLedgers !== 'function' || typeof deps?.getProjectCap !== 'function') return { project: null };
+  const projectKey = projectKeyOf(issueKey);
+  if (!projectKey) return { project: null };
+  try {
+    const cap = await deps.getProjectCap(projectKey);
+    if (projectCapValue(cap) === null) return { project: null }; // no cap set: nothing to enforce or report
+    const ledgers = await deps.listLedgers();
+    const current = currentLedger || (ledgers || []).find((l) => l?.issueKey === issueKey) || null;
+    return { project: projectCapInfo(ledgers, projectKey, cap, current) };
+  } catch (error) {
+    return { project: null, error };
+  }
+}
+const capCheckFailed = (error) => text({
+  ok: false,
+  reason: `Could not verify the project cap (${String(error?.message || error)}), so this was refused rather than risk passing the cap. Retry.`,
+}, true);
+
+export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   args = args && typeof args === 'object' ? args : {};
   const issueKey = args.issueKey;
   if (!TOOLS.some((t) => t.name === name)) return null;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text({ ok: false, reason: 'issueKey must look like BURN-1' }, true);
   let out;
-  if (READONLY.has(name)) out = dispatch(name, args, await deps.load(issueKey), who);
-  else if (deps.transact) out = await deps.transact(issueKey, async (l) => ({ value: dispatch(name, args, l, who) }));
-  else {
+  if (READONLY.has(name)) {
     const l = await deps.load(issueKey);
+    const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
+    out = error ? capCheckFailed(error) : dispatch(name, args, l, who, opts, project);
+  } else if (deps.transact) {
+    // Cap snapshot taken inside the per-issue transaction so it is as fresh as
+    // this issue's ledger. (Other issues' concurrent reserves are bounded by
+    // their own checks; there is no cross-issue lock — see transact.js limits.)
+    out = await deps.transact(issueKey, async (l) => {
+      const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
+      if (error && name === 'reserve_budget') return { value: capCheckFailed(error) };
+      return { value: dispatch(name, args, l, who, opts, project) };
+    });
+  } else {
+    const l = await deps.load(issueKey);
+    const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
+    if (error && name === 'reserve_budget') return capCheckFailed(error);
     const before = JSON.stringify(l);
-    out = dispatch(name, args, l, who);
+    out = dispatch(name, args, l, who, opts, project);
     if (JSON.stringify(l) !== before) await deps.save(l); // also persists expiry on a refused op
   }
   if (name === 'request_increase' && typeof deps.jira?.comment === 'function') {
@@ -71,22 +112,22 @@ export async function callTool(name, args, deps, who = 'mcp-agent') {
 }
 
 // Pure mutation/read on an already-loaded ledger. Never saves: the caller owns persistence.
-function dispatch(name, args, l, who) {
+function dispatch(name, args, l, who, opts = {}, project = null) {
   switch (name) {
     case 'get_budget':
-      return text(summary(l));
+      return text(summary(l, project));
     case 'spend_report':
-      return text({ ...summary(l), forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
+      return text({ ...summary(l, project), forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
     case 'reserve_budget': {
-      const out = reserve(l, args.amountUsd, who);
+      const out = reserve(l, args.amountUsd, who, { project });
       return text(out, !out.ok);
     }
     case 'release_budget': {
-      const out = release(l, args.reservationId, who);
+      const out = release(l, args.reservationId, who, { project });
       return text(out, !out.ok);
     }
     case 'request_increase': {
-      const out = requestIncrease(l, args.amountUsd, args.reason || '', who);
+      const out = requestIncrease(l, args.amountUsd, args.reason || '', who, { ...opts, project });
       return text(out, !out.ok);
     }
     default:

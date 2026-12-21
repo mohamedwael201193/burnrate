@@ -78,7 +78,7 @@ test('agent cannot self-approve (no approve in MCP tools); human approval turns 
   assert.equal(JSON.parse(r.result.content[0].text).verdict, 'over');
   const l2 = await deps.load('BURN-1');
   assert.equal(verdict(l2), 'over');
-  const ap = approveIncrease(l2, 'inc-1', 'acct-123');
+  const ap = approveIncrease(l2, 'inc-1', 'acct-123', undefined, { approverIsAdmin: true }); // MCP requester is unverified: admin approves
   assert.equal(ap.ok, true);
   assert.equal(verdict(l2), 'within');
   assert.equal(l2.budgetUsd, 5);

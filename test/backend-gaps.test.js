@@ -44,7 +44,7 @@ test('cross-instance: ingest spend racing a panel approve keeps both updates', a
   kvs.db.set('BURN-1', seed);
   const deps = {
     load: kvs.load, save: kvs.save, transact: kvs.mk(),
-    jira: { canEdit: async () => true, canAdmin: async () => false, canBrowse: async () => true },
+    jira: { canEdit: async () => true, canAdmin: async () => true, canBrowse: async () => true }, // admin: 'agent' requester is unverified
   };
   const attr = (key, value) => ({ key, value });
   const payload = { resourceLogs: [{
@@ -248,7 +248,7 @@ function queueDeps({ editable = true, comment } = {}) {
     load: async (k) => { loads++; return JSON.parse(JSON.stringify(db.get(k) || emptyLedger(k, 5))); },
     save: async (l) => db.set(l.issueKey, JSON.parse(JSON.stringify(l))),
     jira: {
-      canEdit: async () => editable, canBrowse: async () => true, canAdmin: async () => false,
+      canEdit: async () => editable, canBrowse: async () => true, canAdmin: async () => true, // queue approver is admin (unverified agent requests)
       comment: comment || (async (k, t) => { comments.push([k, t]); return true; }),
     },
   };
@@ -262,7 +262,7 @@ test('partial approve + reject in budget.js: grant less, never more; self-approv
   assert.equal(approveIncrease(l, 'inc-1', 'agent', 1).ok, false); // self, even partial
   assert.equal(approveIncrease(l, 'inc-1', 'human-1', 4).ok, false); // more than requested
   assert.equal(approveIncrease(l, 'inc-1', 'human-1', '').ok, false); // blank is not 0/full
-  const out = approveIncrease(l, 'inc-1', 'human-1', 1.5);
+  const out = approveIncrease(l, 'inc-1', 'human-1', 1.5, { approverIsAdmin: true }); // unverified 'agent' requester
   assert.deepEqual([out.ok, out.grantedUsd, out.partial, out.budgetUsd, out.approved.status, out.approved.approvedUsd], [true, 1.5, true, 6.5, 'approved', 1.5]);
   assert.equal(l.events.at(-1).kind, 'approve');
   assert.equal(l.events.at(-1).requestedUsd, 3);
@@ -340,7 +340,7 @@ test('over-budget: crossing stamps once, comment claimed once, approve back with
   assert.match(comments[0][1], /over its AI budget/);
 
   requestIncrease(l, 5, 'more', 'agent');
-  approveIncrease(l, 'inc-1', 'human-1');
+  approveIncrease(l, 'inc-1', 'human-1', undefined, { approverIsAdmin: true }); // unverified 'agent' requester
   assert.deepEqual([l.budgetUsd, l.overBudgetAt], [10, null]); // back within: next crossing comments again
 });
 

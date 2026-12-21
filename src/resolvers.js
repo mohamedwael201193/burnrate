@@ -17,15 +17,22 @@
 //   claimOverComment?(issueKey, overBudgetAt) -> boolean    atomic once-per-crossing claim for the over-budget comment
 //   connect: { webTriggerUrl(moduleKey) -> Promise<string>, appId() -> string|undefined }
 // }
-import { callTool, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
+import { summary, verdict, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
 import { mutate } from './transact.js';
 
 const PANEL_EVENTS = 20;
 const DASH_EVENTS = 200;
 const MAX_LEDGERS = 1000; // 10 bulkfetch calls at 100 keys
 const issueKeyOf = (context) => context?.extension?.issue?.key;
-const who = (context) => context?.accountId || 'human';
+// Never invent a person: a missing accountId is 'unknown' (unverified), and for
+// approve/setBudget there is no fallback at all — a verified accountId or refusal.
+const who = (context) => (typeof context?.accountId === 'string' && context.accountId.trim() ? context.accountId : 'unknown');
+const verifiedActor = (context) => {
+  const id = context?.accountId;
+  return typeof id === 'string' && id.trim() && !isGenericIdentity(id) ? id : null;
+};
+const NO_ACTOR = { ok: false, reason: 'This needs a verified Jira account; no account identity was provided, so it was refused.' };
 
 // Fail closed: any error or a missing answer means "no".
 async function may(deps, fn, issueKey) {
@@ -40,7 +47,11 @@ const NO_ACCESS = { ok: false, reason: 'Issue not found, or you do not have perm
 // `who` must come from the Forge function context argument (index.js passes context.accountId) —
 // never from payload fields, which are LLM-extracted inputs and spoofable.
 export async function runAction(name, payload, deps, who) {
-  who = who || 'rovo-mcp-user'; // honest unknown; self-approval check cannot match this
+  // No accountId -> recorded as 'unknown' with identityVerified:false, never as a
+  // fake person. Approving such a request then requires a project admin, because
+  // the approver cannot be proven different from the requester.
+  const identityVerified = !isGenericIdentity(who);
+  who = typeof who === 'string' && who.trim() ? who : 'unknown';
   payload = payload && typeof payload === 'object' ? payload : {};
   // Input issueKey is LLM-extracted; fall back to the platform context's issue when it is unusable.
   // Either way the asUser permission check below is the real authorization.
@@ -51,7 +62,7 @@ export async function runAction(name, payload, deps, who) {
     const allowed = await may(deps, READS.has(name) ? 'canBrowse' : 'canEdit', issueKey);
     if (!allowed) return NO_ACCESS;
   }
-  const out = await callTool(name, { ...payload, issueKey }, deps, who);
+  const out = await callTool(name, { ...payload, issueKey }, deps, who, { identityVerified });
   if (!out) return { ok: false, reason: `unknown tool ${name}` };
   return JSON.parse(out.content[0].text);
 }
@@ -95,14 +106,18 @@ export async function getLedger({ context }, deps) {
   // harness has no Jira and omits it).
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
-  return { ...summary(l), events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: (l.increaseRequests || []).slice(-20) };
+  const { project } = await loadProjectCapInfo(deps, issueKey, l); // fail-soft here: panel still shows the issue budget
+  return { ...summary(l, project), events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: (l.increaseRequests || []).slice(-20) };
 }
 
 export async function setBudget({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
   const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
   // Permission checks run before the transaction; the raising decision uses the fresh
   // ledger inside it, so a concurrent change cannot slip a raise past the admin rule.
   return mutate(deps, issueKey, (l) => {
@@ -114,16 +129,22 @@ export async function setBudget({ payload, context }, deps) {
     // request_increase + a different human approving.
     const raising = Number.isFinite(target) && target > l.budgetUsd && (everSet || target > DEFAULT_BUDGET_USD);
     if (raising && !admin) {
-      return { ok: false, reason: 'Raising a budget needs project admin, or use the agent request + human approve flow.', ...summary(l) };
+      return { ok: false, reason: 'Raising a budget needs project admin, or use the agent request + human approve flow.', ...summary(l, project) };
     }
-    return applyBudget(l, payload?.budgetUsd, who(context));
+    if (capError && Number.isFinite(target) && target > l.budgetUsd) { // any increase, not only admin-level raises
+      return { ok: false, reason: 'Could not verify the project cap, so raising the budget was refused rather than risk passing the cap. Retry.', ...summary(l) };
+    }
+    return applyBudget(l, payload?.budgetUsd, actor, { project });
   });
 }
 
 // Human-only: the approver is the Jira user clicking in the panel/dashboard. Not reachable from MCP/webtrigger.
 // approveIncrease also refuses self-approval (requester == approver). payload.amountUsd = partial grant.
 async function doApprove(deps, issueKey, payload, approver) {
-  const out = await mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd));
+  const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
+  if (capError) return { ok: false, reason: 'Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry.' };
+  const out = await mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd, { approverIsAdmin: admin, project }));
   if (out.ok) {
     await notify(deps, issueKey,
       `Burnrate: budget increase approved for ${issueKey} — granted ${fmtUsd(out.grantedUsd)}` +
@@ -145,8 +166,10 @@ async function doReject(deps, issueKey, payload, rejecter) {
 export async function approve({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
+  const approver = verifiedActor(context);
+  if (!approver) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
-  return doApprove(deps, issueKey, payload, who(context));
+  return doApprove(deps, issueKey, payload, approver);
 }
 export async function reject({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
@@ -163,8 +186,10 @@ const EDIT_DENIED = { ok: false, reason: 'You need the Edit issues permission on
 export async function approveForIssue({ payload, context }, deps) {
   const issueKey = queueIssueKey(payload);
   if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
+  const approver = verifiedActor(context);
+  if (!approver) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
-  return doApprove(deps, issueKey, payload, who(context));
+  return doApprove(deps, issueKey, payload, approver);
 }
 export async function rejectForIssue({ payload, context }, deps) {
   const issueKey = queueIssueKey(payload);
@@ -255,10 +280,10 @@ export async function getDashboard(req, deps) {
     title: visible.get(l.issueKey).summary || null,
     status: visible.get(l.issueKey).status || null,
   }));
-  // Approval queue across visible issues, oldest first: {issueKey, projectKey, id, amountUsd, reason, who, at}.
+  // Approval queue across visible issues, oldest first: {issueKey, projectKey, id, amountUsd, reason, who, identityVerified, at}.
   const queue = rows
     .flatMap((l) => (l.increaseRequests || []).filter((r) => r.status === 'pending')
-      .map((r) => ({ issueKey: l.issueKey, projectKey: l.projectKey || projectKeyOf(l.issueKey), id: r.id, amountUsd: r.amountUsd, reason: r.reason || '', who: r.who, at: r.at })))
+      .map((r) => ({ issueKey: l.issueKey, projectKey: l.projectKey || projectKeyOf(l.issueKey), id: r.id, amountUsd: r.amountUsd, reason: r.reason || '', who: r.who, identityVerified: increaseIdentityVerified(r), at: r.at })))
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   return {
     ok: true,

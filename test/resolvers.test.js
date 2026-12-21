@@ -19,6 +19,7 @@ function mk({ visible = ['BURN-1', 'BURN-2'], editable = ['BURN-1', 'BURN-2'], b
       bulkFetch: async (keys) => { calls.bulk.push(keys); if (jiraFails) throw new Error('HTTP 500'); return keys.filter((k) => visible.includes(k)).map((k) => ({ key: k, summary: `Title of ${k}`, status: 'In Progress' })); },
       canEdit: async (k) => { calls.canEdit.push(k); if (editable === 'throw') throw new Error('boom'); return editable.includes(k); },
       canBrowse: async (k) => { calls.canBrowse.push(k); if (browsable === 'throw') throw new Error('boom'); return browsable.includes(k); },
+      canAdmin: async () => true, // approver is project admin (unverified agent requests need one)
     },
     connect: { webTriggerUrl: async (k) => `https://x.webtrigger.atlassian.app/public/${k}`, appId: () => 'app-uuid-1' },
   };
@@ -199,7 +200,7 @@ test('MCP reserve/request_increase and human approve share one id space (no coll
   const r = await call('request_increase', { issueKey: 'BURN-1', amountUsd: 2, reason: 'r' });
   assert.equal(r.request.id, 'inc-1');
   const l = await deps.load('BURN-1');
-  assert.equal(approveIncrease(l, 'inc-1', 'h').ok, true);
+  assert.equal(approveIncrease(l, 'inc-1', 'h', undefined, { approverIsAdmin: true }).ok, true); // MCP requester unverified
   assert.equal(summary(l).budgetUsd, 12);
 });
 
