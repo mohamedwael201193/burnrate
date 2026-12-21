@@ -1,17 +1,18 @@
 # Burnrate+
 
-Burnrate+ gives every Jira issue an AI spend budget: Claude Code reserves budget through MCP before it works, its real OpenTelemetry cost lands on the ticket, and Done is refused while the issue is over budget.
+**The agent is stopped by a hook before its next tool call when its Jira issue is over its AI budget.** Sample: a $2.00 budget, $2.37 spent — the Claude Code `PreToolUse` hook checks the issue ledger and blocks the next tool until a person approves more in the Burnrate panel. Real OpenTelemetry cost lands on the ticket, the agent reserves through MCP before expensive work, and a workflow validator also refuses Done while over budget.
 
-> **Live on burnrate.atlassian.net (development env, Jira only).** Deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21. Validator attached to Done; refusal test and rovo:mcp OAuth call pending panel/admin clicks.
+> **Honest state:** the hook wiring is **pending — not yet verified live** (see Status). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done. Pending: hook block, Done-refusal test, and `rovo:mcp` OAuth call (panel/admin clicks).
 
 ## Status
 
-Live-verified 2026-12-21: forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 ($0.00449301), issue property mirrored, fallback MCP reserve res-1. Pending: Done refusal (needs panel budget cut) and live `rovo:mcp` OAuth call (needs admin enable + consent).
+Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; typical budgets here are sample $0.50–$5.00), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done. Pending: hook block before the next tool call, Done refusal test (needs panel budget cut), live `rovo:mcp` OAuth call (needs admin enable + consent), install link, demo video.
 
 "Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
 
 | Claim | Where in code | Verified how | State |
 |---|---|---|---|
+| `PreToolUse` hook blocks the agent's next tool call while the issue is over budget | hook wiring (pending) | not run | **pending — not yet verified live** |
 | Real Claude Code `api_request` logs parse (`cost_usd`, `request_id`, issue key) | `src/otel.js` `parseOtlpLogs` | `npm test` on `test/fixtures/otlp-real-logs.json`, captured from a local Claude Code run | tested locally |
 | Retries never double count | `src/budget.js` `applyPoints` | `npm test` | tested locally |
 | Metrics honour delta and cumulative temporality | `src/otel.js`, `src/budget.js` | `npm test` | tested locally |
@@ -24,9 +25,9 @@ Live-verified 2026-12-21: forge deploy + install on burnrate.atlassian.net, real
 | Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
 | `rovo:mcp` tools check the caller: reads need Browse, writes need Edit Issues; a refusal reveals nothing about the issue | `src/resolvers.js` `runAction` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
 | Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | `npm test` and the local recording cover the function result; the refusal inside Jira has not run | tested locally; Forge/Jira wiring not yet verified live |
-| Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | not run | not yet verified live |
-| Agent calls reach the `rovo:mcp` module | `manifest.yml` `rovo:mcp` and action modules | not run | not yet verified live |
-| Issue property `burnrate` mirrors the summary | `src/index.js` `save` | not run | not yet verified live |
+| Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | attached on burnrate.atlassian.net, 2026-12-21 | verified live (attachment); refusal pending |
+| Agent calls reach the `rovo:mcp` module | `manifest.yml` `rovo:mcp` and action modules | fallback MCP reserve `res-1` verified live; `rovo:mcp` OAuth call not run | pending — admin enable + consent |
+| Issue property `burnrate` mirrors the summary | `src/index.js` `save` | mirrored on BURN-1, 2026-12-21 | verified live |
 | Dashboard and issue panel (Custom UI) | `src/resolvers.js`, `static/` | Production build passes; `scripts/screens.mjs` drives a dev build in a browser at desktop and phone widths against the local harness | tested locally; Forge/Jira wiring not yet verified live |
 | Dashboard lists only issues the viewer can browse (fails closed if Jira does not answer) | `src/resolvers.js` `getDashboard` | `npm test` with a stubbed Jira answer | tested locally; Forge/Jira wiring not yet verified live |
 | JQL search on the `burnrate` property (search aliases `burnrateVerdict`, `burnrateSpentUsd`, ...) | `manifest.yml` `jira:entityProperty` | module passes the JSON schema in Forge CLI 16.2.0; no query has run | not yet verified live |
@@ -35,7 +36,7 @@ Live-verified 2026-12-21: forge deploy + install on burnrate.atlassian.net, real
 
 ## Local recording (not Forge)
 
-These screens come from the local harness, not a Jira site. The spend is real: five Claude Code sessions sent it over OpenTelemetry. Issue titles, permissions and the approving person are stand-ins. The approval was clicked by the screenshot script.
+These screens come from the local harness, not a Jira site. The spend is recorded and real: five short Claude Code haiku sessions sent it over OpenTelemetry, so the recorded amounts are fractions of a cent — test-session amounts, not typical budgets. For scale, the landing page and JUDGES.md use a labelled **sample** scenario in the $0.50–$5.00 range. Issue titles, permissions and the approving person are stand-ins. The approval was clicked by the screenshot script.
 
 | Over budget, agent asked for more | After approval |
 |---|---|
@@ -45,27 +46,29 @@ These screens come from the local harness, not a Jira site. The spend is real: f
 
 All 14 harness screens (desktop and phone) are in `.build/screens/`, plus 2 landing screens (`landing-desktop.png`, `landing-mobile.png`).
 
-Static landing page: `static/landing/index.html` (self-contained, opens from file://; numbers are from the recorded local session and labelled as such).
+Static landing page: `static/landing/index.html` (self-contained, opens from file://; headline numbers are a labelled sample scenario, $0.50–$5.00; recorded local-session amounts are labelled recorded).
 
 Animations (all off under `prefers-reduced-motion`): count-up numbers, animated budget strips, a burn-curve figure (cumulative recorded spend vs budget), a sliding tab indicator, and an ember header.
 
 ## How it works
 
 ```
+Claude Code --PreToolUse hook checks ledger (pending)----> block next tool while over
 Claude Code --get-budget / reserve-budget (MCP)----------> Forge rovo:mcp
 Claude Code --OTLP api_request (cost_usd, request_id)----> webtrigger otel-ingest
                                                             |
                                   ledger in KVS + issue property "burnrate"
 Done transition --> workflow validator --> refuse while spent > budget
-Human --> Burnrate panel, "Approve +$X" --> budget rises
+Human --> Burnrate panel, "Approve +$X" --> budget rises, hook lets work resume
 ```
 
-1. A user with Edit Issues sets the budget for an issue in the Burnrate panel. The default is $5.
-2. Before expensive work, Claude Code calls `get-budget`, then `reserve-budget`. A reservation above the unreserved remainder is refused.
-3. Claude Code exports OpenTelemetry to the `otel-ingest` webtrigger. Each `claude_code.api_request` event carries `cost_usd` and `request_id`. The webtrigger checks the shared secret, adds each request's cost once, and consumes open reservations first in, first out.
-4. The ledger writes a summary to the issue property `burnrate`.
-5. The validator on the Done transition refuses the move while spend is above budget.
-6. A person clicks Approve in the panel. Only then does the budget rise. No agent tool can approve.
+1. A user with Edit Issues sets the budget for an issue in the Burnrate panel (sample range $0.50–$5.00; default $5).
+2. Before each tool call, the `PreToolUse` hook checks the issue verdict and blocks the tool while the issue is over budget (**pending — not yet verified live**). This is a checkpoint between tool calls, not a guarantee against overspend: cost already incurred, and spend still in flight between telemetry exports, can take an issue past its budget before the hook sees it.
+3. Before expensive work, Claude Code calls `get-budget`, then `reserve-budget`. A reservation above the unreserved remainder is refused.
+4. Claude Code exports OpenTelemetry to the `otel-ingest` webtrigger. Each `claude_code.api_request` event carries `cost_usd` and `request_id`. The webtrigger checks the shared secret, adds each request's cost once, and consumes open reservations FIFO.
+5. The ledger writes a summary to the issue property `burnrate`.
+6. The validator on the Done transition refuses the move while spend is above budget.
+7. A person clicks Approve in the panel; then the budget rises. No agent tool can approve.
 
 ## Setup for admins
 
@@ -83,7 +86,8 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
    ```
 
    - The UI build is required: `static/*/dist` is not in the repo.
-   - App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: TODO (distribution link, generate once).
+   - App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c.
+   - **Install link: `INSTALL_LINK_PLACEHOLDER` (pending owner step).** Owner: open the Atlassian Developer Console, open this app, go to Distribution / Sharing, set sharing to "anyone with the link", copy the install link, and paste it here and in JUDGES.md replacing `INSTALL_LINK_PLACEHOLDER`. Generate it once and do not regenerate it after submission; verify it installs on a fresh site before submitting.
    - 
 
 2. **Set the shared secret.** Without it, both webtriggers return 503.
@@ -95,7 +99,7 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
 
    Generate the value with `openssl rand -hex 24`. Keep it out of the repo. A missing or wrong secret gets 401.
 
-3. **Attach the validator to Done.** An admin does this in the workflow editor. Project settings, then Workflows, edit the workflow, select the transition into Done, then Rules, then Validators, then "Burnrate budget validator", then Publish. No REST attach is documented. Not yet verified live.
+3. **Attach the validator to Done.** An admin does this in the workflow editor. Project settings, then Workflows, edit the workflow, select the transition into Done, then Rules, then Validators, then "Burnrate budget validator", then Publish. No REST attach is documented. Attached on burnrate.atlassian.net 2026-12-21; the refusal itself is pending test.
 
 4. **Enable external MCP (optional).** This is needed for Claude Code to reach `rovo:mcp`. Atlassian Administration, then Apps, then Sites, then your site, then Connected apps, then Burnrate. Enable the tools. External clients are off by default.
 
@@ -204,7 +208,7 @@ burnrateRemainingUsd < 0
 ## Limitations
 
 - **Lost updates.** Each issue's ledger is one KVS key, updated by read-modify-write. Two writers on the same issue at the same time can lose an update. One agent session per ticket is the assumed use.
-- **Reservations are advisory.** Real spend arrives after the fact. Budget updates arrive on the telemetry export interval. The hard stop is the Done transition, not the reserve call.
+- **Reservations are advisory, and the hook is a checkpoint, not a guarantee.** Real spend arrives after the fact and budget updates arrive on the telemetry export interval, so an issue can go past its budget before the hook or the Done validator sees the cost. The hook blocks the next tool call once the ledger shows over budget; it does not undo cost already incurred.
 - **Validator attach is manual.** An admin must attach the validator to the Done transition in the workflow editor. No REST attach is documented, and an earlier REST attempt is reported to fail on the forum.
 - **External MCP is off** until an admin enables it on the site.
 - **`rovo:mcp` is Preview.**

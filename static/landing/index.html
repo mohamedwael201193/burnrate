@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Burnrate+ gives each Jira issue an AI spend budget. Claude Code reserves budget through MCP, its real OpenTelemetry cost lands on the issue, and Done is refused while the issue is over budget.">
-<title>Burnrate+ · AI spend budgets on Jira issues</title>
+<meta name="description" content="Burnrate+ stops the agent by hook before its next tool call when its Jira issue is over its AI budget. Sample: $2.00 budget, $2.37 spent, a person approves +$1.00 in the panel and work resumes. Hook wiring pending live verification.">
+<title>Burnrate+ · The hook stops the agent before its next tool call</title>
 <link rel="icon" href="data:,">
 <script>document.documentElement.classList.add('js');</script>
 <style>
@@ -202,21 +202,21 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
 <main>
 
 <section class="hero wrap" aria-labelledby="hero-title">
-  <h1 id="hero-title">Every AI agent run gets a budget on its Jira issue.</h1>
-  <p class="lede">Claude Code reports real cost over OpenTelemetry. Burnrate+ puts it on the ticket and refuses Done when the budget is spent, until a human approves more.</p>
+  <h1 id="hero-title">The agent is stopped by a hook before its next tool call.</h1>
+  <p class="lede">When its Jira issue is over its AI budget — sample: $2.00 budget, $2.37 spent — the Claude Code hook blocks the next tool until a person approves more in the panel. Real cost lands on the ticket over OpenTelemetry, and Done is refused while over budget.</p>
   <div class="ctas">
     <a class="btn primary" href="#demo">See the demo</a>
     <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
   </div>
-  <p class="draft">Draft. Tested locally. Not yet verified on a live Jira site. See <a href="#status">Status</a>.</p>
+  <p class="draft">Live on burnrate.atlassian.net: deploy, install, OTel ingest, issue property and fallback MCP verified 2026-12-21. Hook block, Done refusal and rovo:mcp OAuth pending. Install link: INSTALL_LINK_PLACEHOLDER (pending owner step). See <a href="#status">Status</a>.</p>
 </section>
 
-<!-- Numbers in #demo come from docs/evidence/local-recording.json (5 recorded Claude Code haiku sessions, local harness, 2026-12-21).
-     Ledger values: ledgers.BURN-1 / BURN-2 / BURN-3; Done-gate message: doneGate.BURN-1.errorMessage. -->
+<!-- Numbers in #demo are a labelled SAMPLE scenario ($0.50-$5.00), not recorded spend.
+     Recorded local-session amounts (5 short haiku sessions, docs/evidence/local-recording.json) were fractions of a cent and are labelled recorded in Status. -->
 <section id="demo" class="sec wrap rv" aria-labelledby="demo-title">
   <div class="demo">
-    <h2 id="demo-title">Recorded local session</h2>
-    <p class="demo-sub">Five real Claude Code (haiku) sessions against the local harness on 2026-12-21. Not a live Jira site.</p>
+    <h2 id="demo-title">Sample scenario</h2>
+    <p class="demo-sub">Sample numbers in the $0.50–$5.00 range, labelled sample — not recorded spend. Recorded test sessions were short haiku runs costing fractions of a cent (see Status).</p>
 
     <article class="issue rv" style="--d:0ms" aria-labelledby="i1">
       <div class="issue-head">
@@ -224,18 +224,18 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
         <span class="sum" id="i1">Explain when verdict() in budget.js returns over</span>
         <span class="chip over">Over budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Spent $0.0042 of a $0.003 budget. Bar runs to spend; tick marks the budget.">
+      <div class="strip" role="img" aria-label="Sample: spent $2.37 of a $2.00 budget. Bar runs to spend; tick marks the budget.">
         <i class="fill over" style="--w:100%;--d:0ms"></i>
-        <i class="tick" style="--t:71.8%"></i>
+        <i class="tick" style="--t:84.4%"></i>
       </div>
       <dl class="figs">
-        <div><dt>Budget</dt><dd class="num"><span data-to="0.003" data-final="$0.003">$0.003</span></dd></div>
-        <div><dt>Spent</dt><dd class="num bad"><span data-to="0.00417784" data-final="$0.0042">$0.0042</span></dd></div>
+        <div><dt>Budget (sample)</dt><dd class="num"><span data-to="2" data-final="$2.00">$2.00</span></dd></div>
+        <div><dt>Spent (sample)</dt><dd class="num bad"><span data-to="2.37" data-final="$2.37">$2.37</span></dd></div>
         <div><dt>Done gate</dt><dd class="bad">Refused</dd></div>
       </dl>
-      <p class="req">The agent asked for <b class="num">+$0.05</b>. Pending, waiting for a person in the panel.</p>
-      <p class="msg-label">Done refused. Validator message from the local harness, verbatim:</p>
-      <pre class="msg">Burnrate: BURN-1 has spent $0.0042 of its $0.003 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.</pre>
+      <p class="req">The hook blocks the next tool call. The agent asked for <b class="num">+$1.00</b> (sample). Pending, waiting for a person in the panel.</p>
+      <p class="msg-label">Sample Done-refusal message (validator wording, sample numbers):</p>
+      <pre class="msg">Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.</pre>
     </article>
 
     <article class="issue rv" style="--d:80ms" aria-labelledby="i2">
@@ -244,13 +244,13 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
         <span class="sum" id="i2">List the exported functions of ingest.js and budget.js</span>
         <span class="chip within">Within budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Spent $0.002 of a $0.01 budget. Bar runs to budget; tick marks the budget.">
-        <i class="fill within" style="--w:20.4%;--d:80ms"></i>
+      <div class="strip" role="img" aria-label="Sample: spent $1.84 of a $5.00 budget. Bar runs to budget; tick marks the budget.">
+        <i class="fill within" style="--w:36.8%;--d:80ms"></i>
         <i class="tick" style="--t:100%"></i>
       </div>
       <dl class="figs">
-        <div><dt>Budget</dt><dd class="num"><span data-to="0.01" data-final="$0.01">$0.01</span></dd></div>
-        <div><dt>Spent</dt><dd class="num"><span data-to="0.00203585" data-final="$0.002">$0.002</span></dd></div>
+        <div><dt>Budget (sample)</dt><dd class="num"><span data-to="5" data-final="$5.00">$5.00</span></dd></div>
+        <div><dt>Spent (sample)</dt><dd class="num"><span data-to="1.84" data-final="$1.84">$1.84</span></dd></div>
         <div><dt>Done gate</dt><dd class="ok">Allowed</dd></div>
       </dl>
     </article>
@@ -261,20 +261,20 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
         <span class="sum" id="i3">List the tools the MCP server in mcp.js exposes</span>
         <span class="chip within">Within budget</span>
       </div>
-      <div class="strip" role="img" aria-label="Spent $0.0026 of a $0.02 budget. Bar runs to budget; tick marks the budget.">
-        <i class="fill within" style="--w:12.95%;--d:160ms"></i>
+      <div class="strip" role="img" aria-label="Sample: spent $0.62 of a $1.00 budget. Bar runs to budget; tick marks the budget.">
+        <i class="fill within" style="--w:62%;--d:160ms"></i>
         <i class="tick" style="--t:100%"></i>
       </div>
       <dl class="figs">
-        <div><dt>Budget</dt><dd class="num"><span data-to="0.02" data-final="$0.02">$0.02</span></dd></div>
-        <div><dt>Spent</dt><dd class="num"><span data-to="0.00259056" data-final="$0.0026">$0.0026</span></dd></div>
+        <div><dt>Budget (sample)</dt><dd class="num"><span data-to="1" data-final="$1.00">$1.00</span></dd></div>
+        <div><dt>Spent (sample)</dt><dd class="num"><span data-to="0.62" data-final="$0.62">$0.62</span></dd></div>
         <div><dt>Done gate</dt><dd class="ok">Allowed</dd></div>
       </dl>
     </article>
 
     <dl class="totals">
-      <div><dt>Budget, all three issues</dt><dd class="num"><span data-to="0.033" data-final="$0.033">$0.033</span></dd></div>
-      <div><dt>Spent, all sessions</dt><dd class="num"><span data-to="0.00880425" data-final="$0.0088">$0.0088</span></dd></div>
+      <div><dt>Budget, all three issues (sample)</dt><dd class="num"><span data-to="8" data-final="$8.00">$8.00</span></dd></div>
+      <div><dt>Spent, all three issues (sample)</dt><dd class="num"><span data-to="4.83" data-final="$4.83">$4.83</span></dd></div>
       <div><dt>Over budget</dt><dd class="bad">1 of 3</dd></div>
     </dl>
     <p class="strip-note">Each bar runs to the larger of spend or budget. The tick marks the budget.</p>
@@ -287,26 +287,26 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
     <li class="step">
       <span class="seg" style="--d:0s" aria-hidden="true"><i></i></span>
       <span class="dot" aria-hidden="true">1</span>
-      <div><h3>Budget set</h3><p>A person sets a budget on the issue. BURN-1 got $0.003.</p></div>
+      <div><h3>Budget set</h3><p>A person sets a budget on the issue. Sample: BURN-1 got $2.00.</p></div>
     </li>
     <li class="step">
       <span class="seg" style="--d:.2s" aria-hidden="true"><i></i></span>
       <span class="dot" aria-hidden="true">2</span>
-      <div><h3>Reserved by agent</h3><p>The agent reserves budget before it works. BURN-1 reserved $0.002.</p></div>
+      <div><h3>Reserved by agent</h3><p>The agent reserves budget through MCP before expensive work. Sample: $0.50 reserved.</p></div>
     </li>
     <li class="step">
       <span class="seg" style="--d:.4s" aria-hidden="true"><i></i></span>
       <span class="dot" aria-hidden="true">3</span>
-      <div><h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry. BURN-1 spent $0.0042.</p></div>
+      <div><h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry and lands on the issue. Sample: $2.37 spent.</p></div>
     </li>
     <li class="step">
       <span class="seg" style="--d:.6s" aria-hidden="true"><i></i></span>
       <span class="dot" aria-hidden="true">4</span>
-      <div><h3>Done gate</h3><p>Done is refused while the issue is over budget.</p></div>
+      <div><h3>Hook stop</h3><p>Over budget, the hook blocks the agent's next tool call; Done is refused too. Hook pending live verification.</p></div>
     </li>
     <li class="step current">
       <span class="dot" aria-hidden="true">5</span>
-      <div><h3>Human approval</h3><p>The agent asked for +$0.05. A person approves it in the panel. Done can then move on.</p></div>
+      <div><h3>Human approval</h3><p>Sample: the agent asked for +$1.00. A person approves it in the panel and work resumes.</p></div>
     </li>
   </ol>
 </section>
@@ -314,10 +314,10 @@ pre.snippet { margin: 0; padding: 14px 16px; background: var(--surface); border:
 <section class="sec wrap rv" aria-labelledby="how-title">
   <h2 id="how-title">How it works</h2>
   <ol class="rows">
-    <li><span class="n">1</span><p>The agent reserves budget through MCP before it works.</p></li>
-    <li><span class="n">2</span><p>Claude Code sends real cost per request over OpenTelemetry; it lands on the issue.</p></li>
-    <li><span class="n">3</span><p>Moving the issue to Done is refused while it is over budget (Jira workflow validator).</p></li>
-    <li><span class="n">4</span><p>A human approves an increase on the issue panel; then Done is allowed.</p></li>
+    <li><span class="n">1</span><p>Before each tool call, the hook checks the issue ledger and blocks the tool while the issue is over budget (pending live verification). Spend already incurred or in flight between telemetry exports can pass the budget before the ledger shows it — this is a checkpoint, not a guarantee.</p></li>
+    <li><span class="n">2</span><p>The agent reserves budget through MCP before expensive work; a reservation above the unreserved remainder is refused.</p></li>
+    <li><span class="n">3</span><p>Claude Code sends real cost per request over OpenTelemetry; it lands on the issue. Moving to Done is refused while over budget (Jira workflow validator).</p></li>
+    <li><span class="n">4</span><p>A person approves an increase on the issue panel; no agent tool can approve. Then work and Done can proceed.</p></li>
   </ol>
 </section>
 
@@ -336,39 +336,46 @@ export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="&lt;ingest webtrigger URL&gt;"
 export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=&lt;BURNRATE_SECRET&gt;"
 export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=PROJ-123"
 claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;APP_ID&gt;"</pre>
+  <p class="connect-note">Admin first: Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate → enable the external MCP tools (off by default), then authenticate via /mcp in Claude Code. rovo:mcp OAuth call pending live verification.</p>
   <p class="connect-note" aria-live="polite" id="copy-status"></p>
 </section>
 
 <section id="status" class="sec wrap rv" aria-labelledby="status-title">
   <h2 id="status-title">Status</h2>
-  <p class="muted">Nothing has run on a live Forge site yet. This table is the same as the README Status table. Live means a Forge deploy and a Jira site.</p>
+  <p class="muted">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done. Pending items are marked pending — nothing pending is claimed as working.</p>
   <div class="status-grid">
     <div class="h">Item</div>
     <div class="h">Status</div>
 
+    <div class="item">Hook blocks the next tool call while over budget</div>
+    <div class="st open">Pending — not yet verified live</div>
+
     <div class="item">Reserve, spend, verdict and approval logic</div>
-    <div class="st tested">Tested locally (npm test)</div>
+    <div class="st tested">Tested locally (npm test); fallback MCP reserve verified live</div>
 
     <div class="item">Real Claude Code sessions against the local harness</div>
-    <div class="st tested">Tested locally: 5 sessions recorded, screenshots at 1280 and 390 px</div>
+    <div class="st tested">Recorded locally: 5 short haiku sessions, fractions of a cent; screenshots at 1280 and 390 px</div>
 
     <div class="item">Panel approve (Edit Issues) and dashboard</div>
     <div class="st">Tested locally; Forge and Jira wiring not yet verified live</div>
 
     <div class="item">Validator refuses Done while over budget</div>
-    <div class="st">Function tested locally; the refusal inside Jira not yet verified live</div>
+    <div class="st">Validator attached live; function tested locally; refusal inside Jira pending test</div>
 
     <div class="item">Admin attaches the validator to the Done transition</div>
-    <div class="st open">Not yet verified live</div>
+    <div class="st tested">Verified live 2026-12-21 (attachment)</div>
 
     <div class="item">OTLP ingest webtrigger receives Claude Code cost</div>
-    <div class="st open">Not yet verified live</div>
+    <div class="st tested">Verified live 2026-12-21</div>
 
     <div class="item">Issue property <span class="mono">burnrate</span> mirrors the summary</div>
-    <div class="st open">Not yet verified live</div>
+    <div class="st tested">Verified live 2026-12-21</div>
 
     <div class="item">Agent calls to the <span class="mono">rovo:mcp</span> module</div>
-    <div class="st open">Not yet verified live</div>
+    <div class="st open">Pending — admin enable + OAuth consent</div>
+
+    <div class="item">Install link</div>
+    <div class="st open">INSTALL_LINK_PLACEHOLDER — pending owner step: Developer Console → app → Distribution / Sharing → "anyone with the link" → copy link here</div>
 
     <div class="item">JQL search on the <span class="mono">burnrate</span> property</div>
     <div class="st open">Not yet verified live</div>

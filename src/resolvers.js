@@ -28,7 +28,7 @@ const NO_ACCESS = { ok: false, reason: 'Issue not found, or you do not have perm
 
 // rovo:mcp actions: the caller is a Jira user. Reads need Browse, writes need Edit; checked BEFORE any ledger load, fail closed,
 // and the denial is identical whether or not a ledger exists (no ledger numbers leak).
-export async function runAction(name, payload, deps, who = 'rovo-mcp') {
+export async function runAction(name, payload, deps, who) { who = who || payload?.context?.accountId || payload?.accountId || 'rovo-mcp-user';
   const issueKey = payload?.issueKey;
   if (typeof issueKey === 'string' && ISSUE_KEY_RE.test(issueKey)) {
     let allowed = false;
@@ -54,6 +54,8 @@ export async function setBudget({ payload, context }, deps) {
   if (!issueKey) return noIssue;
   const l = await deps.load(issueKey);
   if (!(await mayEdit(deps, issueKey))) return denied(l);
+  const raising = Number(payload?.budgetUsd) > l.budgetUsd && (l.events||[]).some(e=>e.kind==='budget'||e.kind==='approve');
+  if (raising) { let admin=false; try{admin=(await deps.jira.canAdmin?.(issueKey))===true;}catch{} if(!admin) return {ok:false,reason:'Raising an existing budget needs project admin, or use the agent request + human approve flow.',...summary(l)}; }
   const out = applyBudget(l, payload?.budgetUsd, who(context));
   if (out.ok) await deps.save(l);
   return out;
@@ -113,7 +115,8 @@ export const resolverFns = { getLedger, setBudget, approve, getConnectInfo, getD
 export async function validate(args, deps) {
   const issueKey = args?.issue?.key;
   if (!issueKey) return { result: true };
-  const l = await deps.load(issueKey);
+  let l; try { l = await deps.load(issueKey); } catch(e) { console.log('Burnrate validator error, allowing transition', String(e)); return { result:true, warning:'Burnrate gate unavailable; transition allowed.' }; }
+  if (!l.gateSeenAt) { l.gateSeenAt=new Date().toISOString(); try{await deps.save(l);}catch{} }
   if (verdict(l) === 'over') {
     return {
       result: false,
@@ -122,3 +125,6 @@ export async function validate(args, deps) {
   }
   return { result: true };
 }
+
+export async function releaseReservation({payload,context},deps){ const issueKey=issueKeyOf(context); if(!issueKey)return noIssue; const l=await deps.load(issueKey); if(!(await mayEdit(deps,issueKey)))return denied(l); const {release}=await import('./budget.js'); const out=release(l,payload?.reservationId,who(context)); if(out.ok)await deps.save(l); return out; }
+resolverFns.releaseReservation=releaseReservation;

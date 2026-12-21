@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+// Burnrate+ PreToolUse hook for Claude Code: the hard stop the Done validator cannot be.
+// Before every tool call it asks the Burnrate fallback MCP endpoint for the issue budget.
+// While the issue is OVER budget it denies the tool call, so the agent stops spending
+// instead of finishing the work and only then discovering Done is refused.
+//
+// The two tools an over-budget agent still needs are always allowed through, unchecked:
+//   get-budget / get_budget            (read the verdict)
+//   request-increase / request_increase (ask a human for more; no agent tool can approve)
+// Any MCP server name works: mcp__burnrate__get_budget, mcp__burnrate-backup__request_increase,
+// mcp__<anything>__get-budget, or the bare tool name.
+//
+// Environment (set before starting Claude Code, or in .claude/settings.json "env"):
+//   BURNRATE_MCP_URL       fallback MCP webtrigger URL (the mcp-endpoint URL from the Setup tab)
+//   BURNRATE_SECRET        the shared secret (same value as the Forge BURNRATE_SECRET variable)
+//   BURNRATE_ISSUE         the Jira issue this session works on, e.g. BURN-1
+//   BURNRATE_FAIL_CLOSED   optional. Default true: if the budget cannot be checked (missing env,
+//                          network error, bad reply) the tool call is denied. Set to "false"
+//                          (or "0" / "open") to fail open and let work continue unchecked.
+//   BURNRATE_HOOK_TIMEOUT_MS  optional, default 4000.
+//
+// Allow means NO output and exit 0: the hook makes no permission decision, so Claude Code's
+// normal permission prompts still apply. It never auto-approves a tool call.
+// Deny is the documented PreToolUse JSON decision on stdout, exit 0.
+//
+// Wiring: copy .claude/settings.example.json to .claude/settings.json (see that file).
+
+const ALLOWLISTED = new Set(['get-budget', 'get_budget', 'request-increase', 'request_increase']);
+const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
+
+// Tool names arrive as e.g. "Bash", "mcp__burnrate__get_budget", "mcp__burnrate__get-budget".
+export function isAllowlistedTool(toolName) {
+  if (typeof toolName !== 'string' || !toolName) return false;
+  const bare = toolName.split('__').pop().trim().toLowerCase();
+  return ALLOWLISTED.has(bare);
+}
+
+export function failClosed(env = {}) {
+  const v = String(env.BURNRATE_FAIL_CLOSED ?? '').trim().toLowerCase();
+  if (['false', '0', 'no', 'open', 'fail-open'].includes(v)) return false;
+  return true; // default, and for "true"/"1"/"closed"/anything unrecognised
+}
+
+const fmt = (n) => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '$?';
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
+};
+
+// Pull the budget summary out of an MCP tools/call reply. The fallback endpoint returns the
+// summary as JSON text in result.content[0].text; structuredContent and a bare summary object
+// are accepted too so the hook keeps working if the endpoint shape ever grows one.
+export function parseBudget(rpc) {
+  if (!rpc || typeof rpc !== 'object') return null;
+  if (rpc.error) return null;
+  const result = rpc.result ?? rpc;
+  const candidates = [result?.structuredContent, result];
+  const text = result?.content?.find?.((c) => c && c.type === 'text')?.text;
+  if (typeof text === 'string') {
+    try { candidates.unshift(JSON.parse(text)); } catch { /* not JSON: fall through */ }
+  }
+  for (const c of candidates) {
+    if (c && typeof c === 'object' && ('verdict' in c || 'spentUsd' in c || 'budgetUsd' in c)) return c;
+  }
+  return null;
+}
+
+export function isOver(budget) {
+  if (!budget) return false;
+  if (budget.verdict === 'over') return true;
+  const spent = Number(budget.spentUsd);
+  const cap = Number(budget.budgetUsd);
+  return Number.isFinite(spent) && Number.isFinite(cap) && spent > cap;
+}
+
+async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': secret },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_budget', arguments: { issueKey: issue } },
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`budget check answered HTTP ${res.status}`);
+    const budget = parseBudget(await res.json());
+    if (!budget) throw new Error('budget check reply had no budget summary');
+    return budget;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Pure decision, injectable fetch for tests.
+// Returns { action: 'allow' } | { action: 'allow', context } | { action: 'deny', reason }.
+export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
+  if (input.hook_event_name && input.hook_event_name !== 'PreToolUse') return { action: 'allow' };
+  if (isAllowlistedTool(input.tool_name)) return { action: 'allow' };
+
+  const closed = failClosed(env);
+  const cannotCheck = (why) => (closed
+    ? {
+        action: 'deny',
+        reason: `Burnrate budget guard: could not check the budget (${why}), and BURNRATE_FAIL_CLOSED is on, so this tool call is denied. `
+          + 'Fix BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE, or set BURNRATE_FAIL_CLOSED=false to let work continue unchecked.',
+      }
+    : { action: 'allow', context: `Burnrate budget guard could not check the budget (${why}); BURNRATE_FAIL_CLOSED=false, so work continues unchecked.` });
+
+  const url = String(env.BURNRATE_MCP_URL || '').trim();
+  const secret = String(env.BURNRATE_SECRET || '').trim();
+  const issue = String(env.BURNRATE_ISSUE || '').trim();
+  if (!url) return cannotCheck('BURNRATE_MCP_URL is not set');
+  if (!secret) return cannotCheck('BURNRATE_SECRET is not set');
+  if (!ISSUE_KEY_RE.test(issue)) return cannotCheck(`BURNRATE_ISSUE ${JSON.stringify(issue)} does not look like a Jira issue key (e.g. BURN-1)`);
+
+  const timeoutMs = Math.max(250, Number(env.BURNRATE_HOOK_TIMEOUT_MS) || 4000);
+  let budget;
+  try {
+    budget = await fetchBudget({ url, secret, issue, timeoutMs, fetchImpl });
+  } catch (e) {
+    return cannotCheck(e?.name === 'AbortError' ? `no answer within ${timeoutMs} ms` : String(e?.message || e));
+  }
+
+  if (isOver(budget)) {
+    return {
+      action: 'deny',
+      reason: `Burnrate budget guard: ${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
+        + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}. `
+        + 'This tool call is denied so no more money is spent. Do not retry it. '
+        + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for more budget, then stop and wait: '
+        + 'only a person can approve, in the Burnrate panel on the issue. get-budget stays available.',
+    };
+  }
+
+  if (budget.verdict === 'at-risk') {
+    return {
+      action: 'allow',
+      context: `Burnrate: ${issue} is at risk — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}, `
+        + `reserved ${fmt(budget.reservedUsd)}, remaining ${fmt(budget.remainingUsd)}. Keep this step small or request an increase first.`,
+    };
+  }
+  return { action: 'allow' };
+}
+
+export function hookOutput(decision) {
+  if (decision.action === 'deny') {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: decision.reason,
+      },
+    };
+  }
+  if (decision.context) {
+    // Context only, no permissionDecision: normal permission prompts still apply.
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: decision.context } };
+  }
+  return null; // allow: print nothing
+}
+
+async function main() {
+  const chunks = [];
+  for await (const c of process.stdin) chunks.push(c);
+  let input = {};
+  try {
+    input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    const closed = failClosed(process.env);
+    if (closed) {
+      process.stdout.write(`${JSON.stringify(hookOutput({
+        action: 'deny',
+        reason: 'Burnrate budget guard: hook input was not valid JSON, and BURNRATE_FAIL_CLOSED is on, so this tool call is denied. Set BURNRATE_FAIL_CLOSED=false to let work continue unchecked.',
+      }))}\n`);
+    }
+    return;
+  }
+  const out = hookOutput(await decide({ input, env: process.env }));
+  if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
+}
+
+const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+if (invokedDirectly) {
+  main().catch((e) => {
+    // A crashing guard must not silently wave spend through when fail-closed is on.
+    if (failClosed(process.env)) {
+      process.stdout.write(`${JSON.stringify(hookOutput({
+        action: 'deny',
+        reason: `Burnrate budget guard crashed (${String(e?.message || e)}) and BURNRATE_FAIL_CLOSED is on, so this tool call is denied.`,
+      }))}\n`);
+    }
+    process.exit(0);
+  });
+}

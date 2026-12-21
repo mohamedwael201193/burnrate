@@ -53,10 +53,8 @@ export async function handleIngest(request, deps, secret) {
   }
   const results = [];
   for (const [issueKey, pts] of byIssue) {
-    const ledger = await deps.load(issueKey);
-    const applied = applyPoints(ledger, pts);
-    await deps.save(ledger);
-    results.push({ ...applied, ...summary(ledger) });
+    const run=async(ledger)=>{const applied=applyPoints(ledger,pts); return {value:{...applied,...summary(ledger)}};};
+    results.push(deps.transact?await deps.transact(issueKey,run):await (async()=>{const l=await deps.load(issueKey);const v=await run(l);await deps.save(l);return v.value;})());
   }
   return reply(200, { ok: true, results });
 }

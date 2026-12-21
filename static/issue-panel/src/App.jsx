@@ -34,7 +34,7 @@ export default function App() {
       if (!out?.ok) setMsg({ bad: true, text: out?.reason || 'Approval failed' });
       else {
         setFlash(true); setTimeout(() => setFlash(false), 900);
-        setMsg({ move: { from: before.verdict, to: out.verdict }, text: `Approved +${usd(r.amountUsd)}: budget ${usd(before.budgetUsd)} to ${usd(out.budgetUsd)}.${out.verdict === 'over' ? ' Still over budget: Done stays blocked.' : ' Done is unblocked.'}` });
+        setMsg({ move: { from: before.verdict, to: out.verdict }, text: `Approved +${usd(r.amountUsd)}: budget ${usd(before.budgetUsd)} to ${usd(out.budgetUsd)}.${out.verdict === 'over' ? ' Still over budget: Done stays blocked.' : out.doneGate==='attached'?' Done gate is attached and budget now allows Done.':' Budget raised. Done gate: not attached yet — attach validator in workflow.'}` });
       }
       await load();
     } catch (e) { setMsg({ bad: true, text: String(e?.message || e) }); }
@@ -68,7 +68,7 @@ export default function App() {
         <Chip verdict={l.verdict} />
       </div>
       <Meter {...l} />
-      {l.verdict === 'over' && <div className="alert" role="alert">Done is blocked: spend is over budget. A human must approve an increase.</div>}
+      {l.verdict === 'over' && <div className="alert" role="alert">{l.doneGate==='attached'?'Done is blocked: spend is over budget. A human must approve an increase.':'Over budget. Done gate: not attached yet — an admin must attach the Burnrate validator to Done.'}</div>}
       {l.verdict === 'at-risk' && <div className="note">Reservations plus spend exceed the budget. Spend so far is still within it.</div>}
       {msg && (
         <div className={`alert${msg.bad ? '' : ' ok'}`} role="status">

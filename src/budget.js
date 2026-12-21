@@ -43,12 +43,18 @@ export function emptyLedger(issueKey, budgetUsd = DEFAULT_BUDGET_USD) {
     resSeq: 0, // monotonic counters for res-N / inc-N ids
     incSeq: 0,
     updatedAt: null,
+    gateSeenAt: null, // set when workflow validator actually runs
   };
 }
 
+export const RESERVATION_TTL_MS = 2*60*60*1000;
+export function expireReservations(l, at = now()) {
+  let n=0; for (const x of l.reservations||[]) if (x.status==='open' && Date.parse(at)-Date.parse(x.at)>RESERVATION_TTL_MS) { x.status='expired'; x.remainingUsd=0; n++; }
+  if(n) pushEvent(l,{at,kind:'expire',count:n}); return n;
+}
 export const reservedUsd = (l) => round((l.reservations || []).filter((r) => r.status === 'open').reduce((s, r) => s + r.remainingUsd, 0));
 
-export function verdict(l) {
+export function verdict(l) { expireReservations(l);
   if (l.spentUsd > l.budgetUsd) return 'over';
   if (l.spentUsd + reservedUsd(l) > l.budgetUsd) return 'at-risk';
   return 'within';
@@ -66,6 +72,8 @@ export function summary(l) {
     verdict: verdict(l),
     sessions: Object.keys(l.sessions || {}).length,
     openReservations: (l.reservations || []).filter((r) => r.status === 'open').map((r) => ({ id: r.id, remainingUsd: r.remainingUsd })),
+    doneGate: l.gateSeenAt ? 'attached' : 'not-attached',
+    gateSeenAt: l.gateSeenAt || null,
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
     updatedAt: l.updatedAt,
   };
@@ -141,7 +149,7 @@ export function applyPoints(l, points, at = now()) {
 // Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
 const toAmount = (x) => (typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN);
 
-export function reserve(l, amountUsd, who = 'agent') {
+export function reserve(l, amountUsd, who = 'agent') { expireReservations(l);
   const amount = toAmount(amountUsd);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l) };
   const free = l.budgetUsd - l.spentUsd - reservedUsd(l);

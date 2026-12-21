@@ -10,7 +10,10 @@ const key = (issueKey) => `ledger:${issueKey}`;
 
 // NOTE: read-modify-write on one KVS key per issue. Concurrent writers to the same issue can lose an update;
 // acceptable for one agent session per ticket (documented limitation).
+const locks=new Map();
+export function withIssueLock(k,fn){ const prev=locks.get(k)||Promise.resolve(); const run=prev.then(fn,fn); locks.set(k,run.catch(()=>{})); return run; }
 const deps = {
+  transact(issueKey, fn){ return withIssueLock(issueKey, async()=>{ const l=await this.load(issueKey); const out=await fn(l); if(out?.save!==false) await this.save(l); return out?.value??out; }); },
   async load(issueKey) {
     return (await kvs.get(key(issueKey))) || emptyLedger(issueKey);
   },
@@ -65,6 +68,7 @@ const resolverDeps = {
       return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary, status: i.fields?.status?.name }));
     },
     canEdit: (issueKey) => hasPermission(issueKey, 'EDIT_ISSUES'),
+    canAdmin: (issueKey) => hasPermission(issueKey, 'ADMINISTER_PROJECTS'),
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
   },
   connect: { webTriggerUrl: (k) => webTrigger.getUrl(k), appId: () => getAppContext().appAri.appId },
@@ -82,7 +86,7 @@ export const mcp = (request) => handleMcpRequest(request, deps, secret());
 
 // --- rovo:mcp actions (Rovo/Atlassian MCP path; same tool logic).
 // Calling Jira user must pass Browse (reads) / Edit (writes) on the issue; see runAction.
-const viaAction = (name, who = 'rovo-mcp') => (payload) => runAction(name, payload, resolverDeps, who);
+const viaAction = (name) => (payload, context) => runAction(name, {...payload, context: context||payload?.context}, resolverDeps);
 export const getBudget = viaAction('get_budget');
 export const reserveBudget = viaAction('reserve_budget');
 export const releaseBudget = viaAction('release_budget');

@@ -42,7 +42,12 @@ export async function callTool(name, args = {}, deps, who = 'mcp-agent') {
   const issueKey = args.issueKey;
   if (!TOOLS.some((t) => t.name === name)) return null;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text({ ok: false, reason: 'issueKey must look like BURN-1' }, true);
+  if (deps.transact && !READONLY.has(name)) return deps.transact(issueKey, async(l)=>({value:await dispatch(name,args,l,deps,who), save:false}));
   const l = await deps.load(issueKey);
+  return dispatch(name,args,l,deps,who);
+}
+const READONLY=new Set(['get_budget','spend_report']);
+async function dispatch(name,args,l,deps,who){
   switch (name) {
     case 'get_budget':
       return text(summary(l));

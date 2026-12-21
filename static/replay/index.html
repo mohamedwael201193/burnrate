@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Recorded replay of a Burnrate+ sample scenario: three Jira issues with $5.00 AI budgets, one goes over, the PreToolUse hook stops the agent, a human approves an increase. Sample data with realistic numbers, not live Jira data.">
+<title>Burnrate+ replay · an issue runs out of AI budget</title>
+<link rel="icon" href="data:,">
+<style>
+/*
+  Burnrate+ public replay. Single file: inline CSS and JS, no external requests, works from file://.
+  Palette matches static/landing/index.html (ground #101010, accent #F96808, 1px hairlines, system fonts).
+  This page replays a SAMPLE scenario (the same numbers scripts/seed-sample.mjs seeds).
+  It is labelled as recorded sample data throughout: it is not live Jira data and no real money was spent.
+  Motion is off under prefers-reduced-motion, and nothing autoplays then.
+*/
+:root {
+  --ground: #101010; --surface: #1D1D20; --raised: #37383A;
+  --hair: #2E2E32; --hair-strong: #3A3A3D;
+  --text: #EDEDEF; --muted: #A1A1AA;
+  --accent: #F96808; --ok: #3FB950; --bad: #E5484D; --warn: #E8A13D; --info: #6DB1FF;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color-scheme: dark; font-variant-numeric: tabular-nums; }
+html, body { margin: 0; }
+body { color: var(--text); font: 400 16px/1.55 var(--sans); }
+h1, h2, b, strong { font-weight: 600; }
+h1 { margin: 0; font-size: clamp(26px, 4.4vw, 44px); line-height: 1.12; letter-spacing: -0.01em; max-width: 20em; }
+p { margin: 0; }
+a { color: var(--info); }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+.muted { color: var(--muted); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; min-width: 0; }
+
+.top { border-bottom: 1px solid var(--hair); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.wordmark { font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.wordmark span { color: var(--accent); }
+.top .tag { color: var(--muted); font-size: 14px; }
+
+.hero { padding: 44px 0 8px; }
+.banner {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline;
+  border: 1px solid var(--warn); border-radius: 8px; padding: 12px 16px; margin-bottom: 28px;
+  background: rgba(232, 161, 61, 0.08); font-size: 14px;
+}
+.banner b { color: var(--warn); letter-spacing: 0.04em; }
+.lede { margin-top: 16px; max-width: 42em; color: var(--muted); font-size: 17px; }
+
+/* controls */
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 32px 0 18px; padding: 14px 16px;
+  border: 1px solid var(--hair); border-radius: 10px; background: var(--surface);
+}
+.btn {
+  min-height: 44px; padding: 10px 18px; border-radius: 8px; cursor: pointer;
+  font: 600 15px/1 var(--sans); border: 1px solid var(--hair-strong);
+  background: transparent; color: var(--text);
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { border: 0; background: var(--accent); color: #101010; min-width: 104px; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.controls input[type="range"] { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); height: 44px; }
+.step-count { font-family: var(--mono); font-size: 14px; color: var(--muted); white-space: nowrap; }
+
+/* step narration */
+.step-head { min-height: 92px; }
+.step-head h2 { margin: 0 0 6px; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.25; }
+.step-head p { color: var(--muted); max-width: 46em; }
+
+/* issue cards */
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 14px; }
+@media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
+.card { border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); padding: 18px; min-width: 0; }
+.card.over { border-color: var(--bad); }
+.card .key { font-family: var(--mono); font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.card .title { font-weight: 600; margin: 4px 0 14px; }
+.card .big { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.card .big .of { font-size: 16px; color: var(--muted); font-weight: 400; }
+.bar { display: flex; height: 10px; border-radius: 5px; background: var(--raised); overflow: hidden; margin: 12px 0 14px; }
+.bar .spent { background: var(--accent); height: 100%; transition: width 0.7s ease; }
+.card.over .bar .spent { background: var(--bad); }
+.bar .reserved {
+  height: 100%; transition: width 0.7s ease;
+  background: repeating-linear-gradient(45deg, var(--warn) 0 4px, transparent 4px 8px), rgba(232, 161, 61, 0.35);
+}
+.rows { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+.rows dt { color: var(--muted); margin: 0; }
+.rows dd { margin: 0; font-family: var(--mono); text-align: right; }
+.rows dd.neg { color: var(--bad); }
+.chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--hair-strong); color: var(--muted); white-space: nowrap;
+}
+.chip.within { color: var(--ok); border-color: var(--ok); }
+.chip.at-risk { color: var(--warn); border-color: var(--warn); }
+.chip.over { color: #fff; background: var(--bad); border-color: var(--bad); }
+.pending { margin-top: 12px; font-size: 13px; color: var(--warn); border-top: 1px solid var(--hair); padding-top: 10px; }
+
+/* totals + log */
+.totals {
+  display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 14px 16px;
+  border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); font-size: 15px;
+}
+.totals b { font-family: var(--mono); font-weight: 600; }
+.log {
+  margin: 14px 0 0; padding: 16px; border: 1px solid var(--hair); border-radius: 10px;
+  background: #0A0A0B; font-family: var(--mono); font-size: 13px; line-height: 1.7;
+  overflow-x: auto; white-space: pre-wrap; word-break: break-word; min-height: 120px;
+}
+.log .dim { color: var(--muted); }
+.log .deny { color: var(--bad); }
+.log .good { color: var(--ok); }
+.log .warn { color: var(--warn); }
+
+/* honesty / reproduce */
+.sec { padding: 44px 0; border-top: 1px solid var(--hair); margin-top: 44px; }
+.sec h2 { margin: 0 0 12px; font-size: clamp(20px, 2.6vw, 26px); }
+.sec p { color: var(--muted); max-width: 46em; margin-bottom: 12px; }
+.sec p b, .sec li b { color: var(--text); }
+pre {
+  margin: 0 0 12px; padding: 16px; border: 1px solid var(--hair); border-radius: 10px;
+  background: #0A0A0B; overflow-x: auto; font: 13px/1.7 var(--mono); color: var(--text);
+}
+footer { border-top: 1px solid var(--hair); padding: 24px 0 40px; color: var(--muted); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .bar .spent, .bar .reserved { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="wordmark">Burnrate<span>+</span></div>
+    <div class="tag">Public replay</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="banner" role="note">
+      <b>RECORDED REPLAY · SAMPLE DATA</b>
+      <span>This page replays a sample scenario with realistic numbers — the same data
+      <code>scripts/seed-sample.mjs</code> seeds. It is <b>not live Jira data</b> and no real money was spent.
+      Issue titles are invented; every amount is labelled SAMPLE in the product too.</span>
+    </div>
+    <h1>Watch an issue run out of AI budget — and stop.</h1>
+    <p class="lede">Three Jira issues, a $5.00 AI budget each. Claude Code spend lands on the ticket over
+    OpenTelemetry, one issue crosses the line, the PreToolUse hook denies the agent's next tool call,
+    and only a human can raise the budget.</p>
+  </section>
+
+  <div class="controls" aria-label="Replay controls">
+    <button class="btn primary" id="play" type="button">Pause</button>
+    <button class="btn" id="prev" type="button">← Back</button>
+    <button class="btn" id="next" type="button">Next →</button>
+    <input type="range" id="scrub" min="0" max="5" step="1" value="0" aria-label="Replay step">
+    <span class="step-count" id="step-count">Step 1 of 6</span>
+  </div>
+
+  <div class="step-head" aria-live="polite">
+    <h2 id="step-title"></h2>
+    <p id="step-desc"></p>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="totals" id="totals"></div>
+  <div class="log" id="log" aria-label="Replay event log"></div>
+
+  <noscript>
+    <p style="margin-top:16px" class="muted">JavaScript is off, so here is the seeded SAMPLE state the replay passes through:
+    BURN-1 spent $2.40 of $5.00 (reserved $0.60, remaining $2.00, within);
+    BURN-2 spent $4.72 of $5.00 (reserved $0.25, remaining $0.03, within);
+    BURN-3 spent $5.63 of $5.00 (remaining −$0.63, OVER, +$2.00 increase pending a human).
+    After approval BURN-3's budget is $7.00 with $1.37 remaining.</p>
+  </noscript>
+
+  <section class="sec">
+    <h2>What you just watched</h2>
+    <p><b>Steps 1–5 are the SAMPLE seed.</b> Spend arrives as OpenTelemetry
+    <code>claude_code.api_request</code> events (cost per request, deduped by request id), reservations and the
+    increase request go through the MCP tools an agent really calls. BURN-1 ends at <b>$2.40 / $5.00</b>,
+    BURN-2 at <b>$4.72 / $5.00</b> with $0.03 left, BURN-3 <b>over at $5.63 / $5.00</b>.</p>
+    <p><b>Over means stopped, twice.</b> The workflow validator refuses the Done transition while an issue is
+    over budget, and the Claude Code PreToolUse hook (<code>hooks/burnrate-hook.mjs</code>) denies tool calls
+    before more money is spent. The agent can still call <code>get-budget</code> and
+    <code>request-increase</code> — asking is allowed, approving is not. There is no approve tool.</p>
+    <p><b>Step 6 is the human.</b> A person with Edit Issues clicks Approve in the Burnrate panel, the budget
+    rises to $7.00, and work — and Done — unblock. That click is the only way the number moves.</p>
+    <h2 style="margin-top:32px">Reproduce it on your own site</h2>
+    <pre>export BURNRATE_MCP_URL="&lt;fallback MCP webtrigger URL from the Setup tab&gt;"
+export BURNRATE_INGEST_URL="&lt;OTel ingest webtrigger URL from the Setup tab&gt;"
+export BURNRATE_SECRET="&lt;shared secret&gt;"
+node scripts/seed-sample.mjs          # seeds the SAMPLE numbers above, safe to re-run
+node scripts/seed-sample.mjs --dry-run  # print the plan first, touch nothing</pre>
+    <p>Then copy <code>.claude/settings.example.json</code> to <code>.claude/settings.json</code>, point
+    <code>BURNRATE_ISSUE</code> at the over-budget issue, and watch Claude Code get denied — except for
+    <code>get-budget</code> and <code>request-increase</code>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Burnrate+ — per-issue AI spend budgets for Jira. This replay is sample data, recorded for demonstration; it is not connected to any Jira site.</div>
+</footer>
+
+<script>
+'use strict';
+// SAMPLE scenario, identical to scripts/seed-sample.mjs. Recorded replay: no network, no live data.
+var ISSUES = [
+  { key: 'BURN-1', title: 'Refactor the export pipeline (sample)', requests: 6, finalTokens: 783600 },
+  { key: 'BURN-2', title: 'Migrate auth to passkeys (sample)', requests: 7, finalTokens: 1541080 },
+  { key: 'BURN-3', title: 'Rewrite the search indexer (sample)', requests: 7, finalTokens: 1838195 }
+];
+// spent / reserved / budget per issue, per step.
+var STEPS = [
+  {
+    title: '1. A human sets the budgets',
+    desc: 'Each issue gets a $5.00 AI budget in the Burnrate panel. Only a person with Edit Issues can set or raise a budget — no agent tool can.',
+    spent: [0, 0, 0], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    log: ['<span class="dim">panel</span>  BURN-1 budget set to $5.00 by a human',
+          '<span class="dim">panel</span>  BURN-2 budget set to $5.00 by a human',
+          '<span class="dim">panel</span>  BURN-3 budget set to $5.00 by a human']
+  },
+  {
+    title: '2. Real spend lands on the ticket',
+    desc: 'Claude Code exports OpenTelemetry; every api_request event carries its cost_usd and request_id, so retries never double count. The ledger on each issue climbs.',
+    spent: [1.12, 2.85, 3.47], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    log: ['<span class="dim">otel</span>   claude_code.api_request  BURN-1  $0.31  (sample-req-1)',
+          '<span class="dim">otel</span>   claude_code.api_request  BURN-2  $0.83  (sample-req-5)',
+          '<span class="dim">otel</span>   claude_code.api_request  BURN-3  $0.91  (sample-req-3)',
+          '<span class="dim">ledger</span> BURN-3 spent $3.47 of $5.00 — verdict within']
+  },
+  {
+    title: '3. One issue crosses the line',
+    desc: 'BURN-3 reaches $5.63 against its $5.00 budget: verdict OVER. BURN-1 sits at $2.40, BURN-2 at $4.72. Moving BURN-3 to Done is now refused by the workflow validator.',
+    spent: [2.40, 4.72, 5.63], reserved: [0, 0, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    log: ['<span class="dim">ledger</span> BURN-1 spent $2.40 / $5.00 — within',
+          '<span class="dim">ledger</span> BURN-2 spent $4.72 / $5.00 — within, $0.28 left',
+          '<span class="warn">ledger</span> BURN-3 spent $5.63 / $5.00 — OVER by $0.63',
+          '<span class="deny">validator</span> Done refused for BURN-3: over budget']
+  },
+  {
+    title: '4. The hook stops the agent',
+    desc: 'Agents reserve before expensive work (BURN-1 holds $0.60, BURN-2 holds $0.25, leaving $0.03). On BURN-3 the PreToolUse hook checks the budget before every tool call and denies — so no more money is spent finding out.',
+    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 5], pending: [0, 0, 0],
+    log: ['<span class="dim">mcp</span>    reserve_budget  BURN-1  $0.60  → remaining $2.00',
+          '<span class="dim">mcp</span>    reserve_budget  BURN-2  $0.25  → remaining $0.03',
+          '<span class="deny">hook</span>   PreToolUse Bash on BURN-3 → permissionDecision: "deny"',
+          '<span class="dim">hook</span>   "BURN-3 is OVER budget — spent $5.63 of $5.00. Do not retry."',
+          '<span class="good">hook</span>   get-budget and request-increase still allowed']
+  },
+  {
+    title: '5. The agent asks; a human decides',
+    desc: 'The only move left is request-increase. It creates a pending request on the issue. Agents cannot approve their own increase — there is no approve tool, by design.',
+    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 5], pending: [0, 0, 2],
+    log: ['<span class="dim">mcp</span>    get_budget      BURN-3  → verdict "over"',
+          '<span class="warn">mcp</span>    request_increase BURN-3  +$2.00  [SAMPLE] seeded demo data…',
+          '<span class="dim">panel</span>  pending request on BURN-3, waiting for a human']
+  },
+  {
+    title: '6. Approved: work resumes',
+    desc: 'A person clicks Approve +$2.00 in the panel. BURN-3\u2019s budget becomes $7.00, $1.37 remains, the hook lets tool calls through again and Done unblocks. Sample scenario ends here — on a real site, the next dollar is real.',
+    spent: [2.40, 4.72, 5.63], reserved: [0.60, 0.25, 0], budget: [5, 5, 7], pending: [0, 0, 0],
+    log: ['<span class="good">panel</span>  human approved +$2.00 on BURN-3 → budget $7.00',
+          '<span class="dim">ledger</span> BURN-3 spent $5.63 / $7.00 — within, $1.37 left',
+          '<span class="good">hook</span>   PreToolUse on BURN-3 → allowed (no decision, normal prompts apply)',
+          '<span class="good">validator</span> Done allowed for BURN-3']
+  }
+];
+
+var fmt = function (n) { return (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2); };
+var verdict = function (spent, reserved, budget) {
+  if (spent > budget) return 'over';
+  if (spent + reserved > budget) return 'at-risk';
+  return 'within';
+};
+
+var cardsEl = document.getElementById('cards');
+cardsEl.innerHTML = ISSUES.map(function (issue, i) {
+  return '<article class="card" id="card-' + i + '">'
+    + '<div class="key"><span>' + issue.key + ' · SAMPLE</span><span class="chip" id="chip-' + i + '"></span></div>'
+    + '<div class="title">' + issue.title + '</div>'
+    + '<div class="big"><span id="spent-' + i + '"></span> <span class="of">of <span id="budget-' + i + '"></span></span></div>'
+    + '<div class="bar" aria-hidden="true"><div class="spent" id="bar-spent-' + i + '"></div><div class="reserved" id="bar-res-' + i + '"></div></div>'
+    + '<dl class="rows">'
+    + '<dt>Reserved</dt><dd id="reserved-' + i + '"></dd>'
+    + '<dt>Remaining</dt><dd id="remaining-' + i + '"></dd>'
+    + '<dt>Requests</dt><dd id="requests-' + i + '"></dd>'
+    + '<dt>Tokens</dt><dd id="tokens-' + i + '"></dd>'
+    + '</dl>'
+    + '<div class="pending" id="pending-' + i + '" hidden></div>'
+    + '</article>';
+}).join('');
+
+var step = 0, timer = null;
+var playBtn = document.getElementById('play');
+var scrub = document.getElementById('scrub');
+var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function render() {
+  var s = STEPS[step];
+  document.getElementById('step-title').textContent = s.title;
+  document.getElementById('step-desc').textContent = s.desc;
+  document.getElementById('step-count').textContent = 'Step ' + (step + 1) + ' of ' + STEPS.length;
+  scrub.value = String(step);
+  document.getElementById('prev').disabled = step === 0;
+  document.getElementById('next').disabled = step === STEPS.length - 1;
+
+  var tSpent = 0, tBudget = 0, tReserved = 0;
+  ISSUES.forEach(function (issue, i) {
+    var spent = s.spent[i], reserved = s.reserved[i], budget = s.budget[i];
+    var remaining = Math.round((budget - spent - reserved) * 100) / 100;
+    var v = verdict(spent, reserved, budget);
+    tSpent += spent; tBudget += budget; tReserved += reserved;
+    document.getElementById('card-' + i).className = 'card' + (v === 'over' ? ' over' : '');
+    var chip = document.getElementById('chip-' + i);
+    chip.className = 'chip ' + v;
+    chip.textContent = v === 'over' ? 'OVER' : v;
+    document.getElementById('spent-' + i).textContent = fmt(spent);
+    document.getElementById('budget-' + i).textContent = fmt(budget);
+    document.getElementById('bar-spent-' + i).style.width = Math.min(100, spent / budget * 100) + '%';
+    document.getElementById('bar-res-' + i).style.width = Math.max(0, Math.min(100 - spent / budget * 100, reserved / budget * 100)) + '%';
+    document.getElementById('reserved-' + i).textContent = fmt(reserved);
+    var rem = document.getElementById('remaining-' + i);
+    rem.textContent = fmt(remaining);
+    rem.className = remaining < 0 ? 'neg' : '';
+    var finalSpent = STEPS[2].spent[i];
+    var frac = finalSpent > 0 ? Math.min(1, spent / finalSpent) : 0;
+    document.getElementById('requests-' + i).textContent = String(Math.round(issue.requests * frac));
+    document.getElementById('tokens-' + i).textContent = Math.round(issue.finalTokens * frac).toLocaleString('en-US');
+    var pend = document.getElementById('pending-' + i);
+    pend.hidden = !s.pending[i];
+    pend.textContent = s.pending[i] ? 'Increase requested: +' + fmt(s.pending[i]) + ' — waiting for a human to approve in the panel.' : '';
+  });
+
+  document.getElementById('totals').innerHTML =
+    '<span>Sample totals</span>'
+    + '<span>spent <b>' + fmt(tSpent) + '</b></span>'
+    + '<span>budget <b>' + fmt(tBudget) + '</b></span>'
+    + '<span>reserved <b>' + fmt(tReserved) + '</b></span>'
+    + '<span>remaining <b>' + fmt(Math.round((tBudget - tSpent - tReserved) * 100) / 100) + '</b></span>';
+  document.getElementById('log').innerHTML = s.log.join('\n');
+}
+
+function stop() {
+  if (timer) { clearInterval(timer); timer = null; }
+  playBtn.textContent = step >= STEPS.length - 1 ? 'Replay' : 'Play';
+}
+function play() {
+  if (step >= STEPS.length - 1) step = 0;
+  render();
+  playBtn.textContent = 'Pause';
+  timer = setInterval(function () {
+    if (step >= STEPS.length - 1) { stop(); return; }
+    step += 1;
+    render();
+    if (step >= STEPS.length - 1) stop();
+  }, 3000);
+}
+playBtn.addEventListener('click', function () { timer ? stop() : play(); });
+document.getElementById('prev').addEventListener('click', function () { stop(); step = Math.max(0, step - 1); render(); stop(); });
+document.getElementById('next').addEventListener('click', function () { stop(); step = Math.min(STEPS.length - 1, step + 1); render(); stop(); });
+scrub.addEventListener('input', function () { stop(); step = Number(scrub.value); render(); stop(); });
+
+render();
+if (reduced) { stop(); } else { play(); }
+</script>
+</body>
+</html>
