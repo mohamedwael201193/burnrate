@@ -5,9 +5,12 @@
 // in the same get_budget summary — it denies the tool call, so the agent stops
 // spending instead of finishing the work and only then discovering Done is refused.
 //
-// The two tools an over-budget agent still needs are always allowed through, unchecked:
-//   get-budget / get_budget            (read the verdict)
+// The four Burnrate tools that cannot spend money are always allowed through, unchecked:
+//   get-budget / get_budget             (read the verdict)
+//   spend-report / spend_report         (read the ledger)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
+//   release-budget / release_budget     (hand back a reservation; it can only free budget)
+// reserve-budget is not one of them: over budget it would be refused anyway.
 // Atlassian's Forge MCP gateway suffixes tool names with the environment
 // (request-increase_development, get-budget_production), so those two exact
 // suffixes pass too — any other suffix (request-increase_evil) is checked.
@@ -36,8 +39,10 @@
 //
 // Wiring: copy .claude/settings.example.json to .claude/settings.json (see that file).
 
-const ALLOWLISTED = new Set(['get-budget', 'get_budget', 'request-increase', 'request_increase']);
-const ALLOWLISTED_RE = /^(get[-_]budget|request[-_]increase)(_(development|production))?$/;
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ALLOWLISTED_RE = /^(get[-_]budget|spend[-_]report|request[-_]increase|release[-_]budget)(_(development|production))?$/;
 // Exact server names only. 'burnrate' is the rovo:mcp registration in the docs,
 // 'burnrate-backup' the fallback registration; 'atlassian'/'rovo' cover clients
 // that name the Forge MCP server that way. Anything else must be named
@@ -51,7 +56,7 @@ export function isAllowlistedTool(toolName, extraServer) {
   if (typeof toolName !== 'string' || !toolName) return false;
   const parts = toolName.split('__').map((x) => x.trim().toLowerCase());
   if (parts.length !== 3 || parts[0] !== 'mcp') return false; // bare names never bypass
-  if (!ALLOWLISTED.has(parts[2]) && !ALLOWLISTED_RE.test(parts[2])) return false;
+  if (!ALLOWLISTED_RE.test(parts[2])) return false;
   if (ALLOWLISTED_SERVERS.has(parts[1])) return true;
   const extra = (Array.isArray(extraServer) ? extraServer : [extraServer])
     .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
@@ -209,14 +214,14 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         + `${Number(budget.spentUsd) > 0 ? ` (spent ${fmt(budget.spentUsd)} with no budget)` : ''}.`
       : isIssueOver(budget)
         ? `${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
-          + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}.`
+          + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}${Number(budget.sampleSpendUsd) > 0 ? `, including ${fmt(budget.sampleSpendUsd)} of SAMPLE data` : ''}.`
         : `${issue} is within its issue budget (spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}), but its project cap is exhausted.`;
     return {
       action: 'deny',
       reason: `Burnrate budget guard: ${headline}${project} `
         + 'This tool call is denied so no more money is spent. Do not retry it. '
         + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for a budget, then stop and wait: '
-        + 'only a person can approve, in the Burnrate panel on the issue. get-budget stays available.',
+        + 'only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available.',
     };
   }
 
@@ -277,8 +282,15 @@ async function main() {
   if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
-if (invokedDirectly) {
+// Compare real paths, not strings: Node resolves symlinks for import.meta.url but
+// leaves argv[1] as typed, so a symlinked hook (or project directory) used to match
+// nothing, print nothing, and so allow every tool call.
+export function isMainModule(argv1, metaUrl) {
+  if (!argv1) return false;
+  const real = (p) => { try { return realpathSync(p); } catch { return p; } };
+  return real(argv1) === real(fileURLToPath(metaUrl));
+}
+if (isMainModule(process.argv[1], import.meta.url)) {
   main().catch((e) => {
     // A crashing guard must not silently wave spend through when fail-closed is on.
     if (failClosed(process.env)) {

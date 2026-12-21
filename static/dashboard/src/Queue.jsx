@@ -21,7 +21,7 @@ export function pendingRequests(ledger, dashboard) {
 // The decision dock for one issue's oldest request. Full and partial both go through approveForIssue with
 // the amount being granted; reject through rejectForIssue. Ids are sent, never shown. The resolver's answer
 // goes up to the parent, which prints the receipt. A refusal stays in the dock, verbatim.
-export function DecisionDock({ issueKey, request: r, refresh, onApproved, onRejected, more }) {
+export function DecisionDock({ issueKey, request: r, refresh, onApproved, onRejected, more, unblock }) {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(null);
 
@@ -50,6 +50,7 @@ export function DecisionDock({ issueKey, request: r, refresh, onApproved, onReje
       refused={refused}
       when={when}
       more={more}
+      unblock={unblock}
       onApprove={() => act('approve', r.amountUsd)}
       onPart={(v) => act('approve', v)}
       onReject={() => act('reject')}

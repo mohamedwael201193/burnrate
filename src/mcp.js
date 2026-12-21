@@ -1,6 +1,6 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample } from './budget.js';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -100,7 +100,7 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   if (name === 'request_increase' && typeof deps.jira?.comment === 'function') {
     try {
       const r = JSON.parse(out.content[0].text);
-      if (r.ok && !r.deduped) { // a deduped identical ask already has its comment
+      if (r.ok && !r.deduped && !holdsSample(r)) { // a deduped identical ask already has its comment; sample issues get none
         await deps.jira.comment(issueKey,
           `Burnrate: an agent requested a ${fmtUsd(r.request.amountUsd)} AI budget increase for ${issueKey}` +
           `${r.request.reason ? ` — ${r.request.reason}` : ''}. ` +

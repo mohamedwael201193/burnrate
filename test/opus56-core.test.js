@@ -186,7 +186,7 @@ test('sample seed: one click writes labelled ledgers, refusals tryable, clear/re
 
   // Two refusals, tryable against the real rules.
   const reserveTry = await trySampleRefusal({ payload: { issueKey: 'BURN-1', kind: 'reserve' }, ...principalCtx(null) }, deps);
-  assert.deepEqual([reserveTry.ok, reserveTry.refused, reserveTry.attemptedUsd], [true, true, 5]);
+  assert.deepEqual([reserveTry.ok, reserveTry.refused, reserveTry.attemptedUsd], [true, true, 0.5]);
   assert.match(reserveTry.reason, /only \$0\.00 is unreserved|request_increase/);
   assert.equal(deps.db.get('BURN-1').reservations.length, 0); // nothing written
   const doneTry = await trySampleRefusal({ payload: { issueKey: 'BURN-1', kind: 'done' }, ...principalCtx(null) }, deps);
@@ -243,7 +243,11 @@ test('Setup includes hook install steps and secret/sample controls (UI source)',
   assert.match(app, /SampleControls/);
   const sample = fs.readFileSync(new URL('../static/dashboard/src/Sample.jsx', import.meta.url), 'utf8');
   assert.match(sample, /Seed sample data/);
-  assert.match(sample, /Try reserve \$5 — refused/);
-  assert.match(sample, /Try Done gate — refused/);
+  assert.match(sample, /<TryChecks/);
   assert.match(sample, /Clear sample/);
+  // Outcome-neutral labels: the button must not announce "refused" before the check runs.
+  const checks = fs.readFileSync(new URL('../static/shared/TryChecks.jsx', import.meta.url), 'utf8');
+  assert.match(checks, /as the agent/);
+  assert.match(checks, /Check the Done gate/);
+  assert.ok(!/— refused/.test(checks));
 });

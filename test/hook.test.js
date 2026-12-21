@@ -24,11 +24,10 @@ test('allowlist: exact server names only — substring and bare names do not byp
   for (const name of [
     'mcp__burnrate__get_budget', 'mcp__burnrate__get-budget',
     'mcp__burnrate-backup__request_increase', 'mcp__atlassian__request-increase',
-    'mcp__rovo__get-budget',
+    'mcp__rovo__get-budget', 'mcp__burnrate__spend_report', 'mcp__burnrate__release_budget', // neither can spend
   ]) assert.equal(isAllowlistedTool(name), true, name);
   for (const name of [
-    'Bash', 'Edit', 'mcp__burnrate__reserve_budget', 'mcp__burnrate__spend_report',
-    'mcp__burnrate__release_budget', '', undefined,
+    'Bash', 'Edit', 'mcp__burnrate__reserve_budget', '', undefined,
     // The blind-judge bypasses: substring server names and bare tool names.
     'mcp__burnrate-evil__get_budget', 'mcp__evil-burnrate__request_increase',
     'mcp__atlassianx__get_budget', 'mcp__rovo2__get_budget', 'mcp__myburnrate__get_budget',

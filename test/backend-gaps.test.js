@@ -411,7 +411,7 @@ test('setProjectCap: admin only (project or issue check), validation, clear with
 test('getDashboard: queue + project caps/totals + forecast + csv, visible issues only', async () => {
   const burn = emptyLedger('BURN-1', 5); burn.spentUsd = 4.5;
   requestIncrease(burn, 2, 'need it', 'agent');
-  const hidden = emptyLedger('SECRET-9', 5); hidden.spentUsd = 9.99;
+  const hidden = emptyLedger('SECRET-9', 5); hidden.spentUsd = 987.654; // a value no ISO timestamp can contain ("…:39.991Z" holds 9.99)
   requestIncrease(hidden, 7, 'hidden', 'agent');
   const deps = {
     listLedgers: async () => [burn, hidden],
@@ -431,7 +431,7 @@ test('getDashboard: queue + project caps/totals + forecast + csv, visible issues
   assert.equal(out.ledgers[0].alert80, true);
   assert.ok('forecast' in out.ledgers[0] && 'forecast' in out.projects[0]);
   assert.ok(out.csv.includes('BURN-1') && !out.csv.includes('SECRET'));
-  assert.ok(!JSON.stringify(out).includes('9.99'));
+  assert.ok(!JSON.stringify(out).includes('987.654'));
 
   const csvOut = await getCsvExport({}, deps);
   assert.deepEqual([csvOut.ok, csvOut.filename, csvOut.rows], [true, 'burnrate-budgets.csv', 1]);

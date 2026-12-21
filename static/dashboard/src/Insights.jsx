@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
 import { Glyph, plural, usd } from '../../shared/lib.jsx';
+import { csvCell } from '../../../src/budget.js';
 
 // Project caps, the pace sentence and CSV export, read defensively from the getDashboard payload.
 // Every block renders only when its field is present and carries a value we can name; unknown shapes
@@ -146,15 +147,11 @@ function CapRow({ c, d, refresh }) {
 // otherwise the rows are built from the visible ledgers, nothing added.
 export function buildCsv(d) {
   if (typeof d?.csv === 'string' && d.csv.trim()) return d.csv;
-  const esc = (v) => {
-    const s = v == null ? '' : String(v);
-    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-  };
   const head = ['issue_key', 'title', 'status', 'verdict', 'budget_usd', 'spent_usd', 'reserved_usd', 'remaining_usd', 'pending_increase_requests', 'tokens', 'updated_at'];
   const rows = (d.ledgers || []).map((x) => [
     x.issueKey, x.title, x.status, x.verdict, x.budgetUsd, x.spentUsd, x.reservedUsd,
     x.remainingUsd, x.pendingIncreases, x.tokens, x.updatedAt,
-  ].map(esc).join(','));
+  ].map(csvCell).join(','));
   return [head.join(','), ...rows].join('\n');
 }
 

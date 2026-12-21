@@ -5,7 +5,7 @@ const Resolver = ResolverModule.default || ResolverModule;
 import { emptyLedger, summary, normalizeLedger } from './budget.js';
 import { createTransact, createKvsLock } from './transact.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
-import { resolverFns, runAction, validate as validateTransition, notifyOverBudget } from './resolvers.js';
+import { resolverFns, runAction, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
 
 const key = (issueKey) => `ledger:${issueKey}`;
@@ -157,11 +157,13 @@ const resolverDeps = {
 resolverDeps.jira.canSiteAdmin = () => hasGlobalPermission('ADMINISTER');
 // Newest browsable issues first, as the calling user: sample-seed targets
 // (a judge who just created an issue seeds that one, not an old ticket).
+// /search/jql refuses unbounded JQL, and a bare ORDER BY is unbounded, so the
+// query carries a restriction (ten years) that still matches every recent issue.
 resolverDeps.jira.listRecentIssues = async (limit = 10) => {
   const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ jql: 'ORDER BY created DESC', maxResults: Math.min(50, Math.max(1, limit)), fields: ['summary'] }),
+    body: JSON.stringify({ jql: SAMPLE_TARGET_JQL, maxResults: Math.min(50, Math.max(1, limit)), fields: ['summary'] }),
   });
   if (!res.ok) throw new Error(`Jira issue search returned HTTP ${res.status}`);
   const data = await res.json();

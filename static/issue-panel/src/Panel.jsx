@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage,
+  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, TryChecks,
   eventAmount, gateLastText, gateText, pctText, slipRows, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
 
@@ -39,15 +39,18 @@ export default function Panel() {
     return () => clearInterval(t);
   }, [load]);
 
-  const approve = async (r) => {
+  // amountUsd given: approve only that part of the request.
+  const decide = async (kind, r, amountUsd) => {
     const before = l.budgetUsd;
     setBusy(true);
     setMsg(null);
     setRefused(null);
     try {
-      const out = await invoke('approve', { id: r.id });
+      const out = await invoke(kind, amountUsd === undefined ? { id: r.id } : { id: r.id, amountUsd });
       if (!out?.ok) {
-        setRefused(out?.reason || 'Approval failed');
+        setRefused(out?.reason || `Could not ${kind} the request`);
+      } else if (kind === 'reject') {
+        setMsg({ text: `Rejected the +${usd(r.amountUsd)} request. The budget stays ${usd(out.budgetUsd)}.` });
       } else {
         setSlip(out);
         setMsg({ text: approvedText(r, before, out) });
@@ -55,6 +58,31 @@ export default function Panel() {
       await load();
     } catch (e) {
       setRefused(String(e?.message || e));
+    }
+    setBusy(false);
+  };
+
+  // Labelled sample on this issue only. The backend refuses it on an issue that already has a budget,
+  // a request or real spend, and clearing restores exactly what was there.
+  const sample = async (name) => {
+    setBusy(true);
+    setMsg(null);
+    setSlip(null);
+    setRefused(null);
+    try {
+      const out = await invoke(name, { issueKeys: [l.issueKey] });
+      if (out?.ok === false) throw new Error(out.reason);
+      if (out?.skipped?.length) throw new Error(`Not changed: ${out.skipped[0].reason}.`);
+      edited.current = false;
+      const kept = name === 'clearSampleData' && out?.cleared?.[0]?.budgetRestored === false;
+      setMsg({
+        text: name !== 'clearSampleData' ? 'Sample loaded and badged SAMPLE. No Jira comment was posted.'
+          : kept ? 'Sample cleared. The budget was changed since, so it stays as set.'
+            : 'Sample cleared. Budget and spend are back to what they were.',
+      });
+      await load();
+    } catch (e) {
+      setMsg({ bad: true, text: String(e?.message || e) });
     }
     setBusy(false);
   };
@@ -102,6 +130,7 @@ export default function Panel() {
   const noSignal = !(l.events || []).length && !l.spentUsd && !l.reservedUsd;
   const hasSpend = (l.events || []).some((e) => e.kind === 'spend');
   const open = l.openReservations || [];
+  const untouched = l.verdict === 'unconfigured' && !pending.length && !open.length;
 
   return (
     <div className="card">
@@ -138,17 +167,36 @@ export default function Panel() {
           <Dock
             key={ask.id}
             request={ask}
+            unblock={l.cheapestUnblock}
             issueKey={l.issueKey}
             busy={busy}
             refused={refused}
             when={when}
-            onApprove={() => approve(ask)}
+            onApprove={() => decide('approve', ask)}
+            onPart={(v) => decide('approve', ask, v)}
+            onReject={() => decide('reject', ask)}
             more={pending.length > 1 && <p className="muted">{pending.length - 1} more waiting after this one.</p>}
           />
+        )}
+        {untouched && (
+          <div className="dock">
+            <p className="muted">See it work first: {usd(2.37)} spent of a {usd(2)} budget, and an agent asking for +{usd(1)}. Labelled SAMPLE, no Jira comment, removed in one click. Needs project admin.</p>
+            <div className="dock-actions">
+              <button type="button" className="btn primary" disabled={busy} onClick={() => sample('seedSampleData')}>Load sample</button>
+            </div>
+          </div>
         )}
       </Stage>
 
       {msg && <p className={`msg${msg.bad ? ' err' : ''}`} role="status">{msg.text}</p>}
+
+      {l.sampleSeeded && (
+        <section>
+          <h3>Try both gates</h3>
+          <TryChecks issueKey={l.issueKey} budgetUsd={l.budgetUsd} spentUsd={l.spentUsd} />
+          <p><button type="button" className="link" disabled={busy} onClick={() => sample('clearSampleData')}>Clear sample</button></p>
+        </section>
+      )}
 
       <div className="money">
         <dl className="num">
@@ -183,7 +231,7 @@ export default function Panel() {
         </Fold>
       )}
       <Fold title="Recent activity"><Recent events={events} /></Fold>
-      <Fold title="Connect Claude Code" open={noSignal}><ConnectBlocks issueKey={l.issueKey} info={info} /></Fold>
+      <Fold title="Connect Claude Code" open={noSignal && !untouched}><ConnectBlocks issueKey={l.issueKey} info={info} /></Fold>
     </div>
   );
 }
@@ -202,10 +250,8 @@ function Fold({ title, open = false, children }) {
 function approvedText(r, before, out) {
   const tail = out.verdict === 'over'
     ? (out.doneGate === 'attached' ? ' Still over budget: Done stays blocked.' : ' Still over budget.')
-    : out.doneGate === 'attached'
-      ? ' Done gate is attached and budget now allows Done.'
-      : ' Budget raised. Done gate: not attached yet — attach validator in workflow.';
-  return `Approved +${usd(r.amountUsd)}: budget ${usd(before)} to ${usd(out.budgetUsd)}.${tail}`;
+    : ' Back inside budget, so the agent can continue and Done is allowed.';
+  return `Approved +${usd(out.grantedUsd ?? r.amountUsd)}: budget ${usd(before)} to ${usd(out.budgetUsd)}.${tail}`;
 }
 
 function Recent({ events }) {

@@ -1,6 +1,6 @@
 # Burnrate+ for judges
 
-> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, `rovo:mcp` OAuth verified live 2026-12-21T22:28Z (`.build/ROVO-OAUTH-LIVE.md`), and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 119/119. Design redo done (16 screens regenerated 2026-12-21; dashboard screens are local-harness, panel budget set/raise used live). Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Production v2.10.0 deployed 2026-12-22**, installed/up-to-date on burnrate.atlassian.net and a fresh demo site. **Pending:** demo video YouTube upload, fresh-stranger browser click-through of the sharing link. Each step below is marked with its state.
+> **Live on burnrate.atlassian.net** (development environment): deploy, install, OTel ingest, issue property, fallback MCP, validator attachment, Done refusal + human raise + Done pass, external MCP enable, `rovo:mcp` OAuth verified live 2026-12-21T22:28Z (`.build/ROVO-OAUTH-LIVE.md`), and hook deny verified live 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent $0.00449301, `permissionDecision: deny`; a hand-run tool-call payload against the live endpoint, not yet a whole Claude Code session; evidence `.build/HOOK-DENY-LIVE.md`). Install link obtained (in README/JUDGES, commit 195dbb0); click-through showed already-installed. Backend tests 141/141. Dashboard and panel screens in the repo are from the local harness; panel budget set/raise was used live. Sub-cent deny amounts now format with enough precision (e.g. $0.0045 of $0.001), tested locally — the live capture above predates that formatting fix and read $0.00 of $0.00. **Production v2.10.0 deployed 2026-12-22**, installed/up-to-date on burnrate.atlassian.net and a fresh demo site. **Pending:** v2.10.0 predates the judge-path fixes in the current code (read-only checks, panel sample, bounded seed search), so production needs one more deploy; demo video YouTube upload; fresh-stranger browser click-through of the sharing link. Each step below is marked with its state.
 
 ## Summary
 
@@ -16,14 +16,28 @@ Links: App ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: https://develo
 | Real Claude Code cost parses and is idempotent | `src/otel.js`, `src/budget.js` | `npm test` on captured fixtures | tested locally |
 | Approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
 | Refusal at Done when over budget | `src/resolvers.js` `validate` (wired in `src/index.js`) | Live Jira 2026-12-21: refused at $0.0045 spent / $0.001 budget, passed after human raise to $5 | verified live |
-| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (119/119) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (141/141) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
 | Reserve through `rovo:mcp` (OAuth) | `manifest.yml` `rovo:mcp`; `reserve()` in `src/budget.js` | Live 2026-12-21T22:28Z: get-budget, reserve $0.50 (`res-2`), reserve $5 refused, request-increase $0.25 (`inc-1`), release (`.build/ROVO-OAUTH-LIVE.md`) | verified live (development-suffixed tools) |
 
 The full table is in README.md.
 
 ## The 3-minute judge path
 
-Self-serve on a fresh install, no owner pre-seeding and no secret shared outside the repo: open the Burnrate+ dashboard **Setup** tab and follow it top to bottom — (1) site admin generates the install secret in-app (reveal/rotate there; plaintext only in KVS secret storage, hash checked by the webtriggers), (2) connect Claude Code + install the PreToolUse hook from the copy blocks, (3) **Seed sample data** in one click (labelled SAMPLE real ledger writes on your first issues: $2.00 budget / $2.37 spent / +$1.00 pending, plus two within-budget issues; clear/reset any time), then **Try reserve $5 — refused** and **Try Done gate — refused**. Attaching the validator to Done remains a manual workflow-editor step (Setup step 5 says how). The path below is the same scenario on the owner's site.
+Self-serve on a fresh install, no owner pre-seeding and no secret shared outside the repo: open the Burnrate+ dashboard **Setup** tab and follow it top to bottom — (1) site admin generates the install secret in-app (reveal/rotate there; plaintext only in KVS secret storage, hash checked by the webtriggers), (2) connect Claude Code + install the PreToolUse hook from the copy blocks, (3) **Seed sample data** in one click (labelled SAMPLE: $2.00 budget / $2.37 spent / +$1.00 pending on one issue, plus two within budget; untouched issues only, no Jira comment, clear or reset any time). Attaching the validator to Done remains a manual workflow-editor step (Setup step 5 says how). The path below is the same scenario on the owner's site.
+
+**Start here: about one minute, no Claude Code, no secret, no workflow edit.** You need to be project admin.
+
+| Do | Expect |
+|---|---|
+| Open any new issue, open the Burnrate panel, click **Load sample** | $2.37 of $2.00 spent, badged SAMPLE, an agent asking for +$1.00 |
+| Click **Reserve $0.50 as the agent**, then **Check the Done gate** | Both refused, with the exact words the agent and Jira get |
+| Click **Approve +$1.00** (or **Approve cheapest +$0.38**, **Approve part**, **Reject**) | Budget $3.00, a receipt with your account |
+| Click both checks again | Both allowed; $0.13 would be left after the reservation. (After the cheapest approval Done is allowed but $0.50 still is not: only $0.01 is free) |
+| Click **Clear sample** | The issue is as it was before |
+
+The two checks are dry runs of the real rules on a copy of the ledger. State: tested locally (`npm test`); not yet run on a live site.
+
+**Then the full path, with a real agent:**
 
 | Time | Step | Expect | State |
 |---|---|---|---|
@@ -42,7 +56,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 119/119 by `npm test` | logic tested locally (119/119); deploy/install/ingest/validator/hook/`rovo:mcp` OAuth verified live |
+| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 141/141 by `npm test` | logic tested locally (141/141); deploy/install/ingest/validator/hook/`rovo:mcp` OAuth verified live |
 | Design | Custom UI in `static/`; 16 design-redo screens in `.build/screens/` (14 local-recording harness screens, plus 2 landing screens, regenerated 2026-12-21) | seen locally at desktop and phone widths; panel budget set/raise used live in Jira |
 | Potential impact | A control on AI spend per ticket. No savings figure is claimed. None has been measured. | not measured |
 | Innovation | Hook checkpoint before the next tool call, Done validator as second gate, reservations through MCP, human approval with no agent approve tool | Done refusal + raise + pass and hook deny verified live 2026-12-21 |
@@ -52,7 +66,7 @@ Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger
 
 ## Reproduce locally (no Atlassian account)
 
-1. `npm test` (119/119). It needs no install. Confirms the logic and the captured Claude Code payloads.
+1. `npm test` (141/141). It needs no install. Confirms the logic and the captured Claude Code payloads.
 2. `npm --prefix static install && npm run build:ui`. Builds the two Custom UI apps.
 3. `cd static && npm run build:shim && cd .. && npm run harness`. Dev-only server on `http://127.0.0.1:4747` with the same handlers. Default secret: `local-harness-secret`. Ingest is at `/ingest`, the fallback MCP endpoint at `/mcp`, the panel at `/panel/?issue=BURN-1`. The fallback curls work against it. In place of moving the issue, ask the validator function directly:
 

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
 
 // The one decision. Waiting -> working -> refused (backend words, verbatim) or gone (the parent prints the receipt).
-// onReject / onPart are optional: the issue panel resolver has neither.
-export default function Dock({ request: r, issueKey, busy, refused, onApprove, onReject, onPart, when, more }) {
+// onReject / onPart are optional; the panel and the dashboard both pass them.
+export default function Dock({ request: r, issueKey, busy, refused, onApprove, onReject, onPart, when, more, unblock }) {
   const [all, setAll] = useState(false);
   const [part, setPart] = useState(null); // null: closed; string: typed amount
   const [bad, setBad] = useState(null);
@@ -27,12 +27,26 @@ export default function Dock({ request: r, issueKey, busy, refused, onApprove, o
         {r.identityVerified === false && <p className="muted">Requester identity not verified: only a project admin can approve.</p>}
         {r.reason && <p className={`dock-why${all ? '' : ' clamp'}`}>&ldquo;{r.reason}&rdquo;</p>}
         {long && <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Read all'}</button>}
+        {unblock?.needed && (unblock.requestedWouldUnblock === false
+          ? <p className="muted">Even the full +{fmtUsd(r.amountUsd)} leaves this over budget: unblocking Done needs +{fmtUsd(unblock.grantUsd)}.</p>
+          : unblock.savingVsRequestedUsd > 0 && (
+            <p className="muted">
+              Cheapest unblock: +{fmtUsd(unblock.grantUsd)} leaves {fmtUsd(unblock.headroomUsd)} and keeps {fmtUsd(unblock.savingVsRequestedUsd)} ungranted.
+              Done passes; the agent gets almost no room to keep working.
+              {unblock.coverHoldsUsd ? ` Covering open holds too needs +${fmtUsd(unblock.coverHoldsUsd)}.` : ''}
+            </p>
+          ))}
         {more}
       </div>
       <div className="dock-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => onApprove()}>
           {busy ? 'Approving' : `Approve +${fmtUsd(r.amountUsd)}`}
         </button>
+        {onPart && unblock?.needed && unblock.savingVsRequestedUsd > 0 && (
+          <button type="button" className="btn" disabled={busy} onClick={() => onPart(unblock.grantUsd)}>
+            Approve cheapest +{fmtUsd(unblock.grantUsd)}
+          </button>
+        )}
         {onPart && (part == null
           ? <button type="button" className="link" disabled={busy} onClick={() => setPart('')}>Approve part</button>
           : (

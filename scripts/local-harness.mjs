@@ -38,6 +38,10 @@ const deps = {
   jira: {
     bulkFetch: async (keys) => keys.filter((k) => issues()[k]?.visible !== false && issues()[k]).map((k) => ({ key: k, summary: issues()[k].summary, status: issues()[k].status || 'To Do' })),
     canEdit: async (k) => issues()[k]?.editable !== false,
+    canBrowse: async () => true,
+    canAdmin: async () => true, // the one fixed local human is project admin (approves unverified MCP requests)
+    canAdminProject: async () => true,
+    listRecentIssues: async (limit = 10) => Object.keys(issues()).slice(-limit).reverse().map((key) => ({ key })), // sample-seed targets, newest first
   },
   connect: { webTriggerUrl: async (k) => `http://127.0.0.1:${PORT}/${k === 'otel-ingest' ? 'ingest' : 'mcp'}`, appId: () => undefined },
 };

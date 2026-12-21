@@ -58,6 +58,7 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
         key={asks[0].id}
         issueKey={focal.issueKey}
         request={asks[0]}
+        unblock={focal.cheapestUnblock}
         refresh={refresh}
         onApproved={(out) => { setRejected(null); setReceipt(out); }}
         onRejected={setRejected}
@@ -78,7 +79,7 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
         {(rejected || unattached || capped.length > 0 || rows.length > lanes.length) && (
           <div className="stage-foot">
             {rejected && <p role="status">{rejected}</p>}
-            {unattached && <p className="muted">Done gate not attached yet. An admin must attach the Burnrate validator to Done.</p>}
+            {unattached && <p className="muted">Done gate has not run here yet: an admin adds the Burnrate validator to Done once (Setup).</p>}
             {capped.length > 0 && (
               <p>
                 Project cap {capped.some((p) => p.overCap) ? 'passed' : 'past 80%'} on {capped.map((p) => p.projectKey).join(', ')}.{' '}

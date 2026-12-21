@@ -1,4 +1,5 @@
 // Pure budget logic — no Forge imports, unit-tested locally (npm test).
+import { cheapestUnblock } from './unblock.js';
 // Kept only to recognise pre-budgetSet ledgers (see normalizeLedger): a fresh
 // issue has NO budget until a human sets one. There is no phantom default.
 export const DEFAULT_BUDGET_USD = 5;
@@ -67,6 +68,12 @@ export function isSampleSpend(x) {
     || String(x.requestId || '').startsWith('sample-')
     || String(x.sessionId || '').startsWith('sample-');
 }
+// Is the in-app sample loaded on this ledger (or ledger summary)? While it is,
+// Burnrate posts no Jira comment for the issue: a seeded demo must never put a
+// fake "over budget" notice in front of a real team. Only the seed counts (a
+// project admin writes it), never spend merely labelled SAMPLE: the agent sends
+// those labels, and one fake sample cent must not silence real notices.
+export const holdsSample = (x) => Boolean(x && (x.sampleSeed || x.sampleSeeded));
 const round = (n) => Math.round(n * 1e8) / 1e8;
 const now = () => new Date().toISOString();
 
@@ -274,6 +281,12 @@ export function summary(l, projectOpts = null) {
     hasSampleSpend: (l.sampleSpendUsd || 0) > 0,
     sampleSeeded: Boolean(l.sampleSeed),
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
+    // Smallest grant that unblocks Done, priced against the oldest pending ask
+    // (src/unblock.js). Decision aid only — granting stays a human click.
+    cheapestUnblock: cheapestUnblock({
+      budgetUsd: budget, budgetSet: isBudgetSet(l), spentUsd: l.spentUsd, reservedUsd: reserved,
+      requestedUsd: (l.increaseRequests || []).find((r) => r.status === 'pending')?.amountUsd ?? null,
+    }),
     updatedAt: l.updatedAt,
     // Project-cap fields only when cap info was supplied (see projectCapInfo):
     // absent entirely when no cap is wired/set, so plain summaries are unchanged.
@@ -652,7 +665,7 @@ export function rejectIncrease(l, id, rejecter = 'human', reason = '') {
   req.rejectedBy = rejecter;
   if (reason) req.rejectReason = String(reason).slice(0, 500);
   l.updatedAt = now();
-  pushEvent(l, { at: l.updatedAt, kind: 'reject', who: rejecter, amountUsd: req.amountUsd, id });
+  pushEvent(l, { at: l.updatedAt, kind: 'reject', who: rejecter, amountUsd: req.amountUsd, id, ...(req.sample === true ? { sample: true } : {}) });
   return { ok: true, rejected: req, ...summary(l) };
 }
 
@@ -690,8 +703,13 @@ export function projectTotals(ledgers, caps = {}, at = now()) {
 }
 
 // CSV export data: accepts ledgers or dashboard summary rows (title/status carried through when present).
-const csvCell = (v) => {
-  const s = v === null || v === undefined ? '' : String(v);
+// Formula injection: an issue title is text anyone can write, and a spreadsheet
+// runs a cell that starts with = + - @ (also behind a tab, CR or space). Text
+// cells that could are prefixed with ' so they stay text. Numbers are left alone:
+// a negative remainingUsd must stay a number.
+export const csvCell = (v) => {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (typeof v === 'string' && /^(\s*[=+\-@]|[\t\r\n])/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export function exportCsv(rows) {
@@ -729,6 +747,14 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
   const realSpend = round((l.spentUsd || 0) - (l.sampleSpendUsd || 0));
   if (realSpend > 0) {
     return { ok: false, reason: `${l.issueKey} already has ${fmtUsd(realSpend)} of real (non-sample) spend, so the sample was not seeded onto it. Pick an issue with no real spend yet.`, ...summary(l) };
+  }
+  // Only an untouched issue takes the sample: it must never re-budget an issue a
+  // person configured, or sit beside a real hold or a real ask.
+  if (isBudgetSet(l)) {
+    return { ok: false, reason: `${l.issueKey} already has a ${fmtUsd(l.budgetUsd)} budget set by a person, so the sample was not seeded over it. Pick an issue with no Burnrate budget yet.`, ...summary(l) };
+  }
+  if ((l.increaseRequests || []).some((r) => r.status === 'pending') || (l.reservations || []).some((r) => r.status === 'open')) {
+    return { ok: false, reason: `${l.issueKey} has a real request or reservation waiting, so the sample was not seeded onto it. Pick an untouched issue.`, ...summary(l) };
   }
   const plan = SAMPLE_PLAN[((planIndex % SAMPLE_PLAN.length) + SAMPLE_PLAN.length) % SAMPLE_PLAN.length];
   l.sampleSeed = {
@@ -781,6 +807,10 @@ export function clearSampleLedger(l, actor, at = now()) {
   const sampleUsd = round(l.sampleSpendUsd || 0);
   const sampleEvents = (l.events || []).filter((e) => e.sample === true || isSampleSpend(e));
   const sampleTokensTotal = sampleEvents.filter((e) => e.kind === 'spend').reduce((n, e) => n + (e.deltaTokens || 0), 0);
+  // What people granted on SAMPLE requests, full or partial (read before the rows go).
+  const sampleGrantedUsd = round((l.increaseRequests || []).filter((r) => r.sample === true && r.status === 'approved').reduce((n, r) => n + (r.approvedUsd || 0), 0));
+  const sampleReqIds = new Set(sampleEvents.filter((e) => typeof e.requestId === 'string').map((e) => dedupeKey(e.requestId)));
+  l.reqSeen = (l.reqSeen || []).filter((h) => !sampleReqIds.has(h));
   l.spentUsd = Math.max(0, round((l.spentUsd || 0) - sampleUsd));
   l.unreservedUsd = Math.max(0, round((l.unreservedUsd || 0) - sampleEvents.reduce((n, e) => n + (e.unreservedUsd || 0), 0)));
   l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
@@ -790,10 +820,11 @@ export function clearSampleLedger(l, actor, at = now()) {
   for (const sid of Object.keys(l.sessions || {})) if (sid.startsWith('sample-')) delete l.sessions[sid];
   for (const sid of Object.keys(l.sessionSrc || {})) if (sid.startsWith('sample-')) delete l.sessionSrc[sid];
   // Restore the pre-seed budget when the current one is still the seeded
-  // budget (or seeded + the approved SAMPLE grant). A budget a human changed
-  // to something else since seeding is theirs and stays.
+  // budget plus exactly what was granted on SAMPLE requests (all of it, or a
+  // part such as the cheapest unblock). A budget a human changed to something
+  // else since seeding is theirs and stays.
   const plan = SAMPLE_PLAN[seed.planIndex ?? 0];
-  const seededBudgets = plan ? [plan.budgetUsd, round(plan.budgetUsd + (plan.increaseUsd || 0))] : [];
+  const seededBudgets = plan ? [round(plan.budgetUsd + sampleGrantedUsd)] : [];
   let budgetRestored = false;
   if (l.sampleSeed && seededBudgets.includes(round(l.budgetUsd))) {
     l.budgetUsd = seed.prevBudgetSet ? (seed.prevBudgetUsd || 0) : 0;

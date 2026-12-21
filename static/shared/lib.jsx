@@ -11,6 +11,7 @@ export { default as Stage } from './Stage.jsx';
 export { default as Dock } from './Dock.jsx';
 export { default as Seismo } from './Seismo.jsx';
 export { default as Slip } from './Slip.jsx';
+export { default as TryChecks } from './TryChecks.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));
@@ -25,7 +26,7 @@ export const when = (iso) => fmtDate(iso, { month: 'short', day: 'numeric', ...T
 export const clock = (iso) => fmtDate(iso, TIME);
 export const day = (iso) => fmtDate(iso, { month: 'short', day: 'numeric' });
 
-export const LABEL = { within: 'Within budget', 'at-risk': 'At risk', over: 'Over budget' };
+export const LABEL = { within: 'Within budget', 'at-risk': 'At risk', over: 'Over budget', unconfigured: 'No budget set' };
 export const KIND = {
   spend: 'Spend',
   reserve: 'Reserved',
@@ -197,8 +198,8 @@ export function ConnectBlocks({ issueKey, info }) {
         <h3>Hard stop: install the PreToolUse hook</h3>
         <p className="note">
           The hook is what stops the agent mid-session: before every tool call it checks this issue&apos;s budget and denies the call
-          while over budget (get-budget and request-increase, including the <span className="mono">_development</span>/<span className="mono">_production</span> suffixed
-          Forge MCP names, always pass so the agent can ask a human). It never auto-approves.
+          while over budget. The Burnrate tools that cannot spend (get-budget, spend-report, request-increase, release-budget, including
+          the <span className="mono">_development</span>/<span className="mono">_production</span> suffixed Forge MCP names) always pass, so the agent can ask a human. It never auto-approves.
         </p>
         <ol className="note">
           <li>Copy <span className="mono">hooks/burnrate-hook.mjs</span> from the Burnrate repo into your project at the same path.</li>
@@ -246,15 +247,16 @@ export function slipRows(out) {
   ].filter((row) => row.v);
 }
 
-// The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator is attached.
+// The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator has run here.
 export function gateText({ verdict, doneGate }) {
+  if (verdict === 'unconfigured') return 'No budget set. Reservations are refused until a person sets one.';
   if (verdict === 'over') {
     return doneGate === 'attached'
       ? 'Done is blocked: spend is over budget. A human must approve an increase.'
-      : 'Over budget. Done gate: not attached yet — an admin must attach the Burnrate validator to Done.';
+      : 'Over budget. A person must approve more before the agent can continue.';
   }
   if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
-  return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget. Done gate: not attached yet.';
+  return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget.';
 }
 
 // When the validator last actually ran. "Attached" alone would keep claiming
@@ -262,7 +264,7 @@ export function gateText({ verdict, doneGate }) {
 // version of that claim.
 export function gateLastText(x) {
   const at = x?.gateLastSeenAt || x?.gateSeenAt;
-  return at ? `Done gate last ran ${when(at)}.` : null;
+  return at ? `Done gate last ran ${when(at)}.` : 'Done gate has not run here yet: an admin adds the Burnrate validator to Done once (Setup).';
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the

@@ -73,6 +73,9 @@ a { color: var(--info); }
 .muted { color: var(--muted); }
 .note { color: var(--muted); }
 .err { color: var(--bad); }
+.ok { color: var(--ok); }
+.try { display: grid; gap: 8px; min-width: 0; }
+.try-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--info); outline-offset: 3px; border-radius: 8px; }
 
@@ -93,6 +96,7 @@ a { color: var(--info); }
 .chip.within { color: var(--ok); }
 .chip.at-risk { color: var(--warn); }
 .chip.over { color: var(--bad); }
+.chip.unconfigured { color: var(--muted); }
 
 /* ---------- buttons. .primary is the one glowing action in a view ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--raised); color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform var(--t-press), opacity var(--t-fast); }

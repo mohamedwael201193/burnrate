@@ -21,11 +21,12 @@
 //   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, reserve as tryReserve, seedSampleLedger, clearSampleLedger, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
 const PANEL_EVENTS = 20;
+export const SAMPLE_TARGET_JQL = 'created >= -3650d ORDER BY created DESC'; // bounded: see listRecentIssues in index.js
 const DASH_EVENTS = 200;
 const MAX_LEDGERS = 1000; // 10 bulkfetch calls at 100 keys
 const issueKeyOf = (context) => context?.extension?.issue?.key;
@@ -94,6 +95,9 @@ export async function notify(deps, issueKey, text) {
 // without a claim fn the ledger stamp is used (caller persists it).
 export async function notifyOverBudget(deps, ledger) {
   if (!ledger || verdict(ledger) !== 'over' || !ledger.overBudgetAt || ledger.overBudgetCommentedAt) return false;
+  // Sample money is not a real overrun: no comment while the issue holds any. The
+  // claim is not taken either, so real spend still over after a clear comments then.
+  if (holdsSample(ledger)) return false;
   if (typeof deps.claimOverComment === 'function') {
     let claimed = false;
     try { claimed = (await deps.claimOverComment(ledger.issueKey, ledger.overBudgetAt)) === true; } catch { return false; }
@@ -160,7 +164,7 @@ async function doApprove(deps, issueKey, payload, approver) {
   const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
   if (capError) return { ok: false, reason: 'Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry.' };
   const out = await mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd, { approverIsAdmin: admin, project }));
-  if (out.ok) {
+  if (out.ok && !holdsSample(out)) {
     await notify(deps, issueKey,
       `Burnrate: budget increase approved for ${issueKey} — granted ${fmtUsd(out.grantedUsd)}` +
       `${out.partial ? ` of the ${fmtUsd(out.approved.amountUsd)} requested (partial approval)` : ''}. ` +
@@ -170,7 +174,7 @@ async function doApprove(deps, issueKey, payload, approver) {
 }
 async function doReject(deps, issueKey, payload, rejecter) {
   const out = await mutate(deps, issueKey, (l) => rejectIncrease(l, payload?.id || payload?.requestId, rejecter, payload?.reason || ''));
-  if (out.ok) {
+  if (out.ok && !holdsSample(out)) {
     await notify(deps, issueKey,
       `Burnrate: budget increase of ${fmtUsd(out.rejected.amountUsd)} for ${issueKey} was rejected. ` +
       `AI budget stays ${fmtUsd(out.budgetUsd)} (spent ${fmtUsd(out.spentUsd)}).`);
@@ -313,7 +317,9 @@ export async function getDashboard(req, deps) {
     connect: await getConnectInfo(req, deps),
     secret: await secretStatusFor(deps, req?.context),
     sample: {
-      seededIssueKeys: rows.filter((l) => l.sampleSeed).map((l) => l.issueKey),
+      // Scenario order (over-budget issue first), so a reset puts each role back where it was.
+      seededIssueKeys: rows.filter((l) => l.sampleSeed).sort((a, b) => (a.sampleSeed.planIndex ?? 0) - (b.sampleSeed.planIndex ?? 0)).map((l) => l.issueKey),
+      tryIssueKey: rows.find((l) => l.sampleSeed?.planIndex === 0)?.issueKey ?? null,
       hasSampleSpend: rows.some((l) => (l.sampleSpendUsd || 0) > 0),
     },
   };
@@ -425,7 +431,7 @@ export async function seedSampleData({ payload, context }, deps) {
   }
   return {
     ok: true, seeded, skipped,
-    note: 'SAMPLE data written to real ledgers and badged SAMPLE everywhere. Try the two refusals, approve the pending SAMPLE increase, then clear or reset the sample from Setup.',
+    note: 'SAMPLE data written to the ledger, badged SAMPLE everywhere; no Jira comment is posted. Try both checks (refused), approve the pending SAMPLE increase, try again (both pass), then clear the sample.',
   };
 }
 export async function clearSampleData({ payload, context }, deps) {
@@ -447,31 +453,37 @@ export async function clearSampleData({ payload, context }, deps) {
   }
   return { ok: true, cleared, skipped, note: cleared.some((c) => c.cleared) ? 'Sample data cleared; pre-seed budgets restored where they were untouched.' : 'No sample data to clear.' };
 }
-// The two refusals, tryable from the dashboard against the seeded sample:
-// (1) reserve — the real reserve() rule on a clone, nothing is written;
-// (2) done — the real workflow validator, exactly as a Done transition runs it.
+// The two gates, tryable from the panel and dashboard: refused while over
+// budget, passing after a person approves. Both are DRY RUNS and read-only:
+// (1) reserve — the real reserve_budget tool for $0.50, on a copy of the ledger;
+// (2) done — the validator's own decision (doneDecision), on a copy of the ledger.
+// Neither writes a ledger, stamps gateSeenAt or posts a comment. The Done one is
+// not a Jira transition, so it can never make the gate read as attached.
+export const TRY_RESERVE_USD = 0.5;
 export async function trySampleRefusal({ payload, context }, deps) {
-  const issueKey = queueIssueKey(payload);
+  const issueKey = queueIssueKey(payload) || issueKeyOf(context) || null;
   if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
   const kind = payload?.kind === 'done' ? 'done' : 'reserve';
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
+  const copy = JSON.parse(JSON.stringify(await deps.load(issueKey)));
+  const doneGate = summary(copy).doneGate;
   if (kind === 'done') {
-    if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
-    const out = await validate({ issue: { key: issueKey } }, deps);
+    const out = doneDecision(copy);
     return {
-      ok: true, kind, issueKey, refused: out.result === false,
-      reason: out.result === false ? out.errorMessage : 'The Done gate allowed it: this issue is not over budget (seed the sample, or approve then reset to try again).',
+      ok: true, kind, issueKey, dryRun: true, refused: out.refused, verdict: out.verdict, doneGate,
+      reason: out.refused ? out.message : `${issueKey} is not over budget, so the Burnrate rule would let Done through.`,
+      note: `Dry run: the validator rule on a copy of the ledger. Nothing was written and no Jira transition ran.${doneGate === 'attached' ? '' : ' Jira enforces it once an admin attaches the validator to Done.'}`,
     };
   }
-  const l = await deps.load(issueKey);
-  const clone = JSON.parse(JSON.stringify(l));
-  const attemptedUsd = Math.max(5, Math.round(((clone.budgetUsd || 0) - (clone.spentUsd || 0)) * 100) / 100 + 1);
-  const out = tryReserve(clone, attemptedUsd, 'sample-agent');
+  // The same tool an agent calls, project cap included; save is a no-op on the copy.
+  const res = await callTool('reserve_budget', { issueKey, amountUsd: TRY_RESERVE_USD }, {
+    load: async () => copy, save: async () => {}, listLedgers: deps.listLedgers, getProjectCap: deps.getProjectCap,
+  }, 'sample-agent');
+  const out = JSON.parse(res.content[0].text);
   return {
-    ok: true, kind, issueKey, refused: !out.ok, attemptedUsd,
-    reason: out.ok ? 'The reservation was allowed on a copy of the ledger; nothing was written. Seed the sample so the issue is over budget, then try again.' : out.reason,
-    note: 'Tried against a copy of the real ledger with the real reserve rule; nothing was written or spent.',
-    ...summary(l),
+    ok: true, kind, issueKey, dryRun: true, refused: out.ok !== true, attemptedUsd: TRY_RESERVE_USD,
+    reason: out.ok === true ? `${fmtUsd(TRY_RESERVE_USD)} fits the unreserved remainder, so the agent could reserve it (${fmtUsd(out.remainingUsd)} would be left).` : out.reason,
+    note: 'Dry run: the real reserve_budget tool on a copy of the ledger. Nothing was reserved, spent or written.',
   };
 }
 
@@ -484,9 +496,24 @@ export const resolverFns = { getLedger, setBudget, approve, reject, approveForIs
 // so the validator can never clobber spend that landed concurrently.
 // Exact-budget rule (see verdict): spent AT the budget refuses Done, same as
 // the hook denies. Spend with no budget ever set refuses too, and says so.
-const overMessage = (issueKey, seen) => (seen.budgetSet === false
+// Sample money can hold a real issue at Done, so the refusal says how to undo that.
+const sampleTail = (seen) => (seen.sampleSpendUsd > 0
+  ? ` This includes ${fmtUsd(seen.sampleSpendUsd)} of SAMPLE data: clear the sample in the Burnrate panel to remove it.` : '');
+const overMessage = (issueKey, seen) => `${overReason(issueKey, seen)}${sampleTail(seen)}`;
+const overReason = (issueKey, seen) => (seen.budgetSet === false
   ? `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} with no AI budget set. A human must set a budget in the Burnrate panel before this can move on.`
   : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`);
+
+// The Done rule itself, no writes: shared by the workflow validator and the dry run,
+// so what the panel shows is what Jira would be told.
+export function doneDecision(l) {
+  const seen = {
+    issueKey: l.issueKey, verdict: verdict(l), spentUsd: l.spentUsd,
+    budgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, budgetSet: isBudgetSet(l), sampleSpendUsd: l.sampleSpendUsd || 0,
+  };
+  const refused = seen.verdict === 'over';
+  return { ...seen, refused, message: refused ? overMessage(l.issueKey, seen) : null };
+}
 
 export async function validate(args, deps) {
   const issueKey = args?.issue?.key;
@@ -498,14 +525,9 @@ export async function validate(args, deps) {
       if (!l.gateSeenAt) l.gateSeenAt = ranAt;
       l.gateLastSeenAt = ranAt; // every run, so the UI can say when the gate last ran
       syncOverBudget(l); // stamp the crossing if spend landed before this field existed
-      seen = { verdict: verdict(l), spentUsd: l.spentUsd, budgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, budgetSet: isBudgetSet(l), issueKey, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
-      if (seen.verdict === 'over') {
-        return {
-          result: false,
-          errorMessage: overMessage(issueKey, seen),
-        };
-      }
-      return { result: true };
+      const decision = doneDecision(l);
+      seen = { ...decision, issueKey, sampleSeed: l.sampleSeed, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
+      return decision.refused ? { result: false, errorMessage: overMessage(issueKey, seen) } : { result: true };
     });
     if (seen?.verdict === 'over') {
       // One Jira comment per crossing, fail-soft: it never changes the validator verdict.

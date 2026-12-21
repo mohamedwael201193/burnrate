@@ -14,7 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24 # same major as manifest.yml runtime (nodejs24.x)
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            static/package-lock.json
       - run: npm ci
       - run: npm test
+      # The Custom UI bundles are not in the repo, so a broken build would otherwise only show at deploy.
+      - run: npm --prefix static ci
+      - run: npm run build:ui

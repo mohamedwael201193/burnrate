@@ -30,6 +30,8 @@
 // the reservation / increase steps check the current state first. A second run changes
 // nothing and reports the state it found.
 
+import { isMainModule } from '../hooks/burnrate-hook.mjs';
+
 export const SAMPLE_MODEL = 'claude-haiku-5-5 (SAMPLE)';
 
 export const PLAN = [
@@ -252,8 +254,7 @@ async function main() {
   await seedSample({ env: process.env, issues });
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
-if (invokedDirectly) {
+if (isMainModule(process.argv[1], import.meta.url)) {
   main().catch((e) => {
     console.error(`seed-sample: ${e.message}`);
     process.exit(1);

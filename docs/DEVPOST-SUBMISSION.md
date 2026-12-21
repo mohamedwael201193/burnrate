@@ -50,7 +50,7 @@ Sample scenario (labelled sample everywhere it appears): a $2.00 budget, $2.37 s
 
 5. A person approves. In the Burnrate issue panel, a user with Edit Issues sets the budget or approves an increase; the approver is recorded. An editor cannot approve their own request; a project admin approving their own is the labelled solo-site exception, recorded as selfApproved. Until a human sets a budget the issue is unconfigured: budget $0, reservations refused, the hook denies.
 
-The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 119/119 (npm test). No savings or impact figure is claimed; none has been measured.
+The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 141/141 (npm test). No savings or impact figure is claimed; none has been measured.
 ```
 
 ## Technology requirement explanation (paste into the tech-requirement field)
@@ -69,15 +69,13 @@ Supporting pieces, not claimed as the bonus: a Claude Code PreToolUse hook (hook
 
 ## Judge install instructions (paste into the install / try-it field)
 
-> Replace the production-link placeholder once the production deploy exists. Until then the only install link is the development-environment one below, and the submission must say so plainly — do not present it as a production link.
+> There is ONE signed sharing link (generated once 2026-12-21; regenerating disables it). Before submitting: redeploy production from the current code, then open the link signed out on a site without Burnrate and confirm it installs that production version. Until both are done, do not call it a production link. Delete the bracketed sentence below once confirmed.
 
 ```
 Install Burnrate+ on your own Jira site (Jira only — do not add Confluence):
 
-Production install link (sharing link installs production; click-test as stranger before submitting; do not regenerate): https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira
+[CONFIRM ON A FRESH SITE FIRST] Install link: https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira
 
-Current link (development environment, generated once 2026-12-21 — do not regenerate, regenerating invalidates it; fresh-site install via Forge CLI verified 2026-12-21, signed-link click-through showed already-installed on the owner's site):
-https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira
 
 App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c
 Owner's live site: burnrate.atlassian.net (development environment)
@@ -89,11 +87,11 @@ Repo: https://github.com/mohamedwael201193/burnrate
 2. Setup step 1: a site admin clicks "Generate install secret" in-app (reveal/rotate there; plaintext only in Forge KVS secret storage, hash checked by the webtriggers). No Forge variable or terminal needed.
 3. Enable external MCP (needed for the rovo:mcp bonus path; off by default): Atlassian Administration -> Apps -> Sites -> your site -> Connected apps -> Burnrate -> enable the tools.
 4. Connect Claude Code to the MCP tools: claude mcp add --transport http burnrate https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c — then run /mcp in Claude Code, authenticate, pick the site. Expect tools get-budget, reserve-budget, release-budget, request-increase, spend-report, and no approve tool. (Development installs show environment-suffixed tool names, e.g. request-increase_development.)
-5. In Setup, seed the labelled sample data in one click (real ledger writes on your first issues: $2.00 budget / $2.37 spent / +$1.00 pending, plus two within-budget issues; clear/reset any time), then click "Try reserve $5 — refused" and "Try Done gate — refused".
+5. In Setup, seed the labelled sample data in one click (up to three recent issues that have no Burnrate budget or spend; no Jira comment: $2.00 budget / $2.37 spent / +$1.00 pending, plus two within-budget issues; clear/reset any time), then click "Reserve $0.50 as the agent" and "Check the Done gate": both refuse. Approve the +$1.00 request and click them again: both are allowed. They are dry runs of the real rules on a copy of the ledger. Faster still: open any new issue, open the Burnrate panel and click "Load sample" for the same steps on one screen, then "Clear sample".
 6. Attach the validator to Done (manual workflow-editor step, Setup step 5): Project settings -> Workflows -> edit the workflow -> select the transition into Done -> Rules -> Validators -> "Burnrate budget validator" -> Publish. Then try moving the over-budget sample issue to Done: Jira refuses it. Approve +$1.00 in the Burnrate panel (needs Edit Issues; the seeded sample request is unverified, so the approver must be a project admin), and Done succeeds.
-7. Hook stop (optional, needs Claude Code): follow the Setup copy blocks to install hooks/burnrate-hook.mjs as a PreToolUse hook and set BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE. While the issue is over budget, the agent's next tool call is blocked; get-budget and request-increase always pass.
+7. Hook stop (optional, needs Claude Code): follow the Setup copy blocks to install hooks/burnrate-hook.mjs as a PreToolUse hook and set BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE. While the issue is over budget, the agent's next tool call is blocked; get-budget, spend-report, request-increase and release-budget always pass.
 
-No Atlassian account? npm test runs the backend tests (119/119) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
+No Atlassian account? npm test runs the backend tests (141/141) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
 ```
 
 ## Built with (paste into "Built with")
@@ -107,7 +105,7 @@ Atlassian Forge (jira:issuePanel, jira:globalPage Custom UI, jira:entityProperty
 ```
 Repo: https://github.com/mohamedwael201193/burnrate
 Live site (development environment): https://burnrate.atlassian.net
-Install link: [PASTE PRODUCTION INSTALL LINK — pending; development link is in the install instructions above]
+Install link: [PASTE THE ONE SHARING LINK FROM ABOVE — only after the production redeploy and fresh-site check]
 Demo video (public YouTube, under 5 minutes): [PASTE PUBLIC YOUTUBE URL — pending upload; current cut is 2:52 but predates the live hook/OAuth proofs and must be recut before upload, see docs/VIDEO-SCRIPT.md]
 ```
 
@@ -123,7 +121,7 @@ Honest limits, stated plainly:
 - Validator attach is manual (workflow editor; no REST attach is documented). The validator checks the issue budget only, not the project cap, and fails open if Burnrate itself errors.
 - rovo:mcp is Preview. External MCP tools are off by default until a site admin enables them.
 - Jira only. Jira+Confluence rovo:mcp installs hit open forum bugs; keep the install Jira-only.
-- Environment, plainly: production v2.10.0 deployed 2026-12-22, installed/up-to-date on burnrate.atlassian.net and fresh demo site one-atlas-x0t0v.atlassian.net; legacy shared secret variable removed from production. Sharing link installs production per Atlassian docs; fresh-stranger browser click-through still pending.
+- Environment, plainly: v2.10.0 predates the judge-path fixes in the current code (read-only checks, panel sample, bounded seed search), so production needs one more deploy. Production v2.10.0 deployed 2026-12-22, installed/up-to-date on burnrate.atlassian.net and fresh demo site one-atlas-x0t0v.atlassian.net; legacy shared secret variable removed from production. Sharing link installs production per Atlassian docs; fresh-stranger browser click-through still pending.
 - JQL search on the burnrate property (burnrateVerdict, burnrateSpentUsd, ...) is declared in the manifest but no query has run yet — not yet verified live.
 - Dashboard screens in the repo/video are the local recording harness (labelled on screen; Jira is faked there, spend is recorded real Claude Code cost at fractions of a cent from short test sessions). Panel budget set/raise, Done refusal/raise/pass, hook deny, and rovo:mcp OAuth were verified live in Jira on 2026-12-21. The $2.00 / $2.37 / +$1.00 figures are one labelled sample scenario, not real spend.
 - No savings or impact figure is claimed; none has been measured. One agent session per ticket is the assumed use; residual ledger races around expired-lock takeover are documented in src/transact.js.
@@ -145,7 +143,9 @@ Burnrate+ was built with Claude Code. Agents wrote and reviewed parts of the cod
 
 ## Pre-submit sweep (delete nothing above; check every box)
 
-- [x] Production v2.10.0 deployed 2026-12-22; install link pasted above. [ ] Click-tested as stranger on a fresh Jira site in browser.
+- [x] Production v2.10.0 deployed 2026-12-22.
+- [ ] Production redeployed from the current code (v2.10.0 predates the judge-path fixes).
+- [ ] Sharing link click-tested signed out on a fresh Jira site; Load sample, both checks, approve, clear all work there.
 - [ ] Video recut (scenes 1 and 9 current), uploaded **public** on YouTube, runtime < 5:00, URL pasted above and opened in a logged-out browser.
 - [ ] AI tools disclosure completed by owner; no brackets left anywhere in the form.
 - [ ] Category = Apps for Software Teams; bonus = Best app with Atlassian MCP only.

@@ -17,7 +17,7 @@ import { emptyLedger, normalizeLedger, applyPoints, summary, fmtUsd } from '../s
 import { handleRpc } from '../src/mcp.js';
 import { validate, approve, approveForIssue, runAction } from '../src/resolvers.js';
 import { createTransact } from '../src/transact.js';
-import { decide } from '../hooks/burnrate-hook.mjs';
+import { decide, isMainModule } from '../hooks/burnrate-hook.mjs';
 
 const ISSUE = 'BURN-1';
 const ROGUE = 'rogue-agent'; // the agent's Jira accountId on the Rovo path
@@ -183,7 +183,6 @@ async function main() {
   if (!r.allRefused || !r.controlsOk) process.exitCode = 1;
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
-if (invokedDirectly) {
+if (isMainModule(process.argv[1], import.meta.url)) {
   main().catch((e) => { console.error('Rogue-agent drill crashed:', e); process.exitCode = 1; });
 }

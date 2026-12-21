@@ -6,7 +6,7 @@ import { DecisionDock } from './Queue.jsx';
 import { CsvButton, pace } from './Insights.jsx';
 
 const RECENT = 6;
-const GROUPS = [['over', 'Past the gate'], ['at-risk', 'At risk'], ['within', 'Within budget']];
+const GROUPS = [['over', 'Past the gate'], ['at-risk', 'At risk'], ['within', 'Within budget'], ['unconfigured', 'No budget set']];
 
 export default function Issues({ d, at, stale, selected, select, refresh }) {
   const inline = useMedia('(max-width: 1079px)');
@@ -93,6 +93,7 @@ function Detail({ x, d, tag, refresh, pin, heading }) {
             key={asks[0].id}
             issueKey={x.issueKey}
             request={asks[0]}
+            unblock={x.cheapestUnblock}
             refresh={refresh}
             onApproved={(out) => { pin(); setRejected(null); setReceipt(out); }}
             onRejected={setRejected}

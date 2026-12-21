@@ -63,7 +63,7 @@ export function headline(rows, focal, asks) {
   if (focal.verdict === 'over') {
     return [`${k} burned through its gate${more}`, asks ? 'The agent asked for more. A person decides.' : gateText(focal)];
   }
-  if (asks) return [`${k} is asking for more`, 'Spend is still inside the budget.'];
+  if (asks) return [`${k} is asking for more`, focal.verdict === 'unconfigured' ? 'No budget is set on it yet.' : 'Spend is still inside the budget.'];
   if (focal.verdict === 'at-risk') return [`${k} is close to its gate`, 'Open reservations would take it past budget.'];
   return ['Every fuse is short of the gate', 'No issue is waiting for a person.'];
 }
