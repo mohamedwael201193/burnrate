@@ -2,11 +2,11 @@
 
 **The agent is stopped by a hook before its next tool call when its Jira issue is over its AI budget.** Sample: a $2.00 budget, $2.37 spent — the Claude Code `PreToolUse` hook checks the issue ledger and blocks the next tool until a person approves more in the Burnrate panel. Real OpenTelemetry cost lands on the ticket, the agent reserves through MCP before expensive work, and a workflow validator also refuses Done while over budget.
 
-> **Honest state:** the hook wiring is **pending — not yet verified live** (see Status). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done. Pending: hook block, Done-refusal test, and `rovo:mcp` OAuth call (panel/admin clicks).
+> **Honest state:** the hook wiring is **pending — not yet verified live** (see Status). Live on burnrate.atlassian.net (development environment, Jira product): deploy, install, OTel ingest, issue property and fallback MCP verified live 2026-12-21; validator attached to Done and Done refusal verified live in Jira 2026-12-21 (budget cut to $0.001, Done refused, human raised budget, Done passed); external MCP tools enabled in Atlassian Admin. Pending: hook block live test and `rovo:mcp` OAuth call.
 
 ## Status
 
-Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; typical budgets here are sample $0.50–$5.00), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done. Pending: hook block before the next tool call, Done refusal test (needs panel budget cut), live `rovo:mcp` OAuth call (needs admin enable + consent), install link, demo video.
+Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real Claude Code OTel spend landed on BURN-1 (recorded amount $0.00449301 — a short haiku test session, not a typical issue budget; typical budgets here are sample $0.50–$5.00), issue property mirrored, fallback MCP reserve `res-1`, validator attached to Done, Done refusal + human-approve + Done pass verified live in the panel 2026-12-21, external MCP enabled. Pending: hook block live, live `rovo:mcp` OAuth call, demo video YouTube upload.
 
 "Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means it has only been read from code or docs.
 
@@ -24,9 +24,9 @@ Live-verified 2026-12-21: Forge deploy + install on burnrate.atlassian.net, real
 | Human approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
 | Panel approve and set-budget need Edit Issues (checked as the user, fails closed) and record the approver | `src/resolvers.js` `approve`, `setBudget`, `mayEdit` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
 | `rovo:mcp` tools check the caller: reads need Browse, writes need Edit Issues; a refusal reveals nothing about the issue | `src/resolvers.js` `runAction` | `npm test` with a stubbed Jira permission answer | tested locally; Forge/Jira wiring not yet verified live |
-| Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | `npm test` and the local recording cover the function result; the refusal inside Jira has not run | tested locally; Forge/Jira wiring not yet verified live |
-| Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | attached on burnrate.atlassian.net, 2026-12-21 | verified live (attachment); refusal pending |
-| Agent calls reach the `rovo:mcp` module | `manifest.yml` `rovo:mcp` and action modules | fallback MCP reserve `res-1` verified live; `rovo:mcp` OAuth call not run | pending — admin enable + consent |
+| Validator refuses Done while verdict is `over` | `src/resolvers.js` `validate`, wired in `src/index.js` | Live in Jira 2026-12-21: budget $0.001 vs spent $0.0045, Done refused with Burnrate message; budget raised to $5 by human, Done passed | verified live |
+| Admin attaches the validator to the Done transition | Jira workflow editor; `manifest.yml` `jira:workflowValidator` | attached + refusal verified on burnrate.atlassian.net, 2026-12-21 | verified live |
+| Agent calls reach the `rovo:mcp` module | `manifest.yml` `rovo:mcp` and action modules | fallback MCP reserve `res-1` verified live; `rovo:mcp` OAuth call not run | pending — OAuth call (tools enabled in Admin 2026-12-21) |
 | Issue property `burnrate` mirrors the summary | `src/index.js` `save` | mirrored on BURN-1, 2026-12-21 | verified live |
 | Dashboard and issue panel (Custom UI) | `src/resolvers.js`, `static/` | Production build passes; `scripts/screens.mjs` drives a dev build in a browser at desktop and phone widths against the local harness | tested locally; Forge/Jira wiring not yet verified live |
 | Dashboard lists only issues the viewer can browse (fails closed if Jira does not answer) | `src/resolvers.js` `getDashboard` | `npm test` with a stubbed Jira answer | tested locally; Forge/Jira wiring not yet verified live |
@@ -87,7 +87,7 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
 
    - The UI build is required: `static/*/dist` is not in the repo.
    - App ID: bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c.
-   - **Install link: `INSTALL_LINK_PLACEHOLDER` (pending owner step).** Owner: open the Atlassian Developer Console, open this app, go to Distribution / Sharing, set sharing to "anyone with the link", copy the install link, and paste it here and in JUDGES.md replacing `INSTALL_LINK_PLACEHOLDER`. Generate it once and do not regenerate it after submission; verify it installs on a fresh site before submitting.
+   - **Install link: https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira — generated once 2026-12-21, do not regenerate (regenerating invalidates it). Production build verified installing on fresh demo site one-atlas-x0t0v.atlassian.net via Forge CLI; signed-link click-through pending browser check.
    - 
 
 2. **Set the shared secret.** Without it, both webtriggers return 503.
@@ -99,7 +99,7 @@ Use the Forge CLI logged in to the owning Atlassian account. The app is Jira onl
 
    Generate the value with `openssl rand -hex 24`. Keep it out of the repo. A missing or wrong secret gets 401.
 
-3. **Attach the validator to Done.** An admin does this in the workflow editor. Project settings, then Workflows, edit the workflow, select the transition into Done, then Rules, then Validators, then "Burnrate budget validator", then Publish. No REST attach is documented. Attached on burnrate.atlassian.net 2026-12-21; the refusal itself is pending test.
+3. **Attach the validator to Done.** An admin does this in the workflow editor. Project settings, then Workflows, edit the workflow, select the transition into Done, then Rules, then Validators, then "Burnrate budget validator", then Publish. No REST attach is documented. Attached and refusal verified live on burnrate.atlassian.net 2026-12-21.
 
 4. **Enable external MCP (optional).** This is needed for Claude Code to reach `rovo:mcp`. Atlassian Administration, then Apps, then Sites, then your site, then Connected apps, then Burnrate. Enable the tools. External clients are off by default.
 
