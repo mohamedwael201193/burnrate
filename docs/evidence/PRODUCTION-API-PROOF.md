@@ -113,19 +113,16 @@ Probed 2026-12-22T02:07Z:
   `ADMINISTER_PROJECTS` **false**. The pending SAMPLE request has an
   unverified requester identity, and `approveIncrease` (`src/budget.js`)
   refuses unverified-identity approvals from anyone who is not a project
-  admin. So before the approve click can succeed, the owner must add himself
-  to the BURN project's Administrators role (or otherwise gain
-  Administer Projects on BURN), then click **Approve +$1.00** in the Burnrate
+  admin. At 02:08Z that meant the owner first needed Administer Projects on
+  BURN (no longer needed, see the note at the top), then to click **Approve +$1.00** in the Burnrate
   panel/dashboard on BURN-1 in the browser. Expected after: budget $6.00,
   pending 0, verdict within (re-checkable via the property/JQL above).
 
-## Blockers that need the owner in a browser (nothing else outstanding)
+## Blockers that need the owner in a browser (as of 02:08Z)
 
 1. **Generate the production install secret** — dashboard Setup tab (site
    admin). Until then both production webtriggers stay 503 fail-closed and
    the hook/OTel path cannot run against production.
 2. **`rovo:mcp` production OAuth consent** — Claude Code `/mcp` authenticate
    against burnrate.atlassian.net, then the five tool calls (§4).
-3. **Approve the pending SAMPLE +$1.00 on BURN-1** — first gain
-   Administer Projects on BURN (currently false for the owner), then the
-   panel Approve click (§5).
+3. **Approve the pending SAMPLE +$1.00 on BURN-1** — the panel Approve click (§5).

@@ -32,6 +32,8 @@ Forge gives no way to call a panel button from outside a browser. So a test-only
 | Jira mirror | Issue property, comments, JQL `burnrateVerdict = "over"` | Same numbers as the ledger; three comments on BRPROOF-1; the two over-budget tickets | 38, 39, 86 |
 | Sample | An editor loads it; an admin loads, checks, approves, clears | Refused; $2.37 of $2.00, three refusals and Done 400, then Done 204; nothing left, no comment | 87–96 |
 
+Reading entries 80 and 82: `claudeTotal` adds up the totals of both runs in `claudeRuns`. A resumed run's total already includes the first run, so that sum counts the first run twice. Compare `claudeLast` with `ledger`: they match.
+
 ## Real sessions, stopped and finished
 
 Each one was asked to read eight files, one tool call at a time, on a deliberately tiny budget.

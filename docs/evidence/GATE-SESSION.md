@@ -11,7 +11,7 @@
 1. Counts the prompt with the API's own token counter, which is free, and prices it at the most it can cost.
 2. Reads what the ticket has left, minus what other requests are holding right now.
 3. Lowers the longest allowed answer so that the prompt plus that answer fits, and holds that amount.
-4. If not even a short answer fits, it does not send the request. It asks a person in Jira and waits for the approval.
+4. If not even a short answer fits, it does not send the request. It asks a person in Jira and waits for the approval, 300 seconds by default (`BURNRATE_GATE_WAIT`). Then it stops, and you continue with `--continue`.
 5. Afterwards it puts the real cost on the ticket, worked out from the usage in the API's answer, and gives the rest of the hold back.
 
 ## What happened
