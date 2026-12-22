@@ -2,7 +2,7 @@
 
 **Ask, report a bug, or make a privacy request:** leave a comment on the Burnrate+ project page on Devpost, or, if the
 repository is open to you, [open an issue](https://github.com/mohamedwael201193/burnrate/issues). Both are public, so leave out
-secrets, account IDs and anything private about your site. For anything private, say only that, and you will be given another way
+secrets, webtrigger URLs, account IDs and anything private about your site. For anything private, say only that, and you will be given another way
 to send the details.
 
 ## Before you write
