@@ -16,9 +16,9 @@
 // (POST <BURNRATE_MCP_URL>/burnrate/ticket), so the reservation is bound to the session and its reported cost counts against
 // it. It never prints the ticket, and a failure there only adds context: it cannot stop or crash a session. Where a site
 // admin requires tickets, only a reservation bound to this session counts, whatever BURNRATE_REQUIRE_RESERVATION says.
-// Subagents share their parent's session id, so they work on its reservation; a cleared or new session has a new id and
+// A subagent is taken to carry its parent's session id (not measured), so it works on that reservation; a new session has its own id and
 // must reserve its own. The ticket depends on the hook's session_id being the session.id in Claude Code's telemetry. The hooks
-// page does not say so; it was measured on 23 December 2026 in a local session (Claude Code 2.1.356): the same id in both.
+// page does not say so; it was measured on 22 December 2026 (UTC) in a local session (Claude Code 2.1.356): the same id in both.
 //
 // The four Burnrate tools that cannot spend money are always allowed through, unchecked:
 //   get-budget / get_budget             (read the verdict)
