@@ -160,13 +160,13 @@ https://burnrate-james32135s-projects.vercel.app
 The files are in the owner's `devpost-gallery` folder, 3:2, under 1 MB each. Use `0-thumbnail.jpg` as the project thumbnail and upload the others in this order. Every picture says where it was taken. Captions:
 
 ```
-1. A real Claude Code agent is denied its next edit: its ticket is out of budget. Panel on a local stand-in for Jira.
+1. A real Claude Code agent is denied its next command: its ticket is past its $0.35 budget. Panel on a local stand-in for Jira.
 2. Live Jira Cloud, production install, sample data: Jira refuses Done, and one JQL query finds the ticket.
-3. Only a person can approve more. The panel prints a receipt. Local stand-in for Jira, scripted click.
-4. The same session finishes the job: 3 of 3 tests pass. Local stand-in for Jira.
+3. A second real session, on $0.40. Only a person can approve more, and the panel prints a receipt. Local stand-in for Jira, scripted click.
+4. That second session then finishes the job: 21 of 21 tests pass. Local stand-in for Jira.
 5. Five tools through Atlassian MCP, called live over OAuth on the development install. None of them approves.
 6. Every ticket on one dashboard. Sample data, local stand-in for Jira.
-7. How late the stop is, measured.
+7. How late the stop is, measured: 3 to 13 cents over on budgets of 20 to 40 cents.
 ```
 
 ## Built with

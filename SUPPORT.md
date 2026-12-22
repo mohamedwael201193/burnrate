@@ -1,7 +1,6 @@
 # Burnrate+ support
 
-**Ask, report a bug, or make a privacy request:** leave a comment on the Burnrate+ project page on Devpost, or, if the
-repository is open to you, [open an issue](https://github.com/mohamedwael201193/burnrate/issues). Both are public, so leave out
+**Ask, report a bug, or make a privacy request:** leave a comment on the Burnrate+ project page on Devpost. It is public, so leave out
 secrets, webtrigger URLs, account IDs and anything private about your site. For anything private, say only that, and you will be given another way
 to send the details.
 
@@ -13,7 +12,7 @@ to send the details.
 | "bad secret" (HTTP 401) | The secret was rotated. Copy the new one from Setup |
 | Every tool call is denied with "could not check the budget" | The hook cannot reach the app. Check `BURNRATE_MCP_URL`, `BURNRATE_SECRET` and `BURNRATE_ISSUE`. It denies on purpose when it cannot check |
 | Every tool call is denied with "BURNRATE_MCP_URL is not set" | Claude Code was started without the address of the budget. Start it with `source .claude/burnrate.env && claude` |
-| "Gate not seen yet" on Move to Done | An admin has not added the Burnrate validator to the Done transition, or nobody has used that transition since |
+| "Not checked yet" on Move to Done | An admin has not added the Burnrate validator to the Done transition, or nobody has used that transition since |
 | Approve is refused | The request has no verified person behind it, or it is your own. A project admin, or a Jira admin who can see the project, can approve it |
 | The Atlassian sign-in for the MCP tools shows no site to pick | A site admin has to enable the app's tools once: Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, **Enable tools** |
 
