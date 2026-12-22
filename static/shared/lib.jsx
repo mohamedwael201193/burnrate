@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
 import { Glyph } from './Glyphs.jsx';
+import hookSource from '../../hooks/burnrate-hook.mjs?raw';
 
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
@@ -131,6 +132,7 @@ export function CopyBlock({ text, label, title }) {
 const PH_INGEST = '<ingest webtrigger URL: forge webtrigger list>';
 const PH_MCP = '<mcp webtrigger URL: forge webtrigger list>';
 const PH_ROVO = 'https://mcp.atlassian.com/forge/<APP_ID>';
+const SETUP_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs'; // hooks/burnrate-setup.mjs, served next to the landing page
 
 // Exact env vars + MCP commands for Claude Code. URLs come from getConnectInfo; when missing they are visible placeholders.
 export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
@@ -156,6 +158,7 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
     hooks: { SessionStart: [{ hooks }], PreToolUse: [{ matcher: '.*', hooks }] },
   }, null, 2);
   return {
+    quick: `curl -fsSLO ${SETUP_URL}\nnode burnrate-setup.mjs --issue ${issueKey || 'PROJ-123'} \\\n  --mcp "${mcpUrl || PH_MCP}" \\\n  --ingest "${ingest}" \\\n  --rovo "${rovoMcpUrl || PH_ROVO}"`,
     env,
     forgeMcp: `claude mcp add --transport http burnrate "${rovoMcpUrl || PH_ROVO}"`,
     hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <install secret from Setup>"`,
@@ -164,62 +167,65 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
   };
 }
 
-export function ConnectBlocks({ issueKey, info }) {
-  const { env, forgeMcp, hookMcp, hookEnv, hookSettings } = connectText({ issueKey, ...(info || {}) });
-  const noRovo = !info?.rovoMcpUrl;
+export function ConnectBlocks({ issueKey, info, pickIssue }) {
+  const [key, setKey] = useState(issueKey);
+  const { quick, env, forgeMcp, hookMcp, hookEnv, hookSettings } = connectText({ issueKey: key, ...(info || {}) });
   return (
     <div className="steps">
-      <p className="note">
-        Spend reaches this ticket only from a real Claude Code session. Set these before you start <span className="mono">claude</span>.{' '}
-        <span className="mono">&lt;install secret from Setup&gt;</span> is generated in this app: a site admin reveals or rotates it in the
-        dashboard Setup tab (no Forge variable or terminal needed; a legacy <span className="mono">BURNRATE_SECRET</span> variable is still accepted if set).
-      </p>
       <section className="step">
-        <h3>Telemetry: real cost per request</h3>
-        <CopyBlock title="Shell, 8 variables" text={env} label="Claude Code OpenTelemetry environment variables" />
+        <h3>In your project folder</h3>
+        {pickIssue && (
+          <label className="field key-field"><span>Jira issue the agent will work on</span>
+            <input value={key} onChange={(e) => setKey(e.target.value.trim().toUpperCase())} spellCheck="false" autoComplete="off" />
+          </label>
+        )}
+        <CopyBlock title="Terminal" text={quick} label="Setup commands for this project folder" />
+        <p className="note">
+          It asks for the install secret, adds the hook and the cost reporting to this folder only, and ends by saying whether the
+          next tool call on {key || 'the issue'} would run or be denied. Then start the agent
+          with <span className="mono">source .claude/burnrate.env &amp;&amp; claude</span>.
+          To ask again at any time: <span className="mono">node burnrate-setup.mjs --check</span>.
+        </p>
+        {!info?.ingestUrl && <p className="note err">The two webtrigger addresses were not provided by the backend, so replace the bracketed placeholders.</p>}
       </section>
       <section className="step">
-        <h3>Budget tools for the agent: Forge MCP (recommended)</h3>
+        <h3>Atlassian MCP, once per install</h3>
         <p className="note">
-          <b>First, once per install, an admin turns the tools on:</b> Atlassian Administration, Apps, Sites, this site, Connected apps,
+          An admin turns the tools on: Atlassian Administration, Apps, Sites, this site, Connected apps,
           Burnrate+, Details, <b>Enable tools</b>. They are off by default, and until then the sign-in page has no site to pick.
           Burnrate cannot read that switch, so nothing here says whether it is on.
-        </p>
-        <CopyBlock title="Shell" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
-        <p className="note">
-          Then run <span className="mono">/mcp</span> in Claude Code and sign in with Atlassian (OAuth); no secret goes in this command.
-          Tools run with the signed-in user&apos;s permissions.
-          {noRovo && ' The app id was not available here, so replace <APP_ID> with the id from the app manifest.'}
+          Then run <span className="mono">/mcp</span> in Claude Code and sign in. Tools run with that person&apos;s permissions.
         </p>
       </section>
+      <details className="by-hand">
+        <summary><Glyph name="chevron" size={16} />Set it up by hand instead</summary>
+        <div className="steps">
+          <section className="step">
+            <h3>1. Cost reporting</h3>
+            <p className="note">Set these before you start <span className="mono">claude</span>. Keep the secret out of git.</p>
+            <CopyBlock title="Shell, 8 variables" text={env} label="Claude Code OpenTelemetry environment variables" />
+          </section>
+          <section className="step">
+            <h3>2. Budget tools</h3>
+            <CopyBlock title="Atlassian MCP, signed in as a person" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
+            <CopyBlock title="Fallback, with the install secret" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
+          </section>
+          <section className="step">
+            <h3>3. The hook that stops the agent</h3>
+            <p className="note">Save this file as <span className="mono">hooks/burnrate-hook.mjs</span> in your project.</p>
+            <CopyBlock title="hooks/burnrate-hook.mjs" text={hookSource} label="The Burnrate hook, full source" />
+            <CopyBlock title=".claude/settings.json (merge)" text={hookSettings} label="Claude Code hook settings" />
+            <CopyBlock title="Shell, hook variables" text={hookEnv} label="Burnrate hook environment variables" />
+          </section>
+        </div>
+      </details>
       <section className="step">
-        <h3>Fallback: webtrigger MCP with a shared secret</h3>
-        <CopyBlock title="Shell" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
-        {!info?.ingestUrl && <p className="note err">Webtrigger URLs were not provided by the backend; replace the bracketed placeholders.</p>}
-      </section>
-      <section className="step">
-        <h3>Hard stop: install the PreToolUse hook</h3>
+        <h3>What the hook does</h3>
         <p className="note">
-          The hook is what stops the agent mid-session: before every tool call it checks this issue&apos;s budget and denies the call
-          while over budget. The Burnrate tools that cannot spend (get-budget, spend-report, request-increase, release-budget, including
-          the <span className="mono">_development</span>/<span className="mono">_production</span> suffixed Forge MCP names) always pass, so the agent can ask a human. It never auto-approves.
-        </p>
-        <p className="note">
-          From 80% spent it tells the agent to finish, summarise and ask, and denies starting subagents.
-          The <span className="mono">SessionStart</span> entry opens each session with the budget and these rules.
-        </p>
-        <ol className="note">
-          <li>Copy <span className="mono">hooks/burnrate-hook.mjs</span> from the Burnrate repo into your project at the same path.</li>
-          <li>Merge this into <span className="mono">.claude/settings.json</span> (or copy <span className="mono">.claude/settings.example.json</span> from the repo):</li>
-        </ol>
-        <CopyBlock title=".claude/settings.json (merge)" text={hookSettings} label="Claude Code PreToolUse hook settings" />
-        <p className="note">Then set the hook environment before starting <span className="mono">claude</span> (same install secret as above; keep it out of git — use <span className="mono">.claude/settings.local.json</span> or your shell):</p>
-        <CopyBlock title="Shell, hook variables" text={hookEnv} label="Burnrate hook environment variables" />
-        <p className="note">
-          Fail-closed is the default: if the budget cannot be checked, tool calls are denied. Set <span className="mono">BURNRATE_FAIL_CLOSED=false</span> only
-          if you would rather work continue unchecked. Verify: seed the sample (Setup), point <span className="mono">BURNRATE_ISSUE</span> at the over-budget
-          sample issue, and ask Claude Code to run any tool — it is denied with the over-budget message, the stop is recorded on the
-          issue (this panel and the dashboard then show “Agent stopped before &lt;tool&gt; — $x of $y”), while request-increase still works.
+          Before every tool call it checks this issue&apos;s budget. From 80% spent it tells the agent to finish and ask, and denies
+          subagents. At 100% it denies every call except the four Burnrate tools that cannot spend, and records the stop on the issue.
+          Atlassian adds <span className="mono">_development</span> or <span className="mono">_production</span> to those tool names; both pass.
+          If the budget cannot be read, it denies too; <span className="mono">BURNRATE_FAIL_CLOSED=false</span> turns that off. It never approves anything.
         </p>
       </section>
     </div>

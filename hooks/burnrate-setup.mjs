@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// Connects one project folder to one Jira issue's Burnrate budget, then checks that it works.
+//
+//   node burnrate-setup.mjs --issue BURN-1 --mcp <mcp webtrigger URL> --ingest <ingest webtrigger URL> [--rovo <Forge MCP URL>]
+//   node burnrate-setup.mjs --check        only ask what the hook would answer now
+//
+// The Burnrate Setup tab in Jira prints the first line with your site's values. What it does, all inside this folder:
+//   1. hooks/burnrate-hook.mjs       the PreToolUse hook. Kept if it is there, downloaded if it is not.
+//   2. .claude/settings.local.json   the hook entries, merged into what the file already has.
+//   3. .claude/burnrate.env          cost reporting, the budget address and the install secret. Kept out of git.
+//   4. claude mcp add                the budget tools, if the claude command is installed.
+// Then start Claude Code from a shell that has read that file:  source .claude/burnrate.env && claude
+// Claude Code ignores cost reporting set by a project folder, so a person has to turn it on in their own shell. Without the
+// file the hook has no address to ask and denies every tool call, so a forgotten step cannot spend unseen.
+// The secret is asked for on screen and never printed. It is sent only to the two URLs given here.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const HOOK_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-hook.mjs';
+const HOOK = 'hooks/burnrate-hook.mjs';
+const SETTINGS = '.claude/settings.local.json';
+const ENV_FILE = '.claude/burnrate.env';
+const START = `source ${ENV_FILE} && claude`;
+const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"';
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const safeUrl = (u) => /^https:\/\//i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)([:/]|$)/i.test(u);
+
+export function parseArgs(argv) {
+  const out = { check: argv.includes('--check') };
+  for (const name of ['issue', 'mcp', 'ingest', 'rovo']) {
+    const i = argv.indexOf(`--${name}`);
+    if (i >= 0) out[name] = String(argv[i + 1] || '').trim();
+  }
+  if (out.check) return out;
+  if (!ISSUE_KEY.test(out.issue || '')) throw new Error('--issue needs a Jira issue key, for example BURN-1');
+  for (const name of ['mcp', 'ingest']) if (!safeUrl(out[name] || '')) throw new Error(`--${name} needs the https address shown in the Burnrate Setup tab`);
+  if (out.rovo && !safeUrl(out.rovo)) throw new Error('--rovo needs an https address');
+  return out;
+}
+
+// The variables Claude Code reads for cost reporting, and the ones the hook reads.
+export const envFor = ({ issue, mcp, ingest, secret }) => ({
+  CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+  OTEL_METRICS_EXPORTER: 'otlp',
+  OTEL_LOGS_EXPORTER: 'otlp',
+  OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ingest,
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ingest,
+  OTEL_EXPORTER_OTLP_HEADERS: `x-burnrate-secret=${secret}`,
+  OTEL_RESOURCE_ATTRIBUTES: `burnrate.issue=${issue}`,
+  BURNRATE_MCP_URL: mcp,
+  BURNRATE_SECRET: secret,
+  BURNRATE_ISSUE: issue,
+});
+
+const quote = (v) => `'${String(v).replaceAll("'", "'\\''")}'`;
+export const toShell = (values) => `${Object.entries(values).map(([k, v]) => `export ${k}=${quote(v)}`).join('\n')}\n`;
+export const fromShell = (text) => Object.fromEntries([...text.matchAll(/^export (\w+)='(.*)'$/gm)].map(([, k, v]) => [k, v.replaceAll("'\\''", "'")]));
+
+// Adds our two hook entries. Everything else in the file stays, and running it twice adds nothing twice.
+export function mergeSettings(current) {
+  const next = { ...current, hooks: { ...current.hooks } };
+  const mine = (entry) => (entry.hooks || []).some((h) => String(h.command || '').includes('burnrate-hook.mjs'));
+  const entry = { hooks: [{ type: 'command', command: HOOK_COMMAND, timeout: 10 }] };
+  next.hooks.SessionStart = [...(next.hooks.SessionStart || []).filter((x) => !mine(x)), entry];
+  next.hooks.PreToolUse = [...(next.hooks.PreToolUse || []).filter((x) => !mine(x)), { matcher: '*', ...entry }];
+  return next;
+}
+
+// What the installed hook would answer to the next tool call. It asks the real budget and records no stop on the issue.
+export async function check({ dir, env, fetchImpl = fetch }) {
+  const { decide, sessionBriefing } = await import(pathToFileURL(path.join(dir, HOOK)));
+  const quiet = (url, init) => (String(url).endsWith('/burnrate/stop') ? Promise.resolve(new Response('{}')) : fetchImpl(url, init));
+  const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' }, env, fetchImpl: quiet });
+  const briefing = d.reason || d.context ? '' : String(await sessionBriefing({ env, fetchImpl }) || '').split(' Reserve with')[0].replace(/^Burnrate: this session works on \S+\. /, '');
+  const text = String(d.reason || d.context || briefing).replace(/^Burnrate( budget guard)?: /, '').split(' This tool call is denied.')[0];
+  return { denied: d.action === 'deny', unread: /could not check the budget/.test(text), text };
+}
+
+function askSecret() {
+  return new Promise((resolve, reject) => {
+    const { stdin, stdout } = process;
+    if (!stdin.isTTY) { reject(new Error('Set BURNRATE_SECRET, or run this in a terminal so it can ask for the install secret')); return; }
+    stdout.write('Install secret (Burnrate Setup, step 1; not shown while you paste): ');
+    stdin.setRawMode(true);
+    stdin.setEncoding('utf8');
+    let got = '';
+    const done = (fn, v) => { stdin.setRawMode(false); stdin.pause(); stdin.removeListener('data', on); stdout.write('\n'); fn(v); };
+    const on = (chunk) => {
+      for (const c of chunk.replace(/\u001b\[20[01]~/g, '')) { // some terminals wrap a paste in these marks
+        if (c === '\r' || c === '\n') { done(resolve, got.trim()); return; }
+        if (c === '\u0003') { done(reject, new Error('Stopped, nothing was changed')); return; }
+        got = c === '\u007f' ? got.slice(0, -1) : got + c;
+      }
+    };
+    stdin.on('data', on);
+  });
+}
+
+const readSettings = (file) => {
+  if (!fs.existsSync(file)) return {};
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error(`${SETTINGS} is not valid JSON, so it was left alone. Fix it and run this again`); }
+};
+
+export async function setup(args, { dir = process.cwd(), env = process.env, fetchImpl = fetch, ask = askSecret, run = spawnSync, say = console.log } = {}) {
+  const file = path.join(dir, SETTINGS);
+  const envFile = path.join(dir, ENV_FILE);
+  const settings = readSettings(file);
+  const saved = fs.existsSync(envFile) ? fromShell(fs.readFileSync(envFile, 'utf8')) : {};
+  const report = async (values) => {
+    const c = await check({ dir, env: values, fetchImpl });
+    if (c.unread) { say(`NOT CONNECTED  ${c.text}`); return 1; }
+    say(`${c.denied ? 'WOULD BE DENIED' : 'WOULD RUN'}  the next tool call on ${values.BURNRATE_ISSUE}. ${c.text}`.trim());
+    return 0;
+  };
+  if (args.check) {
+    if (!fs.existsSync(path.join(dir, HOOK))) throw new Error(`${HOOK} is not here. Run the setup line from the Burnrate Setup tab first`);
+    return report({ ...env, ...saved });
+  }
+
+  const same = saved.BURNRATE_MCP_URL === args.mcp;
+  const secret = String(env.BURNRATE_SECRET || (same && saved.BURNRATE_SECRET) || await ask()).trim();
+  if (!secret || /[\s<>]/.test(secret)) throw new Error('That is not an install secret. Nothing was changed');
+
+  const hook = path.join(dir, HOOK);
+  if (fs.existsSync(hook)) say(`kept   ${HOOK}`);
+  else {
+    const res = await fetchImpl(HOOK_URL);
+    const text = res.ok ? await res.text() : '';
+    if (!text.includes('export async function decide(')) throw new Error(`Could not download the hook from ${HOOK_URL}. Nothing was changed`);
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, text);
+    say(`added  ${HOOK}`);
+  }
+
+  const values = envFor({ ...args, secret });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(mergeSettings(settings), null, 2)}\n`);
+  fs.writeFileSync(envFile, toShell(values), { mode: 0o600 });
+  fs.chmodSync(envFile, 0o600);
+  say(`wrote  ${SETTINGS} and ${ENV_FILE}`);
+  const exclude = path.join(dir, '.git', 'info', 'exclude');
+  if (fs.existsSync(path.join(dir, '.git', 'info'))) {
+    const had = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
+    const missing = [SETTINGS, ENV_FILE].filter((x) => !had.split('\n').includes(x));
+    if (missing.length) fs.writeFileSync(exclude, `${had}${had && !had.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
+  } else say(`note   this is not the top of a git repository. Keep ${ENV_FILE} out of git: it holds the secret`);
+
+  const add = (name, url, extra = []) => run('claude', ['mcp', 'add', '--transport', 'http', name, url, ...extra], { cwd: dir, stdio: 'ignore' });
+  const cli = !run('claude', ['--version'], { stdio: 'ignore' }).error;
+  if (cli) {
+    if (args.rovo) add('burnrate', args.rovo);
+    add('burnrate-backup', args.mcp, ['--header', `x-burnrate-secret: ${secret}`]);
+    say(`added  the budget tools to Claude Code${args.rovo ? '. For the Atlassian ones, run /mcp in Claude Code and sign in' : ''}`);
+  } else say('note   the claude command was not found, so the budget tools were not added. The Setup tab shows how to add them by hand');
+
+  const code = await report({ ...env, ...values });
+  if (!code) say(`Now start the agent; its cost lands on ${args.issue}:  ${START}`);
+  return code;
+}
+
+const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
+  Promise.resolve().then(() => setup(parseArgs(process.argv.slice(2)))).then((code) => { process.exitCode = code; }, (e) => {
+    console.error(`Burnrate setup: ${e?.message || e}.`);
+    process.exitCode = 1;
+  });
+}

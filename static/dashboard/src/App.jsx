@@ -131,7 +131,7 @@ function Setup({ d, refresh }) {
           <SecretControls d={d} refresh={refresh} />
         </Step>
         <Step n="2" title="Connect Claude Code + hook">
-          <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
+          <ConnectBlocks issueKey="PROJ-123" info={d.connect} pickIssue />
         </Step>
         <Step n="3" title="Try the labelled sample" done={Boolean(d.sample?.seededIssueKeys?.length)}>
           <SampleControls d={d} refresh={refresh} />

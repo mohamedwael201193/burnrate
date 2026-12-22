@@ -1,0 +1,99 @@
+// The setup script: one line from the Setup tab connects a project folder, and says what the hook would answer.
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { HOOK_URL, check, fromShell, mergeSettings, parseArgs, setup, toShell } from '../hooks/burnrate-setup.mjs';
+
+const hookSource = fs.readFileSync(new URL('../hooks/burnrate-hook.mjs', import.meta.url), 'utf8');
+const URLS = { mcp: 'https://example.invalid/mcp', ingest: 'https://example.invalid/ingest', rovo: 'https://example.invalid/forge/app' };
+const ARGS = { check: false, issue: 'BURN-3', ...URLS };
+const SECRET = 'brn-test-secret';
+const budget = (spentUsd) => ({ issueKey: 'BURN-3', budgetUsd: 2, spentUsd, reservedUsd: 0, remainingUsd: 2 - spentUsd, verdict: spentUsd >= 2 ? 'over' : 'within' });
+
+// Serves the hook download and the budget; counts anything sent to the stop address.
+function rig({ spent = 2.37, status = 200, git = true } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-setup-'));
+  if (git) fs.mkdirSync(path.join(dir, '.git', 'info'), { recursive: true });
+  const seen = { stops: 0, runs: [], lines: [] };
+  const fetchImpl = async (url, init) => {
+    if (url === HOOK_URL) return new Response(hookSource);
+    if (String(url).endsWith('/burnrate/stop')) { seen.stops += 1; return new Response('{}'); }
+    seen.secret = init.headers['x-burnrate-secret'];
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(budget(spent)) }] } }), { status });
+  };
+  const opts = { dir, env: {}, fetchImpl, ask: async () => SECRET, run: (cmd, args) => { seen.runs.push(args.join(' ')); return {}; }, say: (x) => seen.lines.push(x) };
+  return { dir, seen, opts, settings: () => JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8')), vars: () => fromShell(fs.readFileSync(path.join(dir, '.claude/burnrate.env'), 'utf8')) };
+}
+
+test('setup: one run installs the hook, the cost reporting and the tools, and says the next call would be denied', async () => {
+  const { dir, seen, opts, settings, vars } = rig();
+  assert.equal(await setup(ARGS, opts), 0);
+  assert.equal(fs.readFileSync(path.join(dir, 'hooks/burnrate-hook.mjs'), 'utf8'), hookSource);
+  const s = settings();
+  const env = vars();
+  assert.equal(s.env, undefined, 'Claude Code ignores cost reporting set in a project folder, so none is written there');
+  assert.equal(env.OTEL_RESOURCE_ATTRIBUTES, 'burnrate.issue=BURN-3');
+  assert.equal(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT, URLS.ingest);
+  assert.equal(env.BURNRATE_ISSUE, 'BURN-3');
+  assert.match(s.hooks.PreToolUse[0].hooks[0].command, /burnrate-hook\.mjs/);
+  assert.equal(s.hooks.SessionStart.length, 1);
+  assert.deepEqual(seen.runs.slice(1).map((r) => r.split(' ')[4]), ['burnrate', 'burnrate-backup']);
+  assert.equal(seen.secret, SECRET);
+  assert.ok(seen.lines.some((l) => /^WOULD BE DENIED {2}the next tool call on BURN-3\. BURN-3 is OVER budget — spent \$2\.37 of \$2\.00/.test(l)), seen.lines.join('\n'));
+  assert.equal(seen.stops, 0, 'a check is not an agent stop, so none is recorded');
+  assert.ok(!seen.lines.join('\n').includes(SECRET), 'the secret is never printed');
+  assert.equal(fs.readFileSync(path.join(dir, '.git/info/exclude'), 'utf8'), '.claude/settings.local.json\n.claude/burnrate.env\n');
+  assert.equal(fs.statSync(path.join(dir, '.claude/burnrate.env')).mode & 0o077, 0, 'only the owner can read the file with the secret');
+});
+
+test('setup: a second run asks for nothing and adds nothing twice; the check alone reads the saved values', async () => {
+  const { dir, seen, opts, settings } = rig({ spent: 1.2 });
+  await setup(ARGS, opts);
+  const first = settings();
+  await setup({ ...ARGS, issue: 'BURN-3' }, { ...opts, ask: async () => { throw new Error('asked again'); } });
+  assert.deepEqual(settings(), first);
+  assert.equal(fs.readFileSync(path.join(dir, '.git/info/exclude'), 'utf8').split('.claude/settings.local.json').length, 2);
+  seen.lines.length = 0;
+  assert.equal(await setup(parseArgs(['--check']), opts), 0);
+  assert.deepEqual(seen.lines, ['WOULD RUN  the next tool call on BURN-3. AI budget $2.00, spent $1.20, reserved $0.00, remaining $0.80.']);
+});
+
+test('setup: other settings and other hooks in the file survive', () => {
+  const theirs = { permissions: { allow: ['Read'] }, env: { FOO: '1' }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'lint' }] }], Stop: [{ hooks: [] }] } };
+  const s = mergeSettings(theirs);
+  assert.deepEqual(s.permissions, theirs.permissions);
+  assert.deepEqual(s.env, { FOO: '1' });
+  assert.equal(s.hooks.PreToolUse.length, 2);
+  assert.equal(s.hooks.PreToolUse[0].hooks[0].command, 'lint');
+  assert.deepEqual(s.hooks.Stop, theirs.hooks.Stop);
+});
+
+test('setup: refuses what it cannot use and changes nothing', async () => {
+  assert.throws(() => parseArgs(['--issue', 'PROJ', '--mcp', URLS.mcp, '--ingest', URLS.ingest]), /issue key/);
+  assert.throws(() => parseArgs(['--issue', 'BURN-3', '--mcp', 'http://example.com', '--ingest', URLS.ingest]), /https/);
+  const a = rig();
+  await assert.rejects(setup(ARGS, { ...a.opts, ask: async () => '<install secret from Setup>' }), /not an install secret/);
+  await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: async () => new Response('nope', { status: 404 }) }), /Could not download the hook/);
+  assert.deepEqual(fs.readdirSync(a.dir), ['.git']);
+  fs.mkdirSync(path.join(a.dir, '.claude'));
+  fs.writeFileSync(path.join(a.dir, '.claude/settings.local.json'), '{ broken');
+  await assert.rejects(setup(ARGS, a.opts), /left alone/);
+  assert.equal(fs.readFileSync(path.join(a.dir, '.claude/settings.local.json'), 'utf8'), '{ broken');
+});
+
+test('setup: a wrong secret is reported as not connected, never as a budget answer', async () => {
+  const { seen, opts } = rig({ status: 401 });
+  assert.equal(await setup(ARGS, opts), 1);
+  assert.match(seen.lines.at(-1), /^NOT CONNECTED .*HTTP 401/);
+  assert.equal((await check({ dir: opts.dir, env: {}, fetchImpl: opts.fetchImpl })).unread, true);
+});
+
+test('setup: the env file is read back by a real shell exactly as written', () => {
+  const values = { A: "it's $HOME `x`", OTEL_EXPORTER_OTLP_HEADERS: `x-burnrate-secret=${SECRET}` };
+  assert.deepEqual(fromShell(toShell(values)), values);
+  const out = execFileSync('sh', ['-c', `${toShell(values)}printf '%s|%s' "$A" "$OTEL_EXPORTER_OTLP_HEADERS"`], { encoding: 'utf8' });
+  assert.equal(out, `${values.A}|${values.OTEL_EXPORTER_OTLP_HEADERS}`);
+});

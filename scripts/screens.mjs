@@ -195,7 +195,7 @@ async function main() {
         file: `landing-${view}.png`,
         expect: LANDING_TEXT,
         scrollReveal: true,
-        firstScreen: ['Drag the meter', 'Read the code'],
+        firstScreen: ['Play the demo', 'Judge guide'],
       });
     }
 

@@ -335,9 +335,15 @@ a { color: var(--text); text-decoration-color: var(--cab-lo); text-decoration-th
 .step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .step h3 { font-size: 16px; }
 .step ol { display: grid; gap: 6px; padding-left: 20px; list-style: decimal; }
+.key-field { display: grid; gap: 6px; justify-items: start; font-weight: 600; }
+.key-field input { width: 100%; max-width: 220px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card); color: inherit; font: 600 16px/1 var(--mono); }
+.by-hand > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 650; cursor: pointer; list-style: none; }
+.by-hand > summary::-webkit-details-marker { display: none; }
+.by-hand[open] > summary .gl { transform: rotate(90deg); }
+.by-hand[open] > summary { margin-bottom: 16px; }
 .code { color-scheme: dark; min-width: 0; border-radius: 12px; background: var(--ink); color: #F4F4F0; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
 .code-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 12px 8px 18px; border-bottom: 1px solid #2C2F38; color: #A9ADB8; font-size: 13px; }
-.code pre { padding: 18px; font: 500 13px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.code pre { max-height: 340px; overflow-y: auto; padding: 18px; font: 500 13px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 
 /* dev harness only, never in a production build */
 .shim { width: max-content; max-width: 100%; color: var(--muted); font-size: 13px; line-height: 1.5; }

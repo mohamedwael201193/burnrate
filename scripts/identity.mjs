@@ -114,11 +114,12 @@ const banner = svg(1280, 400, 'Burnrate+: put the agent on a meter. At the limit
   + meter(766, 222, 422, 62, { spent: 1.185, pitch: 10, tick: 5, post: C.stop }) + T(766 + 422 * LIMIT, 318, 'Limit $2.00', { mono: true, size: 14, w: 600, mid: true }), C.cab);
 
 const proof = (() => {
-  const rows = [['Hook deny', 'a hand-run tool call payload was denied over budget'], ['Done refused', 'a person raised the budget, then Done passed'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Agent cost on the issue', 'real Claude Code spend over OpenTelemetry']];
-  return svg(1200, 340, 'Verified live on burnrate.atlassian.net, 21 December 2026: hook deny, Done refused then passed, rovo:mcp OAuth calls, agent cost on the issue. 187 of 187 local tests pass.',
-    T(48, 66, 'Verified live on burnrate.atlassian.net, 21 December 2026', { size: 24, w: 700, wide: true })
-    + rows.map(([a, b], i) => `<circle cx="58" cy="${121 + i * 50}" r="7" fill="${C.go}"/>` + T(82, 127 + i * 50, a, { size: 20, w: 650 }) + T(330, 127 + i * 50, b, { size: 18, fill: C.muted })).join('')
-    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '187/187', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
+  const rows = [['Real agents halted', 'three Claude Code sessions, cost equal to their own total'], ['Done refused', 'Jira answered 400 over budget, 204 after approval'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Production', 'Done refused at $2.37 of $2.00, sample data']];
+  return svg(1200, 340, 'Ran live on Forge, 21 and 22 December 2026. Development install: three real Claude Code sessions halted, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 196 of 196 local tests pass.',
+    T(48, 66, 'Ran live on Forge, 21 and 22 December 2026', { size: 24, w: 700, wide: true })
+    + T(48, 308, 'First three rows: development install, approvals scripted. Last row: production install.', { size: 16, fill: C.muted })
+    + rows.map(([a, b], i) => `<circle cx="58" cy="${111 + i * 46}" r="7" fill="${C.go}"/>` + T(82, 117 + i * 46, a, { size: 20, w: 650 }) + T(330, 117 + i * 46, b, { size: 18, fill: C.muted })).join('')
+    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '196/196', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
 })();
 
 const logo = svg(32, 32, 'Burnrate+ mark', mark(0, 0, 32), null);

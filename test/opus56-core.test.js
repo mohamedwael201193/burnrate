@@ -232,7 +232,8 @@ test('sample seed guards: project admin required, real spend refused, no issue i
 
 test('Setup includes hook install steps and secret/sample controls (UI source)', () => {
   const lib = fs.readFileSync(new URL('../static/shared/lib.jsx', import.meta.url), 'utf8');
-  assert.match(lib, /Hard stop: install the PreToolUse hook/);
+  assert.match(lib, /The hook that stops the agent/);
+  assert.match(lib, /burnrate-setup\.mjs/);
   assert.match(lib, /hooks\/burnrate-hook\.mjs/);
   assert.match(lib, /BURNRATE_FAIL_CLOSED/);
   assert.match(lib, /_development/);
