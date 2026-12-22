@@ -9,6 +9,7 @@
 import { normalizeLedger, summary } from '../../../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../../../src/ingest.js';
 import { notifyOverBudget, resolverFns, validate } from '../../../src/resolvers.js';
+import { normalizeSettings } from '../../../src/settings.js';
 import { createTransact } from '../../../src/transact.js';
 import { decide } from '../../../hooks/burnrate-hook.mjs';
 
@@ -49,7 +50,7 @@ export function createMirror(storage) {
     for (const fn of listeners) fn();
   };
   const fresh = () => ({
-    version: 0, ledgers: {}, caps: {}, claims: {}, secret: null, agent: {},
+    version: 0, ledgers: {}, caps: {}, claims: {}, secret: null, settings: null, agent: {},
     issues: Object.fromEntries(Object.entries(ISSUES).map(([k, v]) => [k, { summary: v.summary, status: v.status, refusal: null, refusals: 0, comments: [] }])),
   });
 
@@ -70,6 +71,8 @@ export function createMirror(storage) {
       else state.caps[projectKey] = { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null };
       changed();
     },
+    getSettings: async () => normalizeSettings(state.settings), // no record: tickets optional, allow
+    setSettings: async (record) => { state.settings = record; changed(); },
     jira: {
       bulkFetch: async (keys) => keys.filter((k) => state.issues[k]).map((k) => ({ key: k, summary: state.issues[k].summary, status: state.issues[k].status, statusCategory: state.issues[k].status === 'Done' ? 'done' : 'indeterminate' })),
       canBrowse: yes, canEdit: yes, canAdmin: yes, canAdminProject: async () => true, canSiteAdmin: async () => true, comment,

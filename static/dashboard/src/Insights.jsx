@@ -27,7 +27,7 @@ export function normalizeCaps(d) {
       const reservedUsd = num(c.reservedUsd) ?? 0;
       const set = capUsd != null && capUsd > 0;
       return [{
-        projectKey: c.projectKey, capUsd: set ? capUsd : null, spentUsd, reservedUsd,
+        projectKey: c.projectKey, capUsd: set ? capUsd : null, spentUsd, reservedUsd, heldUsd: num(c.heldUsd) ?? 0,
         pct: set ? num(c.pctOfCap) ?? ((spentUsd + reservedUsd) / capUsd) * 100 : null,
         alert80: c.alert80 === true, overCap: c.overCap === true,
       }];
@@ -137,6 +137,7 @@ function CapRow({ c, d, refresh }) {
         {(c.alert80 || c.pct >= 80) && !c.overCap && c.pct < 100 && <b className="at-risk">Past 80% of cap</b>}
         {(c.overCap || c.pct >= 100) && <b className="over">Cap passed</b>}
       </p>
+      {c.heldUsd > 0 && <p className="held-line num">{usd(c.heldUsd)} held: reported without a valid ticket</p>}
       {c.pct != null && <Meter budgetUsd={c.capUsd} spentUsd={c.spentUsd} reservedUsd={c.reservedUsd} verdict={c.pct >= 100 ? 'over' : 'within'} size="md" />}
       <div className="cap-set">
         <MoneyField

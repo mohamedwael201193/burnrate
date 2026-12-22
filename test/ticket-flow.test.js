@@ -313,8 +313,10 @@ test('held money is said plainly by Done and the over-budget comment', async () 
   await ingest(deps, [rec('a', 1.25)]);
   const v = await validate({ issue: { key: 'BURN-1' } }, deps);
   assert.equal(v.result, false);
-  assert.match(v.errorMessage, /spent \$0\.00 of its \$1\.00 AI budget, and another \$1\.25 was reported without a valid ticket\./);
-  assert.match(deps.state.comments[0], /and another \$1\.25 was reported without a valid ticket/);
+  // Over only because of held money, so Done asks for a confirmation rather than a budget increase.
+  assert.match(v.errorMessage, /^An agent reported \$1\.25 here without a valid ticket\. A person must confirm\./);
+  assert.match(deps.state.comments[0], /spent \$0\.00 of \$1\.00, and another \$1\.25 was reported without a valid ticket/);
+  assert.match(deps.state.comments[0], /A person can confirm the spend/);
 });
 
 // --- settings -----------------------------------------------------------------

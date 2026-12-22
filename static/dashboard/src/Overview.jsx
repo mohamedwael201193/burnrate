@@ -114,6 +114,7 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
                       <span className="fleet-k"><b className="mono">{x.issueKey}</b><SampleBadge x={x} /><b className={`num ${x.verdict}`}>{pctText(x)}</b></span>
                       <span className="fleet-t">{x.title}</span>
                       <Meter {...x} size="sm" />
+                      {x.unreported && <span className="wait">Needs confirmation</span>}
                     </button>
                   </li>
                 ))}

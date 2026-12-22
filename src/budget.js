@@ -117,7 +117,7 @@ export function emptyLedger(issueKey, budgetUsd) {
     unreservedUsd: 0, // cumulative spend that landed with no open reservation covering it
     tokens: 0,
     // {id, amountUsd, remainingUsd, usedUsd, who, status: open|consumed|released|expired, at, via, expiresAt, closedAt,
-    //  reportedAt, idemKey?, ticketHash?, session?, redeemedAt?}  (ticketHash never leaves the ledger, see ticket.js)
+    //  reportedAt, confirmedBy?, confirmedAt?, idemKey?, ticketHash?, session?, redeemedAt?}  (ticketHash never leaves the ledger, see ticket.js)
     reservations: [],
     held: [], // reported cost no ticket covers: {session, code, usd, tokens, firstAt, lastAt, sampleUsd?}
     sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only, capped)
@@ -131,6 +131,8 @@ export function emptyLedger(issueKey, budgetUsd) {
     increaseRequests: [],
     resSeq: 0, // monotonic counters for res-N / inc-N ids
     incSeq: 0,
+    confirmations: [], // a person's word on unreported work: {id, by, at, amountUsd, heldUsd, reservations, note, sameAccount}
+    confSeq: 0,
     updatedAt: null,
     gateSeenAt: null, // first time the workflow validator actually ran
     gateLastSeenAt: null, // most recent validator run (proves it ran then, not that it is still attached)
@@ -147,7 +149,7 @@ export function normalizeLedger(l, issueKey) {
   if (!l || typeof l !== 'object') return base;
   const out = { ...base, ...l, issueKey: base.issueKey };
   for (const k of ['budgetUsd', 'spentUsd', 'unreservedUsd', 'sampleSpendUsd', 'tokens']) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = base[k];
-  for (const k of ['reservations', 'reqSeen', 'seen', 'events', 'increaseRequests']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['reservations', 'reqSeen', 'seen', 'events', 'increaseRequests', 'confirmations']) if (!Array.isArray(out[k])) out[k] = [];
   for (const k of ['sessions', 'sessionSrc', 'acc']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
   // Legacy ledgers: derive session sources from the display map, and sample
   // spend from any SAMPLE spend events still on the ledger.
@@ -336,14 +338,16 @@ export function summary(l, projectOpts = null) {
     budgetUsd: round(budget),
     budgetSet: isBudgetSet(l),
     spentUsd: round(l.spentUsd),
-    // false = no agent has reported anything yet, so $0.00 spent means unknown, not free.
-    costReported: (l.spentUsd || 0) > 0 || held > 0 || Object.keys(l.sessions || {}).length > 0,
+    // false = nobody has reported or confirmed anything yet, so $0.00 spent means unknown, not free.
+    costReported: (l.spentUsd || 0) > 0 || held > 0 || Object.keys(l.sessions || {}).length > 0 || (l.confirmations || []).length > 0,
     unreservedUsd: round(l.unreservedUsd || 0),
     unreservedSpend: (l.unreservedUsd || 0) > 0,
     reservedUsd: reserved,
     remainingUsd: round(budget - committed),
     heldUsd: held,
     held: (l.held || []).filter((h) => h.usd > 0).map((h) => ({ code: h.code, usd: h.usd, lastAt: h.lastAt })), // no session tag
+    unreported: unreportedSummary(l),
+    lastConfirmation: lastConfirmation(l),
     tokens: l.tokens,
     verdict: verdict(l),
     pctUsed: pct(l.spentUsd),
@@ -524,6 +528,59 @@ export function recordStop(l, { tool, reason, at = now() } = {}) {
   l.updatedAt = at;
   syncOverBudget(l, at);
   return { recorded: true, deduped: false, stop };
+}
+
+// --- Unreported work ----------------------------------------------------------
+// A reservation says an agent meant to spend. Until cost is reported for it, or a person says what it cost, the issue
+// cannot close: a session that sends no telemetry must not look free. The in-app sample's rows are nobody's work.
+export const isAgentReservation = (r) => Boolean(r) && r.who !== SAMPLE_AGENT && r.who !== SAMPLE_SCRIPT;
+// reportedAt === null, not merely missing: reservations made before the field existed are left alone.
+export const unreportedReservations = (l) => (l?.reservations || []).filter((r) => isAgentReservation(r) && r.reportedAt === null && !r.confirmedAt);
+function unreportedSummary(l) {
+  const rows = unreportedReservations(l);
+  const held = heldUsd(l);
+  if (!rows.length && !(held > 0)) return null;
+  return { reservations: rows.map((r) => ({ id: r.id, amountUsd: r.amountUsd, at: r.at, status: r.status })), heldUsd: held };
+}
+// No account id and no free text: summary() is copied into the Jira issue property.
+function lastConfirmation(l) {
+  const c = (l?.confirmations || []).at(-1);
+  return c ? { id: c.id, at: c.at, amountUsd: c.amountUsd, heldUsd: c.heldUsd, sameAccount: c.sameAccount === true } : null;
+}
+
+export const MAX_CONFIRMATIONS = 50;
+export const MAX_CONFIRM_NOTE = 300;
+// Human-only (the panel resolver; no agent tool reaches it). amountUsd is what the person says the unreported work cost
+// in total, 0 included: it is added to spend, held rows are cleared and every unreported reservation is marked settled.
+// An agent signs in as its user, so the confirmer may be the account the agent reserved as. That is recorded
+// (sameAccount) and shown, not blocked: on a one-person site there may be nobody else to ask.
+export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
+  const no = (reason) => ({ ok: false, reason, ...summary(l, opts) });
+  if (isGenericIdentity(who)) return no('Confirming spend needs a verified Jira account; a generic or missing identity cannot do it.');
+  expireReservations(l);
+  const amount = toAmount(amountUsd);
+  if (!Number.isFinite(amount) || amount < 0 || amount > MAX_BUDGET_USD) return no(`Type what the unreported work cost, from 0 to ${MAX_BUDGET_USD} dollars.`);
+  const text = note === undefined || note === null ? '' : typeof note === 'string' ? note.trim() : null;
+  if (text === null || text.length > MAX_CONFIRM_NOTE) return no(`The note must be text of at most ${MAX_CONFIRM_NOTE} characters.`);
+  const rows = unreportedReservations(l);
+  const held = heldUsd(l);
+  if (!rows.length && !(held > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
+  const at = now();
+  const sameAccount = rows.some((r) => r.who === who);
+  for (const r of rows) {
+    r.confirmedBy = who;
+    r.confirmedAt = at;
+    // The work is accounted for, so an open one must not keep holding money.
+    if (r.status === 'open') Object.assign(r, { status: 'released', remainingUsd: 0, closedAt: at });
+  }
+  l.held = [];
+  l.spentUsd = round(l.spentUsd + amount);
+  const entry = { id: nextId(l, 'conf', l.confirmations), by: who, at, amountUsd: round(amount), heldUsd: held, reservations: rows.map((r) => r.id), note: text, sameAccount };
+  l.confirmations = [...(l.confirmations || []), entry].slice(-MAX_CONFIRMATIONS);
+  pushEvent(l, { at, kind: 'confirm', who, amountUsd: entry.amountUsd, heldUsd: held, sameAccount });
+  l.updatedAt = at;
+  syncOverBudget(l, at);
+  return { ok: true, confirmation: entry, ...summary(l, opts) };
 }
 
 // Charge up to `usd` to one reservation and return what it took. A closed one (inside its grace period) records the
@@ -801,8 +858,9 @@ function pruneClosed(rows, keep, isLive) {
 }
 
 export const MAX_IDEMPOTENCY_KEY = 128;
-// An agent's reservation that no cost has been accepted for is unfinished business: making 100 more must not push it out.
-const unreported = (r) => r.reportedAt === null && (r.via === 'atlassian' || r.via === 'backup') && r.who !== SAMPLE_AGENT;
+// An agent's reservation that no cost has been accepted for is unfinished business: making 100 more must not push it
+// out. One a person has confirmed is settled.
+const unsettled = (r) => r.reportedAt === null && !r.confirmedAt && (r.via === 'atlassian' || r.via === 'backup') && r.who !== SAMPLE_AGENT;
 
 export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReservations(l);
   const amount = toAmount(amountUsd);
@@ -838,10 +896,10 @@ export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReserv
     const why = blocking > 0 ? ` (${fmtUsd(blocking)} was reported ${heldPhrase(l)} and counts against the budget)` : '';
     return { ...refusal(code, `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved${why}. Do not spend; call request_increase and wait for a human to approve.`), ...summary(l, opts) };
   }
-  const isLive = (x) => x.status === 'open' || unreported(x);
+  const isLive = (x) => x.status === 'open' || unsettled(x);
   const kept = pruneClosed(l.reservations || [], MAX_RESERVATIONS - 1, isLive);
   if (kept.length >= MAX_RESERVATIONS) {
-    return { ...refusal('TOO_MANY_RESERVATIONS', `This issue already has ${MAX_RESERVATIONS} reservations that are open or have no cost reported yet. Those are never evicted to make room: release an open one whose cost has been reported, or let cost be reported.`), ...summary(l, opts) };
+    return { ...refusal('TOO_MANY_RESERVATIONS', `This issue already has ${MAX_RESERVATIONS} reservations that are open or have no cost reported yet. Those are never evicted to make room: release an open one whose cost has been reported, let cost be reported, or ask a person to choose Confirm spend in the Burnrate panel, which settles every unreported one.`), ...summary(l, opts) };
   }
   const at = now();
   const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, usedUsd: 0, who, status: 'open', at, via: atlassian ? 'atlassian' : 'backup', expiresAt: new Date(Date.parse(at) + RESERVATION_TTL_MS).toISOString(), reportedAt: null, ...(idemKey ? { idemKey } : {}) };
@@ -1078,6 +1136,9 @@ export function outcomeTotals(rows) {
   return out;
 }
 
+// Spend a person confirmed: in the total, but no request, so the curve and the replay do not place it in time.
+export const confirmedUsd = (events) => round((events || []).reduce((s, e) => s + (e?.kind === 'confirm' && Number.isFinite(e.amountUsd) ? e.amountUsd : 0), 0));
+
 // What-if cap: walk the recorded spend events in order against a cap nobody set, and say
 // where it would have been reached. Same exhausted rule as verdict(). Evidence for choosing
 // the next budget, never a saving: with a lower cap the agent might have asked for more and
@@ -1091,7 +1152,7 @@ export function simulateCap(events, capUsd, totalSpentUsd = null) {
     .sort((a, b) => String(a.at).localeCompare(String(b.at))); // stable: one batch shares a timestamp
   if (!Number.isFinite(cap) || cap <= 0 || !spends.length) return null;
   const recordedUsd = round(spends.reduce((s, e) => s + e.deltaUsd, 0));
-  const gap = Number.isFinite(totalSpentUsd) ? totalSpentUsd - recordedUsd : 0;
+  const gap = Number.isFinite(totalSpentUsd) ? totalSpentUsd - recordedUsd - confirmedUsd(events) : 0;
   const earlierUsd = gap > 1e-6 ? round(gap) : 0;
   const out = {
     capUsd: round(cap), events: spends.length, earlierUsd, totalUsd: round(earlierUsd + recordedUsd),

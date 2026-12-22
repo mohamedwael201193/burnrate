@@ -174,6 +174,7 @@ a { color: var(--text); text-decoration-color: var(--cab-lo); text-decoration-th
 .lamp.stop::before { border-radius: 2px; background: var(--stop); box-shadow: 0 0 0 4px rgb(255 107 94 / .18); }
 .lamp.go::before { background: var(--go); box-shadow: 0 0 0 4px rgb(69 219 145 / .16); }
 .lamp.hold::before { background: var(--hold); }
+.held-line { color: var(--muted); font-size: 14px; }
 
 /* ---------- agent stop record ---------- */
 .stopped { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-radius: var(--r-s); background: var(--stop-soft); }

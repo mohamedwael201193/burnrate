@@ -143,8 +143,71 @@ function Setup({ d, refresh }) {
           <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once. An admin attaches the Burnrate validator to the Done transition in workflow settings.'}</p>
         </Step>
       </ol>
+      <SiteRules d={d} refresh={refresh} />
       <Caps d={d} refresh={refresh} />
     </>
+  );
+}
+
+// The two site settings (src/settings.js). A site admin changes them; the backend refuses everyone else.
+const RULES = [
+  {
+    key: 'tickets', title: 'Spend tickets', value: (s) => (s.ticketsRequired ? 'required' : 'optional'),
+    choices: [
+      ['required', 'Required', 'Cost from a session with no ticket is held for a person to confirm, not counted as spend.'],
+      ['optional', 'Optional', 'Cost counts as spend even when the session holds no ticket.'],
+    ],
+  },
+  {
+    key: 'doneOnError', title: 'If Burnrate cannot check a budget at Done', value: (s) => s.doneOnError,
+    choices: [
+      ['allow', 'Let it through', 'An outage does not stop work closing, so an issue can close unchecked.'],
+      ['block', 'Block it', 'Nothing moves to Done until Burnrate can check it again.'],
+    ],
+  },
+];
+function SiteRules({ d, refresh }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const s = d.settings;
+  if (s === undefined) return null; // this backend has no settings
+  const admin = d.secret?.isAdmin === true;
+  const choose = async (key, value) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const out = await invoke('setSiteSettings', { [key]: value });
+      if (out?.ok === false) throw new Error(out.reason || 'The backend refused that.');
+      await refresh?.();
+    } catch (e) {
+      setMsg(String(e?.message || e));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card">
+      <div className="card-h"><h2>Rules for this site</h2></div>
+      {!s && <p className="muted">The site settings could not be read. Reload to try again.</p>}
+      {s && RULES.map((rule) => {
+        const current = rule.value(s);
+        const [, label, consequence] = rule.choices.find(([v]) => v === current) || rule.choices[0];
+        return (
+          <div key={rule.key} className="rule">
+            <h3>{rule.title}</h3>
+            {admin ? (
+              <div className="filters" role="group" aria-label={rule.title}>
+                {rule.choices.map(([v, name]) => (
+                  <button key={v} type="button" className="filter" aria-pressed={v === current} disabled={busy} onClick={() => v !== current && choose(rule.key, v)}>{name}</button>
+                ))}
+              </div>
+            ) : <p><b>{label}</b></p>}
+            <p className="muted">{consequence}</p>
+          </div>
+        );
+      })}
+      {s && !admin && <p className="muted small">Only a site admin can change these.</p>}
+      {msg && <p className="err" role="alert">{msg}</p>}
+    </section>
   );
 }
 

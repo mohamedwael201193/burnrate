@@ -107,6 +107,8 @@ a.key { font-weight: 650; white-space: nowrap; }
 .path-n { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--line-strong); background: var(--ground); font: 700 16px/1 var(--mono); }
 .path > li.done .path-n { border-color: var(--go); background: var(--go); color: var(--card); }
 .path .card { margin-top: -6px; }
+.rule { display: grid; gap: 8px; justify-items: start; }
+.rule h3 { font-size: 16px; }
 .caps ul { display: grid; }
 .caps li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px 0; }
 .caps li + li { border-top: 1px solid var(--line); }

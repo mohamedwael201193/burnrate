@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { EventMeta, Glyph, KIND, KIND_GLYPH, Seismo, clock, day, eventAmount, usd } from '../../shared/lib.jsx';
 import { KeyLink } from './data.jsx';
 
-const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'stop', 'budget'];
+const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'stop', 'budget', 'ticket', 'held', 'confirm'];
 
 // Consecutive spend events of one issue become one row; everything else stays as it is. `events` is newest first.
 export function groupEvents(events) {
@@ -108,6 +108,9 @@ function Sentence({ g }) {
     case 'reject': return <>Increase rejected on {key}</>;
     case 'budget': return <>Budget set on {key}</>;
     case 'stop': return <>Agent stopped on {key}</>;
+    case 'ticket': return <>Ticket redeemed on {key}</>;
+    case 'held': return <>Spend held on {key}</>;
+    case 'confirm': return <>Spend confirmed on {key}</>;
     default: return <>{g.kind} on {key}</>;
   }
 }

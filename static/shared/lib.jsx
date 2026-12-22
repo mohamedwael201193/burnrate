@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fmtUsd } from '../../src/budget.js';
+import { fmtUsd, heldPhrase } from '../../src/budget.js';
 import { Glyph } from './Glyphs.jsx';
 import hookSource from '../../hooks/burnrate-hook.mjs?raw';
 
@@ -40,6 +40,9 @@ export const KIND = {
   expire: 'Reservation expired',
   stop: 'Agent stopped',
   'sample-clear': 'Sample cleared',
+  ticket: 'Ticket redeemed',
+  held: 'Spend held',
+  confirm: 'Spend confirmed',
 };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -61,6 +64,11 @@ export function EventMeta({ e }) {
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
     e.kind === 'spend' && e.unreservedUsd > 0 ? `${usd(e.unreservedUsd)} unreserved` : null,
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
+    e.kind === 'ticket' ? 'a session took up its reservation' : null,
+    e.kind === 'held' ? `not counted: reported ${heldPhrase({ held: [{ code: e.code, usd: 1 }] })}` : null,
+    e.kind === 'spend' && e.adopted ? 'held until the ticket arrived' : null,
+    e.kind === 'confirm' && e.heldUsd > 0 ? `${usd(e.heldUsd)} had been held` : null,
+    e.kind === 'confirm' && e.sameAccount ? 'same account the agent reserved as' : null,
     e.kind === 'stop' && e.tool ? `before ${e.tool} — ${usd(e.spentUsd)} of ${usd(e.budgetUsd)}` : null,
   ].filter(Boolean);
   return <span className="em">{parts.map((p) => <span key={p}>{p}</span>)}</span>;
@@ -254,6 +262,7 @@ export function slipRows(out) {
     { k: 'New budget', v: out.budgetUsd == null ? null : usd(out.budgetUsd) },
     { k: 'Spent', v: out.spentUsd == null ? null : usd(out.spentUsd) },
     { k: 'Remaining', v: out.remainingUsd == null ? null : usd(out.remainingUsd) },
+    { k: 'Held', v: out.heldUsd > 0 ? `${usd(out.heldUsd)}, reported ${heldPhrase(out)}` : null },
     { k: 'Approved', v: out.updatedAt ? when(out.updatedAt) : null },
     { k: 'Self-approved', v: (out.selfApproved || a.selfApproved) ? 'Yes — project admin, solo-site exception' : null },
   ].filter((row) => row.v);
@@ -275,13 +284,14 @@ export function receipt(out) {
 }
 
 // The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator has run here.
-export function gateText({ verdict, doneGate }) {
+export function gateText({ verdict, doneGate, unreported }) {
   if (verdict === 'unconfigured') return 'No budget set. Reservations are refused until a person sets one.';
   if (verdict === 'over') {
     return doneGate === 'attached'
       ? 'Done is blocked: spend is over budget. A human must approve an increase.'
       : 'Over budget. A person must approve more before the agent can continue.';
   }
+  if (unreported) return doneGate === 'attached' ? 'Done is blocked until a person confirms what the agent spent.' : 'A person must confirm what the agent spent.';
   if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
   return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget.';
 }

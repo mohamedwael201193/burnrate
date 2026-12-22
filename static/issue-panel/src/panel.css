@@ -14,6 +14,7 @@ h3 { font-size: 17px; }
 .dp-foot > span:first-child { flex: 1 1 260px; }
 .say { padding: 12px 14px; border-radius: var(--r-s); background: var(--go-soft); }
 .say.bad { background: var(--stop-soft); color: var(--stop); }
+.note-in { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card); }
 .holds li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 
 .folds { gap: 0; padding-block: 6px; }

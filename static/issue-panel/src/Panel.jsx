@@ -4,6 +4,7 @@ import {
   Ask, BurnCurve, Chip, ConnectBlocks, Display, EventMeta, Glyph, KIND, KIND_GLYPH, Lamps, Logo, Meter, MoneyField, Printer, Reading, SampleBadge, ShimBanner, StopBanner, TryChecks,
   eventAmount, gateLastText, gateText, receipt, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
+import { MAX_CONFIRM_NOTE, heldPhrase } from '../../../src/budget.js';
 import { useLive } from '../../shared/motion.jsx';
 
 const SHORT = 5;
@@ -182,6 +183,8 @@ export default function Panel() {
       {deciding && <StopBanner x={l} usd={usd} when={when} />}
       {deciding && foot}
       {msg && msg.at !== 'budget' && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
+      {l.unreported && <ConfirmSpend x={l} onDone={load} />}
+      {l.lastConfirmation && <Confirmed c={l.lastConfirmation} />}
 
       {untouched && (
         <section className="card">
@@ -239,6 +242,60 @@ export default function Panel() {
   );
 }
 
+// A person says what work with no usable report cost. No agent tool can do this.
+function ConfirmSpend({ x, onDone }) {
+  const { reservations, heldUsd } = x.unreported;
+  const [typed, setTyped] = useState(null); // null: nothing typed, so the held amount is offered
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const amount = typed ?? (heldUsd > 0 ? String(heldUsd) : '');
+  const open = reservations.some((r) => r.status === 'open');
+
+  const submit = async () => {
+    const v = Number(amount);
+    if (amount.trim() === '' || !Number.isFinite(v) || v < 0) {
+      setError('Type an amount in dollars, 0 or more.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await invoke('confirmSpend', { amountUsd: v, note });
+      if (out?.ok === false) throw new Error(out.reason);
+      setTyped(null);
+      setNote('');
+      await onDone();
+    } catch (e) {
+      setError(String(e?.message || e));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="card">
+      <h3>Confirm spend</h3>
+      <p className="muted">
+        {heldUsd > 0 ? `${usd(heldUsd)} was reported here ${heldPhrase(x)}${reservations.length ? ', and an agent reservation has no reported cost' : ''}` : 'An agent reserved budget here and no cost was reported'}
+        : type what that work cost in total, or 0 if nothing{open ? ' (the open reservation is then closed)' : ''}.
+      </p>
+      <MoneyField value={amount} onChange={setTyped} onSubmit={submit} disabled={busy} ariaLabel="What the unreported work cost in total, in USD" placeholder="What it cost" />
+      <input className="note-in" value={note} maxLength={MAX_CONFIRM_NOTE} disabled={busy} onChange={(e) => setNote(e.target.value)} aria-label="Note, optional" placeholder="Note (optional)" />
+      <p><button type="button" className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Confirming' : 'Confirm spend'}</button></p>
+      {error && <p className="say bad" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function Confirmed({ c }) {
+  return (
+    <p className="say" role="status">
+      Confirmed by {c.byYou ? 'you' : 'another person'} on {when(c.at)}: {usd(c.amountUsd)}.
+      {c.sameAccount ? ' That is the account the agent reserved as.' : ''}
+    </p>
+  );
+}
+
 // Closed by default; content mounts when first opened, so figures measure a real width.
 function Fold({ title, open = false, children }) {
   const [on, setOn] = useState(open);
@@ -253,7 +310,9 @@ function Fold({ title, open = false, children }) {
 function approvedText(r, before, out) {
   const tail = out.verdict === 'over'
     ? (out.doneGate === 'attached' ? ' Still over budget: Done stays blocked.' : ' Still over budget.')
-    : ' Back inside budget, so the agent can continue and Done is allowed.';
+    : out.unreported
+      ? ' Back inside budget, so the agent can continue. Done waits until a person confirms spend.'
+      : ' Back inside budget, so the agent can continue and Done is allowed.';
   return `Approved +${usd(out.grantedUsd ?? r.amountUsd)}: budget ${usd(before)} to ${usd(out.budgetUsd)}.${tail}`;
 }
 

@@ -6,7 +6,7 @@
 // is removed from it, so receipts still add up.
 import { CLOSED_ACCOUNT, SAMPLE_AGENT, SAMPLE_SCRIPT, isGenericIdentity } from './budget.js';
 
-const ID_FIELDS = new Set(['who', 'by', 'approvedBy', 'rejectedBy', 'updatedBy']);
+const ID_FIELDS = new Set(['who', 'by', 'approvedBy', 'rejectedBy', 'confirmedBy', 'updatedBy']);
 const isAccount = (v) => typeof v === 'string' && !isGenericIdentity(v) && v !== SAMPLE_AGENT && v !== SAMPLE_SCRIPT;
 
 // Every account ID in a stored record, with the oldest time it was written: {id -> ISO time}.

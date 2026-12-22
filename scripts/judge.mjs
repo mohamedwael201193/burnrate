@@ -32,7 +32,7 @@ import { readFileSync } from 'node:fs';
 import { emptyLedger, normalizeLedger, summary, fmtUsd } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { TOOLS } from '../src/mcp.js';
-import { runAction, setBudget, approve, validate, notifyOverBudget } from '../src/resolvers.js';
+import { runAction, setBudget, confirmSpend, approve, validate, notifyOverBudget } from '../src/resolvers.js';
 import { createTransact } from '../src/transact.js';
 
 const ISSUE = 'BURN-1';
@@ -227,8 +227,12 @@ export async function runJudge({ log = console.log } = {}) {
     const hold2 = await agentAction('reserve_budget', { amountUsd: 0.5 });
     step('reserve after approval', hold2.ok === true,
       `agent reserved $0.50 again (${hold2.reservationId}), ${fmtUsd(hold2.remainingUsd)} remaining`);
+    // The new reservation has no reported cost, so Done waits for a person, who confirms it cost nothing.
+    const unreported = await validate({ issue: { key: ISSUE } }, deps);
+    const confirmed = await confirmSpend(panelCtx(HUMAN, { amountUsd: 0, note: 'judge path: the second hold was not used' }), deps);
+    if (unreported.result === false && confirmed.ok) log(`         first refused: ${unreported.errorMessage} A person then confirmed $0.00.`);
     const doneWithin = await validate({ issue: { key: ISSUE } }, deps);
-    step('Done gate (within budget)', doneWithin.result === true,
+    step('Done gate (within budget)', unreported.result === false && confirmed.ok === true && doneWithin.result === true,
       `workflow validator let Done through at ${fmtUsd(afterReplay.spentUsd)} spent of $3.00`);
   } finally {
     server.close();

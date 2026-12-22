@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fmtUsd } from '../../src/budget.js';
+import { confirmedUsd, fmtUsd } from '../../src/budget.js';
 
 // Cumulative recorded spend (step-after, spend is discrete) against the budget.
 // Data: events with kind === 'spend' and deltaUsd > 0 (the field budget.js writes per api_request), sorted by `at`,
@@ -86,7 +86,8 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
   const cross = budget ? pts.findIndex((p) => p.c > budget + 1e-12) : -1;
   const over = cross >= 0;
   const yb = drawBudget ? px(Y(budget)) : null;
-  const windowed = totalSpentUsd != null && cmax < Number(totalSpentUsd) - 1e-6;
+  const confirmed = confirmedUsd(events); // in the total, but not a request, so not a step on this curve
+  const windowed = totalSpentUsd != null && cmax + confirmed < Number(totalSpentUsd) - 1e-6;
 
   // The budget line is labelled at its right end: under it once the curve is above, over it otherwise.
   const endY = Y(cmax);
@@ -188,11 +189,12 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
         <span>{sameDay ? tm(t0) : `${day(t0)}, ${tm(t0)}`}</span>
         <span>{sameDay ? tm(t1) : `${day(t1)}, ${tm(t1)}`}</span>
       </div>
-      {(over || low || windowed) && (
+      {(over || low || windowed || confirmed > 0) && (
         <figcaption className="bc-notes num">
           {over && <span className="past">Crosses budget at {tm(pts[cross].at)}</span>}
           {low && <span>{quietTotals ? 'The total budget is above this range.' : `Budget ${fmtUsd(budget)} is above this range.`}</span>}
-          {windowed && <span>Shows the {n} most recent recorded events; earlier spend ({fmtUsd(Number(totalSpentUsd) - cmax)}) is not drawn.</span>}
+          {windowed && <span>Shows the {n} most recent recorded events; earlier spend ({fmtUsd(Number(totalSpentUsd) - cmax - confirmed)}) is not drawn.</span>}
+          {confirmed > 0 && <span>{fmtUsd(confirmed)} confirmed by a person is not drawn.</span>}
         </figcaption>
       )}
     </figure>

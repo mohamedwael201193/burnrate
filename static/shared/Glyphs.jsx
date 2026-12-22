@@ -49,6 +49,9 @@ export const KIND_GLYPH = {
   budget: 'budget',
   expire: 'expire',
   stop: 'lock',
+  ticket: 'issues',
+  held: 'reserve',
+  confirm: 'approve',
 };
 
 // The mark: ticks run, the post stops them, and the plus is the one thing only a person can add.

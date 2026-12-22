@@ -37,7 +37,7 @@ modules:
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
-      description: Refuses the transition while the issue is over its AI budget. If Burnrate itself is unavailable the transition is allowed (fail-open), so an app outage cannot freeze Jira.
+      description: Refuses the transition while the issue is over its AI budget, its project is over its AI cap and an agent worked on the issue, an agent reserved budget but no cost was reported, or spend reported without a valid ticket awaits a person's confirmation. If Burnrate cannot check, the site setting decides - let it through (default) or block it.
       function: validate
       projectTypes:
         - company-managed

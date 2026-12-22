@@ -1,4 +1,5 @@
 import React from 'react';
+import { heldPhrase } from '../../src/budget.js';
 import Meter, { Scale, costUnknown, pctText } from './Meter.jsx';
 
 // The device face: always ink, the same in light and dark Jira.
@@ -37,12 +38,19 @@ export function Lamps({ x, usd, brief = false }) {
   const over = x.verdict === 'over';
   const none = x.verdict === 'unconfigured';
   const attached = x.doneGate === 'attached';
+  // The Done rule refuses for more than the budget: unconfirmed work, or a passed project cap on an issue an agent touched.
+  const waiting = Boolean(x.unreported);
+  const capped = x.projectOverCap === true && (x.spentUsd > 0 || x.heldUsd > 0);
+  const done = !attached ? 'Not checked yet' : over || capped ? 'Refused' : waiting ? 'Needs confirmation' : 'Open';
   return (
+    <>
     <div className="lamps">
       <p className={`lamp ${over ? 'stop' : none ? '' : 'go'}`}><span>Next tool call</span><b>{over ? 'Denied by the hook' : none ? 'Denied until a budget is set' : 'Allowed'}</b></p>
-      <p className={`lamp ${!attached ? '' : over ? 'stop' : 'go'}`}><span>Move to Done</span><b>{!attached ? 'Not checked yet' : over ? 'Refused' : 'Open'}</b></p>
+      <p className={`lamp ${!attached ? '' : over || capped || waiting ? 'stop' : 'go'}`}><span>Move to Done</span><b>{done}</b></p>
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.reservedUsd > 0 ? 'hold' : ''}`}><span>Held by the agent</span><b className="num">{usd(x.reservedUsd || 0)}</b></p>}
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.remainingUsd < 0 ? 'stop' : x.remainingUsd > 0 ? 'go' : ''}`}><span>Left to spend</span><b className="num">{usd(x.remainingUsd)}</b></p>}
     </div>
+    {x.heldUsd > 0 && <p className="held-line num">{usd(x.heldUsd)} held: reported {heldPhrase(x)}</p>}
+    </>
   );
 }

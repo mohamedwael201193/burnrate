@@ -43,6 +43,7 @@ export default function Issues({ d, selected, select, refresh }) {
                 <span className="fleet-k"><b className="mono">{r.x.issueKey}</b><SampleBadge x={r.x} /><b className={`num ${r.x.verdict}`}>{pctText(r.x)}</b></span>
                 <span className="fleet-t">{r.x.title}</span>
                 <Meter {...r.x} size="sm" />
+                {r.x.unreported && <span className="wait">Needs confirmation</span>}
                 {r.x.pendingIncreases > 0 && <span className="wait">{plural(r.x.pendingIncreases, 'request')} waiting</span>}
               </button>
               {inline && r.x.issueKey === current?.issueKey && detail(r.x)}
@@ -75,6 +76,7 @@ function Detail({ x, d, refresh, pin }) {
         <p className="muted small">{gateText(x)} {gateLastText(x)}</p>
       </Display>
       <StopBanner x={x} usd={usd} when={when} />
+      {x.unreported && <p className="strip"><span><b>Needs confirmation.</b> Open the Burnrate panel on {x.issueKey} and choose Confirm spend.</span></p>}
       {rejected && <p role="status">{rejected}</p>}
       {printed ? (
         <section className="card printing"><Printer key={printed.approved?.id || printed.updatedAt} {...receipt(printed)} onDismiss={() => setPrinted(null)} /></section>
