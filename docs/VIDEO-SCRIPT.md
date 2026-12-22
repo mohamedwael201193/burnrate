@@ -1,6 +1,6 @@
 # Burnrate+ demo video
 
-Length 2:47, 1920×1080, narrated, English captions. Status: built on 22 December 2026, **not uploaded yet**. The owner uploads it to YouTube as Public.
+Length 2:49, 1920×1080, narrated, English captions. Status: built on 22 December 2026, **not uploaded yet**. The owner uploads it to YouTube as Public.
 
 ## Where each part was filmed
 
@@ -33,14 +33,15 @@ The opening and the scene at 1:29 are the $0.35 run. Everything from 0:23 to 1:2
 | 1:37 | Jira’s own refusal, then the JQL search | This is the live app in Jira Cloud, answering over Jira’s own interface for programs. The data is a sample. The ticket is over budget, so Jira itself refuses to move it to Done. And one search finds every ticket over its limit. |
 | 1:52 | The MCP calls and the tool list | The session you saw used our backup endpoint. These calls went through Atlassian’s own MCP server, using the Forge `rovo:mcp` module, signed in as a Jira user. Reserve fifty cents: accepted. Reserve five dollars: refused. There are five tools, and none of them approves. |
 | 2:12 | The dashboard | Team leads get every ticket on one dashboard: who is over, who is waiting, and the smallest approval that unblocks the work. |
-| 2:20 | What it runs on, and the measured overshoot | It is one Forge app, for Jira, with no servers of its own. And it is honest about its limit. Cost arrives after each request, so a ticket can overshoot. On budgets of twenty to forty cents, we measured three to thirteen cents over. |
-| 2:37 | Close | Play it in your browser, or load the sample on your own site in one click. Burnrate Plus. The meter runs. A person decides. |
+| 2:20 | What it runs on, and the measured overshoot | It is one Forge app, for Jira, with no servers of its own. And it is honest about its limit. Cost arrives after each request, so a ticket can overshoot. In this film’s runs, by three to thirteen cents. So we built a gate that checks before each request. In seven more runs, none went over. |
+| 2:39 | Close | Play it in your browser, or load the sample on your own site in one click. Burnrate Plus. The meter runs. A person decides. |
 
 ## Where the numbers come from
 
 | Said or shown | Source |
 |---|---|
 | Both agent runs, 12 of 14 files, 21 tests, the overshoot in cents | [`evidence/BILLING-SESSION.md`](evidence/BILLING-SESSION.md) |
+| Seven more runs through the gate, none over | [`evidence/GATE-SESSION.md`](evidence/GATE-SESSION.md) |
 | Up to 3.05× on limits under one cent | [`README.md`](../README.md#overshoot-in-the-recorded-session-npm-run-replay) |
 | Jira refuses Done, and the JQL result | [`evidence/PRODUCTION-DEPLOY.md`](evidence/PRODUCTION-DEPLOY.md) |
 | Reserve $0.50 accepted, $5 refused, five tools | [`evidence/ROVO-OAUTH-LIVE.md`](evidence/ROVO-OAUTH-LIVE.md) |
