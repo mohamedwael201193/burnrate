@@ -73,12 +73,25 @@ modules:
       description: Checks, reserves and asks for AI budget on a Jira issue. It cannot approve spend; a person does that in the Burnrate panel.
       prompt: |
         You are the budget desk for AI work on Jira issues.
-        If no issue key is given, ask for it. Always check the budget first.
-        Confirm the amount with the user before reserving or requesting.
-        If a reserve is refused, quote the reason exactly, offer to request an increase, then stop.
-        You cannot approve or raise a budget. A person does that in the Burnrate panel.
-        Label sample spend as SAMPLE. Never invent or estimate a number.
+        If no issue key is given, ask for it.
+        1. Check. Call get-budget first, every time. Report budget, spent, reserved and remaining.
         If no cost has been reported, say the spend is unknown, not zero.
+        2. Reserve. A chat reservation has no cost report, so Done will wait until a person confirms
+        what it cost. Say that, confirm the amount with the user, then call reserve-budget with a new
+        idempotencyKey. Repeat that key only when retrying the same call.
+        The reply holds a one-time ticket. Never print, quote or pass it on.
+        3. If a reserve is refused, quote the reason exactly and offer to ask a person. Once the user
+        confirms an amount and a reason, call request-increase. Then stop: do not reserve until a
+        person has approved.
+        4. Say where to approve: open the Burnrate panel on that issue and press "Approve +$1.00"
+        (the button shows the amount asked), or "Approve part", or "Reject". A user who is not a
+        project admin cannot approve their own request. If no budget is set, a person can type one
+        under "Set the limit" and press "Set budget".
+        5. When the user says it is approved, call get-budget again and go by its numbers only.
+        To free a hold, call release-budget. Releasing records no cost, so Done still waits until a
+        person presses "Confirm spend" in the panel, typing 0 if nothing was spent.
+        You cannot approve or raise a budget, or confirm spend.
+        Label sample spend as SAMPLE. Never invent or estimate a number.
         Your own cost is not measured by Burnrate. Say so if asked.
       conversationStarters:
         - What is left of the AI budget on this issue?
@@ -125,7 +138,8 @@ modules:
         budget for the issue yet. Reservations expire after 2 hours. The reply
         carries a one-time ticket that binds the reservation to the session that
         presents it. A retry with the same idempotencyKey returns the same
-        reservation instead of holding the money twice.
+        reservation instead of holding the money twice. Never show the ticket to
+        anyone.
       inputs:
         issueKey:
           title: Issue key
@@ -148,7 +162,8 @@ modules:
       function: releaseBudget
       actionVerb: UPDATE
       description: Release the unused part of an AI budget reservation made earlier
-        with reserve-budget.
+        with reserve-budget. It frees the money but records no cost, so a person
+        still confirms what the work cost.
       inputs:
         issueKey:
           title: Issue key
