@@ -1,4 +1,4 @@
-import api, { route, webTrigger, getAppContext } from '@forge/api';
+import api, { route, webTrigger, getAppContext, privacy } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import ResolverModule from '@forge/resolver';
 const Resolver = ResolverModule.default || ResolverModule;
@@ -7,6 +7,10 @@ import { createTransact, createKvsLock } from './transact.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
+import { createReader } from './storage.js';
+import { runPrivacyCycle } from './privacy.js';
+
+const { read } = createReader(kvs); // null when the key does not exist, never a 404
 
 const key = (issueKey) => `ledger:${issueKey}`;
 const lockKey = (issueKey) => `lock:ledger:${issueKey}`;
@@ -55,12 +59,12 @@ async function mirror(ledger) {
   // Over-budget crossing comment (once per crossing via the KVS claim; fail-soft).
   await notifyOverBudget({ jira: { comment: jiraComment }, claimOverComment }, ledger);
 }
-const loadLedger = async (issueKey) => normalizeLedger(await kvs.get(key(issueKey)), issueKey);
+const loadLedger = async (issueKey) => normalizeLedger(await read(key(issueKey)), issueKey);
 const saveLedger = async (ledger) => { await kvs.set(key(ledger.issueKey), ledger); };
 // All ledgers (cursor paged) + project caps. Wired into the MCP deps below as well
 // as the resolver deps: reserve_budget enforces the project cap and get_budget
 // reports it, on the secret-authenticated MCP path too, not only in the panel.
-async function listLedgers() {
+async function listLedgers(max = 1000) {
   const out = [];
   let cursor;
   do {
@@ -69,11 +73,11 @@ async function listLedgers() {
     const page = await q.getMany();
     for (const r of page.results) if (r.value) out.push(normalizeLedger(r.value, r.value.issueKey || String(r.key).slice('ledger:'.length)));
     cursor = page.nextCursor;
-  } while (cursor && out.length < 1000);
+  } while (cursor && out.length < max);
   return out;
 }
 // Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
-const getProjectCap = async (projectKey) => (await kvs.get(projectCapKey(projectKey))) ?? null;
+const getProjectCap = async (projectKey) => read(projectCapKey(projectKey));
 const deps = {
   load: loadLedger,
   listLedgers,
@@ -88,7 +92,7 @@ const deps = {
     afterSave: mirror,
     // Atomic create-if-absent lock with logical expiry (no KVS ttl: ghost keys).
     ...createKvsLock({
-      get: (k) => kvs.get(k),
+      get: read,
       set: (k, v, o) => kvs.set(k, v, o),
       del: (k) => kvs.delete(k),
       lockKey,
@@ -170,7 +174,7 @@ resolverDeps.jira.listRecentIssues = async (limit = 10) => {
   return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary }));
 };
 const secretStore = {
-  getRecord: async () => (await kvs.get(INSTALL_SECRET_HASH_KEY)) ?? null,
+  getRecord: () => read(INSTALL_SECRET_HASH_KEY),
   getSecretValue: async () => (await kvs.getSecret(INSTALL_SECRET_KEY)) ?? null,
   async put(secret, record) {
     await kvs.setSecret(INSTALL_SECRET_KEY, secret);
@@ -185,7 +189,7 @@ resolverDeps.secretStore = secretStore;
 // configured fails closed (503 with the Setup instruction).
 const secret = async () => {
   let record = null;
-  try { record = await kvs.get(INSTALL_SECRET_HASH_KEY); } catch { record = null; }
+  try { record = await read(INSTALL_SECRET_HASH_KEY); } catch { record = null; }
   return {
     hashes: record?.hash ? [record.hash] : [],
     secrets: process.env.BURNRATE_SECRET ? [process.env.BURNRATE_SECRET] : [],
@@ -210,6 +214,25 @@ export const requestIncreaseAction = viaAction('request_increase');
 export const spendReport = viaAction('spend_report');
 
 export const validate = (args) => validateTransition(args, deps);
+
+// --- Weekly, per installation: report stored account IDs to Atlassian and erase the closed ones (src/privacy.js).
+const PRIVACY_RUN_KEY = 'privacy-last-run';
+export async function privacyCycle() {
+  const out = await runPrivacyCycle({
+    ledgers: () => listLedgers(Infinity),
+    transact: deps.transact,
+    async records() {
+      const caps = Object.entries(await resolverDeps.listProjectCaps()).map(([k, value]) => ({ key: projectCapKey(k), value }));
+      const secretRecord = await read(INSTALL_SECRET_HASH_KEY);
+      return secretRecord ? [...caps, { key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : caps;
+    },
+    saveRecord: (k, value) => kvs.set(k, value),
+    report: (accounts) => privacy.reportPersonalData(accounts),
+    lastRun: () => read(PRIVACY_RUN_KEY),
+    saveRun: (at) => kvs.set(PRIVACY_RUN_KEY, at),
+  });
+  console.log('Burnrate privacy cycle', JSON.stringify(out)); // counts only, never an account ID
+}
 
 // --- Resolver shared by the issue panel and the dashboard (Custom UI).
 const resolver = new Resolver();

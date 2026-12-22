@@ -7,14 +7,14 @@ modules:
       resolver:
         function: panelResolver
       title: Burnrate
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:panel-ui;icon.svg
   jira:globalPage:
     - key: burnrate-dashboard
       resource: dashboard-ui
       resolver:
         function: panelResolver
       title: Burnrate+
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:dashboard-ui;icon.svg
   jira:entityProperty:
     # Index the `burnrate` issue property (written by the app on every ledger change) so JQL can search it,
     # e.g. burnrateVerdict = over, burnrateSpentUsd > 1, burnrateRemainingUsd < 0.
@@ -42,6 +42,11 @@ modules:
       projectTypes:
         - company-managed
         - team-managed
+  scheduledTrigger:
+    # Reports the account IDs on the ledger to Atlassian and erases closed accounts. See PRIVACY.md.
+    - key: privacy-cycle
+      function: privacyCycle
+      interval: week
   webtrigger:
     - key: otel-ingest
       function: ingest
@@ -199,6 +204,8 @@ modules:
       handler: index.validate
     - key: panelResolver
       handler: index.panelResolver
+    - key: privacyCycle
+      handler: index.privacyCycle
 resources:
   - key: panel-ui
     path: static/issue-panel/dist
@@ -221,7 +228,7 @@ app:
     architecture: arm64
   rovo:
     tag: burnrate
-    description: Per-issue AI spend budgets for Jira
+    description: Per-issue AI budget. The agent stops before its next tool call; a person approves more.
     keywords:
       - ai-budget
       - ai-spend

@@ -28,7 +28,7 @@ const ctx = (key, accountId) => ({ context: { accountId, extension: { issue: { k
 // --- 1. Generic / unverified identities --------------------------------------
 
 test('generic identities are never verified, whatever the caller claims', () => {
-  assert.deepEqual(GENERIC_IDENTITIES, ['agent', 'mcp-agent', 'rovo-mcp-user', 'human', 'unknown']);
+  assert.deepEqual(GENERIC_IDENTITIES, ['agent', 'mcp-agent', 'rovo-mcp-user', 'human', 'unknown', 'closed-account']);
   for (const who of [...GENERIC_IDENTITIES, '', '  ', null, undefined, ' Human ', 'AGENT']) {
     assert.equal(isGenericIdentity(who), true, String(who));
     const l = emptyLedger('BURN-1', 5);

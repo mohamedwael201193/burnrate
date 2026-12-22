@@ -14,6 +14,7 @@ export const base = (here) => defineConfig(({ mode }) => {
   return {
     root: here,
     base: './',
+    publicDir: path.resolve(here, '../shared/public'), // icon.svg, named in manifest.yml
     plugins: [react()],
     define: { __SHIM__: JSON.stringify(m ? m.name : false) },
     resolve: { alias: m ? { '@forge/bridge': path.resolve(here, m.bridge) } : {} },

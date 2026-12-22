@@ -15,7 +15,9 @@ export const projectKeyOf = (issueKey) => {
 // these cannot be proven to come from someone other than the approver (the classic
 // hole: request as 'rovo-mcp-user', approve as fallback 'human'), so approving it
 // requires a project admin, and a generic approver is refused outright.
-export const GENERIC_IDENTITIES = ['agent', 'mcp-agent', 'rovo-mcp-user', 'human', 'unknown'];
+// What replaces an account ID once Atlassian reports the account closed (src/privacy.js).
+export const CLOSED_ACCOUNT = 'closed-account';
+export const GENERIC_IDENTITIES = ['agent', 'mcp-agent', 'rovo-mcp-user', 'human', 'unknown', CLOSED_ACCOUNT];
 const GENERIC_SET = new Set(GENERIC_IDENTITIES);
 export function isGenericIdentity(who) {
   return typeof who !== 'string' || !who.trim() || GENERIC_SET.has(who.trim().toLowerCase());
