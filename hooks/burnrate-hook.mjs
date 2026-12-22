@@ -16,7 +16,8 @@
 //   spend-report / spend_report         (read the ledger)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
 //   release-budget / release_budget     (hand back a reservation; it can only free budget)
-// reserve-budget is not one of them: over budget it would be refused anyway.
+// reserve-budget is not one of them: over budget it would be refused anyway. With
+// BURNRATE_REQUIRE_RESERVATION on it is let past that one rule only, and still denied over budget.
 // Atlassian's Forge MCP gateway suffixes tool names with the environment
 // (request-increase_development, get-budget_production), so those two exact
 // suffixes pass too — any other suffix (request-increase_evil) is checked.
@@ -40,6 +41,10 @@
 //                          network error, bad reply) the tool call is denied. Set to "false"
 //                          (or "0" / "open") to fail open and let work continue unchecked.
 //   BURNRATE_HOOK_TIMEOUT_MS  optional, default 4000.
+//   BURNRATE_REQUIRE_RESERVATION  optional. Off when unset, blank, 0, false, no or off. "atlassian": a tool call
+//                          needs an open reservation with money left, made with reserve-budget through the Atlassian
+//                          MCP server. 1, true, yes, on or any: an open reservation from either server counts.
+//                          Anything else is treated as "atlassian".
 //   BURNRATE_MCP_SERVER    optional. Exact MCP server name if you registered Burnrate
 //                          under a name other than burnrate / burnrate-backup / atlassian / rovo.
 //
@@ -61,15 +66,20 @@ const ALLOWLISTED_RE = /^(get[-_]budget|spend[-_]report|request[-_]increase|rele
 // that name the Forge MCP server that way. Anything else must be named
 // explicitly via BURNRATE_MCP_SERVER (exact match, never substring).
 export const ALLOWLISTED_SERVERS = new Set(['burnrate', 'burnrate-backup', 'atlassian', 'rovo']);
+const RESERVE_RE = /^reserve[-_]budget(_(development|production))?$/;
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 
 // Tool names arrive as e.g. "Bash", "mcp__burnrate__get_budget", "mcp__burnrate__get-budget".
 // extraServer: optional exact server name (or list) from BURNRATE_MCP_SERVER.
 export function isAllowlistedTool(toolName, extraServer) {
+  return isBurnrateTool(toolName, ALLOWLISTED_RE, extraServer);
+}
+
+function isBurnrateTool(toolName, nameRe, extraServer) {
   if (typeof toolName !== 'string' || !toolName) return false;
   const parts = toolName.split('__').map((x) => x.trim().toLowerCase());
   if (parts.length !== 3 || parts[0] !== 'mcp') return false; // bare names never bypass
-  if (!ALLOWLISTED_RE.test(parts[2])) return false;
+  if (!nameRe.test(parts[2])) return false;
   if (ALLOWLISTED_SERVERS.has(parts[1])) return true;
   const extra = (Array.isArray(extraServer) ? extraServer : [extraServer])
     .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
@@ -82,6 +92,22 @@ export function loadsAllowlistedTools(input = {}, extraServer) {
   if (input.tool_name !== 'ToolSearch') return false;
   const m = /^\s*select:(.+)$/.exec(String(input.tool_input?.query || ''));
   return Boolean(m) && m[1].split(',').every((name) => isAllowlistedTool(name.trim(), extraServer));
+}
+
+// Only for the reservation rule: a call that makes a reservation, or a ToolSearch that loads one (with or without
+// the four above). It is not on the allowlist, so over budget it is denied like any other tool.
+export function isReserveCall(input = {}, extraServer) {
+  const reserves = (name) => isBurnrateTool(name, RESERVE_RE, extraServer);
+  if (input.tool_name !== 'ToolSearch') return reserves(input.tool_name);
+  const m = /^\s*select:(.+)$/.exec(String(input.tool_input?.query || ''));
+  return Boolean(m) && m[1].split(',').every((name) => reserves(name.trim()) || isAllowlistedTool(name.trim(), extraServer));
+}
+
+// null = off; 'any' = any open reservation; 'atlassian' = only one made through the Atlassian MCP server.
+function reservationPolicy(env = {}) {
+  const v = String(env.BURNRATE_REQUIRE_RESERVATION ?? '').trim().toLowerCase();
+  if (['', '0', 'false', 'no', 'off'].includes(v)) return null;
+  return ['1', 'true', 'yes', 'on', 'any'].includes(v) ? 'any' : 'atlassian'; // unrecognised is strict
 }
 
 export function failClosed(env = {}) {
@@ -274,6 +300,7 @@ export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
   if (isOver(b)) return `Burnrate: ${cfg.issue} has no AI budget left (issue spend ${fmt(b.spentUsd)} of ${fmt(b.budgetUsd)}), so tool calls will be denied. ${ask}`;
   return `Burnrate: this session works on ${cfg.issue}. AI budget ${fmt(b.budgetUsd)}, spent ${fmt(b.spentUsd)}, reserved ${fmt(b.reservedUsd)}, remaining ${fmt(b.remainingUsd)}. `
     + 'Reserve with reserve-budget before expensive work. '
+    + (reservationPolicy(env) ? `A reservation${reservationPolicy(env) === 'atlassian' ? ', made through the Atlassian MCP server,' : ''} is required before other tools. ` : '')
     + `From ${WIND_DOWN_SHARE * 100}% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more.`
     + (env.BURNRATE_GATE_URL ? ' Each request is also priced before it is sent. If the issue cannot pay for the next one, the gate asks a person for more by itself, so do not stop early to ask: do the work in small steps, one small file or edit each.' : '');
 }
@@ -341,6 +368,28 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         // Seen in a real run: $0.098 of a $0.15 approval was gone before work resumed, on requests already sent.
         + 'Your last requests are still being billed, so ask for enough to cover them and the work that is left. '
         + 'Remember: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch "select:<full tool name>".',
+    };
+  }
+
+  // Opt-in: no work without a reservation. Not an over-budget stop, so none is recorded on the issue.
+  const policy = reservationPolicy(env);
+  if (policy && !isReserveCall(input, env.BURNRATE_MCP_SERVER)
+    && !(budget.openReservations || []).some((r) => Number(r.remainingUsd) > 0 && (policy === 'any' || r.via === 'atlassian'))) {
+    const capped = budget.projectRemainingUsd != null && Number(budget.projectRemainingUsd) <= 0;
+    const empty = capped || Number(budget.remainingUsd) <= 0;
+    const where = policy === 'atlassian' ? ' It must be made with reserve-budget through the Atlassian MCP server, not the burnrate-backup server: a backup reservation does not count.' : '';
+    const next = capped
+      ? 'There is nothing left to reserve because the project cap is fully committed, so do not keep calling reserve-budget: ask a project admin to raise the project cap, then wait.'
+      : empty
+        ? `There is nothing left to reserve, so do not keep calling reserve-budget: call request-increase (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason, then wait for a person.`
+        : `Call reserve-budget with issueKey "${issue}" and amountUsd.`;
+    return {
+      action: 'deny',
+      code: 'RESERVATION_REQUIRED',
+      nextAction: 'reserve_budget',
+      reason: `Burnrate budget guard: RESERVATION_REQUIRED (nextAction: reserve_budget). ${issue} has no open reservation that counts, with ${fmt(budget.remainingUsd)} remaining to reserve. `
+        + `An earlier reservation may have been used up, released or expired.${where} ${next} Only after a reservation succeeds, retry this tool call. `
+        + 'This tool call is denied.',
     };
   }
 

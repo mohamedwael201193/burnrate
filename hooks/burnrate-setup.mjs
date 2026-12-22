@@ -63,6 +63,15 @@ const quote = (v) => `'${String(v).replaceAll("'", "'\\''")}'`;
 export const toShell = (values) => `${Object.entries(values).map(([k, v]) => `export ${k}=${quote(v)}`).join('\n')}\n`;
 export const fromShell = (text) => Object.fromEntries([...text.matchAll(/^export (\w+)='(.*)'$/gm)].map(([, k, v]) => [k, v.replaceAll("'\\''", "'")]));
 
+// The one setting a person adds to the file by hand, quoted or not. A second run keeps it.
+const POLICY = 'BURNRATE_REQUIRE_RESERVATION';
+const readEnvFile = (file) => {
+  if (!fs.existsSync(file)) return {};
+  const text = fs.readFileSync(file, 'utf8');
+  const added = [...text.matchAll(/^[ \t]*(?:export[ \t]+)?BURNRATE_REQUIRE_RESERVATION=(["']?)([\w-]*)\1/gm)].at(-1);
+  return { ...fromShell(text), ...(added ? { [POLICY]: added[2] } : {}) };
+};
+
 // Adds our two hook entries. Everything else in the file stays, and running it twice adds nothing twice.
 export function mergeSettings(current) {
   const next = { ...current, hooks: { ...current.hooks } };
@@ -123,7 +132,7 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   const file = path.join(dir, SETTINGS);
   const envFile = path.join(dir, ENV_FILE);
   const settings = readSettings(file);
-  const saved = fs.existsSync(envFile) ? fromShell(fs.readFileSync(envFile, 'utf8')) : {};
+  const saved = readEnvFile(envFile);
   const report = async (values) => {
     const c = await check({ dir, env: values, fetchImpl });
     if (c.unread) { say(`NOT CONNECTED  ${c.text}`); return 1; }
@@ -152,7 +161,7 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
     say(`added  ${name}`);
   }
 
-  const values = envFor({ ...args, secret });
+  const values = { ...envFor({ ...args, secret }), ...(POLICY in saved ? { [POLICY]: saved[POLICY] } : {}) };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(mergeSettings(settings), null, 2)}\n`);
   fs.writeFileSync(envFile, toShell(values), { mode: 0o600 });

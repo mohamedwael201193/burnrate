@@ -112,3 +112,18 @@ test('setup: the env file is read back by a real shell exactly as written', () =
   const out = execFileSync('sh', ['-c', `${toShell(values)}printf '%s|%s' "$A" "$OTEL_EXPORTER_OTLP_HEADERS"`], { encoding: 'utf8' });
   assert.equal(out, `${values.A}|${values.OTEL_EXPORTER_OTLP_HEADERS}`);
 });
+
+test('setup: a reservation rule added to the env file by hand survives a second run, and the check applies it', async () => {
+  for (const line of ["export BURNRATE_REQUIRE_RESERVATION='atlassian'", 'export BURNRATE_REQUIRE_RESERVATION=atlassian # strict', 'BURNRATE_REQUIRE_RESERVATION="atlassian"']) {
+    const { dir, seen, opts, vars } = rig({ spent: 1.2 });
+    await setup(ARGS, opts);
+    assert.ok(!('BURNRATE_REQUIRE_RESERVATION' in vars()), 'off unless a person adds it');
+    fs.appendFileSync(path.join(dir, '.claude/burnrate.env'), `${line}\n`);
+    seen.lines.length = 0;
+    assert.equal(await setup(parseArgs(['--check']), opts), 0);
+    assert.match(seen.lines[0], /^WOULD BE DENIED .*RESERVATION_REQUIRED/, line);
+    await setup(ARGS, opts);
+    assert.equal(vars().BURNRATE_REQUIRE_RESERVATION, 'atlassian', line);
+    assert.equal(seen.stops, 0);
+  }
+});
