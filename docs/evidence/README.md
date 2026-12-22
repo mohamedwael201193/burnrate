@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production v2.18.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
+site. The live site is burnrate.atlassian.net; production v2.19.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-21, development install)
 
@@ -31,7 +31,7 @@ site. The live site is burnrate.atlassian.net; production v2.18.0 was deployed 2
 | Claim | Artifact | What it shows, exactly |
 | --- | --- | --- |
 | JQL search on the `burnrate` issue property; production install/secret state | [`docs/evidence/PRODUCTION-API-PROOF.md`](PRODUCTION-API-PROOF.md) | 2026-12-22T02:04–02:08Z: `burnrateVerdict = "within"` → BURN-1/2/3, `burnrateSpentUsd > 2` → BURN-1 only, remaining/budget aliases discriminate, counts agree. Production-only installs up-to-date (v2.16.0); both production webtriggers 503 fail-closed (no install secret generated yet, no legacy variable); `rovo:mcp` endpoint 401 without OAuth; pending SAMPLE +$1.00 on BURN-1 has no API approve path and needs project admin + panel click. |
-| Done validator runs in production on v2.17.0; storage reads no longer answer 404 | [`docs/evidence/PRODUCTION-DEPLOY.md`](PRODUCTION-DEPLOY.md) | 2026-12-22T03:47Z: BURN-3 moved to Done with the validator running (within budget, so allowed; this is not a refusal). API metrics: 223 storage reads answered 404 in the 7 days before the deploy, none after. v2.18.0 confirmed it with a check that would show any fallback. The app's own icon is what Forge serves for the panel and the dashboard. |
+| Done validator runs in production on v2.17.0 and v2.19.0; storage reads no longer answer 404 | [`docs/evidence/PRODUCTION-DEPLOY.md`](PRODUCTION-DEPLOY.md) | 2026-12-22T03:47Z and 04:38Z: BURN-3 moved to Done with the validator running (within budget, so allowed; this is not a refusal). API metrics: 223 storage reads answered 404 in the 7 days before the deploy, none after. v2.18.0 confirmed it with a check that would show any fallback. The app's own icon is what Forge serves for the panel and the dashboard. |
 
 ## Demo mirror (not live Jira)
 
@@ -46,7 +46,7 @@ site. The live site is burnrate.atlassian.net; production v2.18.0 was deployed 2
 | 1 | Dashboard rollup across issues/projects on the live site | Dashboard screenshots per [`docs/DASHBOARD-LIVE-PROOF.md`](../DASHBOARD-LIVE-PROOF.md) | Pending live — fresh sample dashboard screens in `docs/screens/` are local-harness |
 | 2 | A human approves (or partially approves) an increase request in the live panel and the budget moves | Before/after panel screenshots with the approval queue entry | Pending — panel set/raise is captured above; the approve-request click is tested locally only. The seeded sample request is unverified, so the approver must be a project admin |
 | 3 | A Claude Code session stopped mid-work by the hook on live Forge | Transcript against production | Pending live — whole-session stop/approve/resume captured locally, see below |
-| 4 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.18.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
+| 4 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.19.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
 | 5 | Demo video uploaded | YouTube link | Pending — the built cut predates the hook/OAuth proofs and must be recut (see [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md)) |
 
 ## How to add an artifact

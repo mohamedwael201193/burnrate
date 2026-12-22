@@ -1,16 +1,18 @@
-# Production, v2.17.0 and v2.18.0 (2026-12-22)
+# Production, v2.17.0 to v2.19.0 (2026-12-22)
 
 Read through Atlassian's own APIs: the Forge CLI, the Developer Console's metrics API and Jira REST. No webtrigger URL, secret or account ID is recorded here.
 
 ## Deploy
 
-v2.17.0 went to production at 2026-12-22T03:46Z and v2.18.0 (commit b306026) at 04:00Z. Both are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
+v2.17.0 went to production at 2026-12-22T03:46Z, v2.18.0 (commit b306026) at 04:00Z and v2.19.0 (commit 2360a25) at 04:36Z. All are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
 
 ## The Done validator ran
 
 BURN-3 was moved In Progress, then Done, over Jira REST at 03:47:54Z and 03:47:55Z. Both answered HTTP 204, on v2.17.0. The issue property `burnrate` recorded the gate at **2026-12-22T03:47:59.611Z** (before: 2026-12-21T23:57:38Z).
 
-This was an **allowed** move: the issue is within its budget. It proves that the validator runs in production. It is not a refusal. The refusal was captured on 21 December on the development install.
+The same two moves on v2.19.0, at 04:38:12Z and 04:38:13Z, also answered 204, and the gate was recorded at **2026-12-22T04:38:17.031Z**.
+
+Both were **allowed** moves: the issue is within its budget. They prove that the validator runs in production. They are not refusals. The refusal was captured on 21 December on the development install.
 
 ## The 404s are gone
 
