@@ -28,8 +28,9 @@ export default function Shell({ mirror }) {
   const issues = mirror.issues();
   const dash = hash === DASH;
   const [issueKey, setIssueKey] = useState(STORY);
-  const open = issues.some((i) => i.key === hash) ? hash : issueKey; // the dashboard keeps the last ticket behind it
+  const open = issues.find((i) => i.key === hash.toUpperCase())?.key || issueKey; // the dashboard keeps the last ticket behind it
   useEffect(() => { setIssueKey(open); }, [open]);
+  useEffect(() => { if (hash && !dash && hash !== open) window.history.replaceState(null, '', `#${open}`); }, [hash, dash, open]); // a link to a ticket that does not exist
   const x = mirror.look(open);
 
   const go = (to) => { window.location.hash = to; };
@@ -49,9 +50,10 @@ export default function Shell({ mirror }) {
   };
   const restart = () => act(async () => { await mirror.reset(); setRound((n) => n + 1); go(STORY); window.scrollTo(0, 0); });
 
+  // The label changes under the pointer, so the second half of a double-click must not press the next step.
   const step = dash
     ? { h: 'The dashboard a team lead opens: every ticket, one ledger.', p: 'What you did on the ticket is already here.', label: `Back to ${open}`, fn: () => go(open) }
-    : nextStep(x, { run, move, showRequest, dashboard: () => go(DASH) });
+    : nextStep(x, { run, move, showRequest, dashboard: () => go(DASH), restart });
 
   return (
     <div className="page">
@@ -79,7 +81,7 @@ export default function Shell({ mirror }) {
           </div>
           <div className="guide-act">
             {step.install && <a className="btn" href={INSTALL}>Install in Jira</a>}
-            <button type="button" className="btn primary" disabled={busy} onClick={step.fn}>{step.label}<Glyph name="arrow" size={18} /></button>
+            <button type="button" className="btn primary" disabled={busy} onClick={(e) => { if (e.detail < 2) step.fn(); }}>{step.label}<Glyph name="arrow" size={18} /></button>
           </div>
         </div>
         {(error || x.saveError) && <p className="err" role="alert">{error || 'This browser blocks storage, so a reload starts the demo over.'}</p>}
@@ -147,7 +149,7 @@ function Terminal({ x, box, busy, run, subagent }) {
       <div className="term-keys">
         {x.finished
           ? <button type="button" className="btn small" disabled={busy} onClick={subagent}>Try a subagent</button>
-          : <button type="button" className="btn small" disabled={busy} onClick={run}>Run next tool</button>}
+          : <button type="button" className="btn small wide-only" disabled={busy} onClick={(e) => { if (e.detail < 2) run(); }}>Run next tool</button>}
       </div>
     </section>
   );

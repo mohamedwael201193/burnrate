@@ -32,3 +32,7 @@ Forge published the icon in the manifest to its own CDN for both the issue panel
 ## The webtriggers are closed until an admin opens them
 
 Three calls to each production webtrigger answered HTTP 503, "No install secret is configured yet". That is the intended answer. No telemetry reaches the production ledger until a site admin presses **Generate install secret** in the Burnrate+ Setup tab, so there is **no recent production telemetry to show**.
+
+## Not proven: the weekly privacy run
+
+The app has a weekly job that reports the account IDs it stores to Atlassian and erases closed ones (`src/privacy.js`). It is deployed and tested locally. **Forty-five minutes after the first deploy it had not run on either site**, and Atlassian's guide names a permission, `report:personal-data`, that the manifest does not ask for. Adding a permission makes a major version that site admins must approve, so it has been left for the owner to decide.

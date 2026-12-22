@@ -30,6 +30,8 @@ That includes prompt text. Claude Code leaves it out of telemetry by default; if
 
 Once a week, on each site, the app reports the account IDs it holds to Atlassian through the [privacy API](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/). When Atlassian answers that an account is closed, its ID is replaced by `closed-account` everywhere in the app's storage. The amounts and dates stay. The code is in [`src/privacy.js`](src/privacy.js).
 
+**Status, 22 December 2026:** this shipped today and its first run on a live site has not been confirmed. Atlassian may also ask for one more permission before it accepts the reports. Until this note is removed, ask for an erasure through [SUPPORT.md](SUPPORT.md) instead of relying on the weekly run.
+
 ## Where data is, and for how long
 
 - Data stays in Forge storage and follows the data residency of the Jira site it belongs to.

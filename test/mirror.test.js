@@ -21,7 +21,7 @@ const open = async (store = memory()) => {
 const offer = (mirror, key) => {
   let pressed = null;
   const step = nextStep(mirror.look(key), {
-    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, showRequest: () => { pressed = 'request'; }, dashboard: () => { pressed = 'dashboard'; },
+    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, showRequest: () => { pressed = 'request'; }, dashboard: () => { pressed = 'dashboard'; }, restart: () => { pressed = 'restart'; },
   });
   step.fn();
   return { ...step, does: pressed };
@@ -117,4 +117,29 @@ test('mirror is labelled on the page and in the frames, and stays out of the pro
   assert.equal(page.match(install)[0], read('README.md').match(install)[0]);
   assert.ok(!/static\/mirror/.test(read('manifest.yml')));
   assert.match(read('static/shared/vite.base.js'), /JSON\.stringify\(m \? m\.name : false\)/);
+});
+
+test('mirror story: clicks out of order still get a true sentence', async () => {
+  // Approving before anything was stopped: allowed, and the page says what the visitor missed.
+  const early = await open();
+  await early.invoke('approve', { id: (await early.pending('BURN-1')).id }, 'BURN-1');
+  assert.match(offer(early.mirror, 'BURN-1').p, /To see the stop, press Start over/);
+  await early.mirror.move('BURN-1', 'Done');
+  assert.match(offer(early.mirror, 'BURN-1').h, /nothing was stopped/);
+  assert.equal(offer(early.mirror, 'BURN-1').does, 'restart');
+
+  // The cheapest approval runs out again at once: the page must not claim a second refused Done.
+  const cheap = await open();
+  await cheap.mirror.runAgent('BURN-1');
+  await cheap.mirror.move('BURN-1', 'Done');
+  await cheap.invoke('approve', { id: (await cheap.pending('BURN-1')).id, amountUsd: 0.38 }, 'BURN-1');
+  for (let i = 0; i < 4 && cheap.mirror.look('BURN-1').budget.verdict !== 'over'; i += 1) await cheap.mirror.runAgent('BURN-1');
+  while (!cheap.mirror.look('BURN-1').budget.pendingIncreases) await cheap.mirror.runAgent('BURN-1');
+  assert.match(offer(cheap.mirror, 'BURN-1').h, /stopped again/);
+
+  // A $0 limit is a rule, not an overspend.
+  const zero = await open();
+  assert.equal((await zero.invoke('setBudget', { budgetUsd: 0 }, 'BURN-4')).ok, true);
+  assert.match(offer(zero.mirror, 'BURN-4').h, /limit is \$0\.00/);
+  assert.match(zero.mirror.look('BURN-4').comments.at(-1)?.text || '', /AI budget on BURN-4 is \$0\.00, so an agent may not spend on it/);
 });

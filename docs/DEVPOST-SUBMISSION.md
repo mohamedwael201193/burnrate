@@ -54,7 +54,7 @@ Sample scenario (labelled sample everywhere it appears): a $2.00 budget, $2.37 s
 
 5. A person approves. In the Burnrate issue panel, a user with Edit Issues sets the budget or approves an increase; the approver is recorded. An editor cannot approve their own request; a project admin approving their own is the labelled solo-site exception, recorded as selfApproved. Until a human sets a budget the issue is unconfigured: budget $0, reservations refused, the hook denies.
 
-The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 182/182 (npm test). No savings or impact figure is claimed; none has been measured.
+The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 183/183 (npm test). No savings or impact figure is claimed; none has been measured.
 
 Expected numbers: Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
 ```
@@ -97,7 +97,7 @@ Repo: https://github.com/mohamedwael201193/burnrate
 6. Attach the validator to Done (manual workflow-editor step, Setup step 5): Project settings -> Workflows -> edit the workflow -> select the transition into Done -> Rules -> Validators -> "Burnrate budget validator" -> Publish. Then try moving the over-budget sample issue to Done: Jira refuses it. Approve +$1.00 in the Burnrate panel (needs Edit Issues; the seeded sample request is unverified, so the approver must be a project admin), and Done succeeds.
 7. Hook stop (optional, needs Claude Code): follow the Setup copy blocks to install hooks/burnrate-hook.mjs as a PreToolUse hook and set BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE. While the issue is over budget, the agent's next tool call is blocked; get-budget, spend-report, request-increase and release-budget always pass.
 
-No Atlassian account? Play the demo mirror: https://burnrate-mirror.vercel.app. It runs the app's own panel, dashboard and rules in the browser on sample data: the agent is denied, Done is refused, you approve, the ticket closes. It is a mirror, not live Jira. In a terminal, npm run judge proves reserve -> measure -> hook deny -> human approve -> Done gate locally (PASS/REFUSED per step), npm test runs the backend tests (182/182) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
+No Atlassian account? Play the demo mirror: https://burnrate-mirror.vercel.app. It runs the app's own panel, dashboard and rules in the browser on sample data: the agent is denied, Done is refused, you approve, the ticket closes. It is a mirror, not live Jira. In a terminal, npm run judge proves reserve -> measure -> hook deny -> human approve -> Done gate locally (PASS/REFUSED per step), npm test runs the backend tests (183/183) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
 ```
 
 ## Built with (paste into "Built with")

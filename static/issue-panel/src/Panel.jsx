@@ -90,7 +90,7 @@ export default function Panel() {
   const saveBudget = async () => {
     const v = Number(budget);
     if (String(budget).trim() === '' || !Number.isFinite(v) || v < 0) {
-      setMsg({ bad: true, text: 'Budget must be a number of at least 0.' });
+      setMsg({ at: 'budget', bad: true, text: 'Type an amount in dollars, 0 or more.' });
       return;
     }
     setBusy(true);
@@ -99,14 +99,14 @@ export default function Panel() {
     try {
       const out = await invoke('setBudget', { budgetUsd: v });
       if (out?.ok === false) {
-        setMsg({ bad: true, text: out.reason });
+        setMsg({ at: 'budget', bad: true, text: out.reason });
       } else {
         edited.current = false;
-        setMsg({ text: `Budget set to ${usd(v)}.` });
+        setMsg({ at: 'budget', text: v === 0 ? `Budget set to ${usd(0)}. The agent may not spend on this ticket.` : `Budget set to ${usd(v)}.` });
       }
       await load();
     } catch (e) {
-      setMsg({ bad: true, text: String(e?.message || e) });
+      setMsg({ at: 'budget', bad: true, text: String(e?.message || e) });
     }
     setBusy(false);
   };
@@ -181,7 +181,7 @@ export default function Panel() {
       )}
       {deciding && <StopBanner x={l} usd={usd} when={when} />}
       {deciding && foot}
-      {msg && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
+      {msg && msg.at !== 'budget' && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
 
       {untouched && (
         <section className="card">
@@ -213,9 +213,12 @@ export default function Panel() {
             Number(budget) > l.spentUsd
               ? <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))}, <b>{usd(Number(budget) - l.spentUsd)} left</b>.</>
               : <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))}: <b>still over the limit</b>.</>
+          ) : String(budget).trim() !== '' && Number(budget) === 0 ? (
+            <><b>{usd(0)} means no agent spending here.</b> Every tool call is denied and Done is refused until a person raises it.</>
           ) : null}
         />
         <p><button type="button" className="btn primary" disabled={busy} onClick={saveBudget}>Set budget</button></p>
+        {msg?.at === 'budget' && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
         {open.length > 1 && (
           <ul className="holds" aria-label="Open reservations">
             {open.map((r) => <li key={r.id}><span>Held reservation</span><span className="num">{usd(r.remainingUsd)} held</span></li>)}

@@ -85,7 +85,7 @@ iframe { display: block; width: 100%; border: 0; background: transparent; }
   .dash { height: max(560px, calc(100dvh - 240px)); }
 }
 @media (max-width: 600px) {
-  .wide-only { display: none; }
+  .wide-only, .term-keys:has(> .wide-only) { display: none; }
   .pick { order: -1; width: 100%; margin: 10px 0 0; }
   .pick select { width: 100%; }
   .guide-row p { display: none; }

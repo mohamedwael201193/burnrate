@@ -4,7 +4,7 @@
 
 | You have | Do this | You see |
 |---|---|---|
-| A browser | [Play the demo mirror](https://burnrate-mirror.vercel.app) and follow the yellow button | The agent denied, Done refused, your approval, then Done. The app's own screens and rules on sample data, not live Jira |
+| A browser | [Play the demo mirror](https://burnrate-mirror.vercel.app) and follow the yellow button | The agent denied, Done refused, your approval, then Done. The app's own screens and rules on sample data, not live Jira. The sample starts at $2.37 of $2.00 everywhere; here the agent works on after your approval, so the ticket closes at $2.48 of $3.00 |
 | A terminal | `npm run judge`, no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
 | A Jira site where you are project admin | Install with the link below, open an untouched issue, click **Load sample** in the Burnrate panel | $2.37 of $2.00 refused three times, then allowed after you approve |
 
@@ -27,7 +27,7 @@ Links: App ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. Install link: https://develo
 | Real Claude Code cost parses and is idempotent | `src/otel.js`, `src/budget.js` | `npm test` on captured fixtures | tested locally |
 | Approval adds the requested amount once | `src/budget.js` `approveIncrease` | `npm test` | tested locally |
 | Refusal at Done when over budget | `src/resolvers.js` `validate` (wired in `src/index.js`) | Live Jira 2026-12-21: refused at $0.0045 spent / $0.001 budget, passed after human raise to $5 | verified live |
-| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (182/182) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
+| Panel approve (Edit Issues only) | `src/resolvers.js` `approve` | `npm test` (183/183) with a stubbed permission answer; clicked in the local harness; budget cut/raise done in the live panel | set-budget/raise verified live; approve-request click tested locally |
 | Reserve through `rovo:mcp` (OAuth) | `manifest.yml` `rovo:mcp`; `reserve()` in `src/budget.js` | Live 2026-12-21T22:28Z: get-budget, reserve $0.50 (`res-2`), reserve $5 refused, request-increase $0.25 (`inc-1`), release (`docs/evidence/ROVO-OAUTH-LIVE.md`) | verified live (development-suffixed tools) |
 
 The full table is in README.md.
@@ -38,8 +38,9 @@ The full table is in README.md.
 - **21 December, development install:** OTel ingest, issue property, fallback MCP, Done refusal, human raise, Done pass; hook deny to a hand-run payload at 20:33:20Z ([capture](docs/evidence/HOOK-DENY-LIVE.md)); `rovo:mcp` over OAuth at 22:28Z ([capture](docs/evidence/ROVO-OAUTH-LIVE.md)).
 - **22 December, production install:** JQL and the attached Done validator ([capture](docs/evidence/PRODUCTION-API-PROOF.md)); a Done transition that ran the validator on v2.17.0, and storage reads with no 404 ([capture](docs/evidence/PRODUCTION-DEPLOY.md)).
 - **Local harness, production code:** a whole Claude Code session stopped, approved and finished ([capture](docs/evidence/hook-session.json)). Not live Forge.
+- **Not confirmed yet:** the weekly privacy run (account IDs reported and erased) is deployed but has not run on a live site.
 - **Waiting on a site admin:** no install secret has been generated in production, so both webtriggers answer 503 on purpose. Until then no telemetry and no recorded stop can reach the production site. One SAMPLE +$1.00 request on BURN-1 is waiting for a project admin.
-- **Tests:** `npm test` 182/182 and `npm run judge` 16/16, both local.
+- **Tests:** `npm test` 183/183 and `npm run judge` 16/16, both local.
 - **Still to do:** the demo video upload, and a click-through of the install link by someone new.
 
 ## The 3-minute judge path
@@ -56,7 +57,7 @@ Self-serve on a fresh install, no owner pre-seeding and no secret shared outside
 | Look at the checks again. They ran again when the numbers changed | All allowed; $0.13 would be left after the reservation. (After the cheapest approval Done is allowed but $0.50 still is not: only $0.01 is free) |
 | Click **Clear sample** | The issue is as it was before |
 
-The three checks are dry runs of the real rules on a copy of the ledger. State: tested locally (`npm test`, 182/182) and in `npm run judge`; a real hook denial additionally writes the stop record to the issue via `burnrate/stop` (same webtrigger, secret-authenticated, amounts stamped from the ledger, nothing recorded while within budget), which the panel and dashboard then show as "Agent stopped before <tool> — $x of $y". The live hook-deny capture above predates the stop record.
+The three checks are dry runs of the real rules on a copy of the ledger. State: tested locally (`npm test`, 183/183) and in `npm run judge`; a real hook denial additionally writes the stop record to the issue via `burnrate/stop` (same webtrigger, secret-authenticated, amounts stamped from the ledger, nothing recorded while within budget), which the panel and dashboard then show as "Agent stopped before <tool> — $x of $y". The live hook-deny capture above predates the stop record.
 
 **Then the full path, with a real agent:**
 
@@ -95,7 +96,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 182/182 by `npm test` | logic tested locally (182/182); deploy/install/ingest/validator/hook/`rovo:mcp` OAuth verified live |
+| Technical implementation | Forge modules in `manifest.yml`; pure ledger in `src/budget.js`; real OTLP fixtures in `test/fixtures/`; backend tests 183/183 by `npm test` | logic tested locally (183/183); deploy/install/ingest/validator/hook/`rovo:mcp` OAuth verified live |
 | Design | Custom UI in `static/`; fresh sample screens in `docs/screens/` (sample dashboard desktop/phone, sample panel over/within, landing desktop/phone, regenerated 2026-12-22; local harness, SAMPLE-labelled) | seen locally at desktop and phone widths; panel budget set/raise used live in Jira |
 | Potential impact | A control on AI spend per ticket. No savings figure is claimed. None has been measured. | not measured |
 | Innovation | Hook checkpoint before the next tool call with the stop recorded on the issue, Done validator as second gate, reservations through MCP, human approval with no agent approve tool | Done refusal + raise + pass and hook deny verified live 2026-12-21 |
@@ -105,7 +106,7 @@ Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger
 
 ## Reproduce locally (no Atlassian account)
 
-1. `npm run judge` — one command, no install, no Atlassian account: reserve → measure → hook deny + stop record → human approve → Done gate through the production handlers, PASS/REFUSED per step, non-zero exit if any gate does not hold (KVS/Jira are labelled stand-ins; the $2.37 is the labelled sample sent as OTLP). Then `npm test` (182/182) for the logic and the captured Claude Code payloads.
+1. `npm run judge` — one command, no install, no Atlassian account: reserve → measure → hook deny + stop record → human approve → Done gate through the production handlers, PASS/REFUSED per step, non-zero exit if any gate does not hold (KVS/Jira are labelled stand-ins; the $2.37 is the labelled sample sent as OTLP). Then `npm test` (183/183) for the logic and the captured Claude Code payloads.
 2. `npm --prefix static install && npm run build:ui`. Builds the two Custom UI apps.
 3. `cd static && npm run build:shim && cd .. && npm run harness`. Dev-only server on `http://127.0.0.1:4747` with the same handlers. Default secret: `local-harness-secret`. Ingest is at `/ingest`, the fallback MCP endpoint at `/mcp`, the panel at `/panel/?issue=BURN-1`. The fallback curls work against it. In place of moving the issue, ask the validator function directly:
 

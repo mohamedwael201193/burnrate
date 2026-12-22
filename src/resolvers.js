@@ -104,7 +104,9 @@ export async function notifyOverBudget(deps, ledger) {
     if (!claimed) return false;
   }
   const ok = await notify(deps, ledger.issueKey,
-    `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}. ` +
+    (ledger.budgetUsd === 0 && ledger.budgetSet && !(ledger.spentUsd > 0)
+      ? `Burnrate: the AI budget on ${ledger.issueKey} is ${fmtUsd(0)}, so an agent may not spend on it. `
+      : `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}. `) +
     'A human must approve a budget increase in the Burnrate panel before this issue can move to Done.');
   if (ok && typeof deps.claimOverComment !== 'function') ledger.overBudgetCommentedAt = new Date().toISOString();
   return ok;
