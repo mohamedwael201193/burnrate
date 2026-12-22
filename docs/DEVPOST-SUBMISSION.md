@@ -31,7 +31,7 @@ Apps for Software Teams
 Best app with Atlassian MCP
 ```
 
-We claim the MCP bonus through the Forge `rovo:mcp` module only. The webtrigger MCP endpoint in this repo is a fallback for local/hook use and is **not** claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in the repo manifest, not in the deployed v2.14.0).
+We claim the MCP bonus through the Forge `rovo:mcp` module only. The webtrigger MCP endpoint in this repo is a fallback for local/hook use and is **not** claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.14.0 manifest; not yet exercised live).
 
 ## What it does (paste into "What it does" / description)
 

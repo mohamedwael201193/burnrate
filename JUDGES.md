@@ -62,7 +62,7 @@ Five criteria, 20% each. Evidence for each, and its state.
 | Innovation | Hook checkpoint before the next tool call with the stop recorded on the issue, Done validator as second gate, reservations through MCP, human approval with no agent approve tool | Done refusal + raise + pass and hook deny verified live 2026-12-21 |
 | Presentation | README.md, this file, landing page, demo video | video pending |
 
-Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger MCP endpoint is a fallback and is not claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in this repo's manifest, not in the deployed v2.14.0).
+Bonus: we claim the MCP bonus through the `rovo:mcp` module only. The webtrigger MCP endpoint is a fallback and is not claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.14.0 manifest; not yet exercised live).
 
 ## Reproduce locally (no Atlassian account)
 
