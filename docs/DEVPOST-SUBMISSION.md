@@ -37,7 +37,7 @@ Best app with Atlassian MCP
 Bonus explanation, if asked:
 
 ```
-Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-budget, reserve-budget, release-budget, request-increase and spend-report. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Called live over OAuth on 21 December 2026, including one refused reservation.
+Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-budget, reserve-budget, release-budget, request-increase and spend-report. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Four of the five were called live over OAuth on 21 December 2026, including one refused reservation; spend-report was not.
 ```
 
 ## What it does (project description)
@@ -58,7 +58,7 @@ A cap at the AI provider or a gateway covers a key, a team or a month. It cannot
 1. A person sets the budget in the Burnrate panel on the issue.
 2. Before expensive work, the agent can reserve money through Atlassian MCP. Asking for more than is left is refused.
 3. Claude Code reports the price of each request over OpenTelemetry, and it lands on the issue once. Money nobody reserved is flagged.
-4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person, and the approval on the ticket releases that same request. Nobody restarts the agent. Without the gate, a Claude Code hook denies the next tool call at 100%.
+4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person, and an approval on the ticket releases that same request. Nobody restarts the agent. The gate waits 300 seconds by default (BURNRATE_GATE_WAIT), then stops, and you continue with --continue. Without the gate, a Claude Code hook denies the next tool call at 100%.
 5. Jira refuses to move the issue to Done while it is over budget.
 6. The agent can ask for more. It has no tool to approve. A person approves all of it, part of it, or the smallest amount that unblocks the work, and the panel prints a receipt.
 
@@ -94,7 +94,7 @@ The same whole session on the production install, more agents than Claude Code, 
 ```
 Built on Atlassian Forge (app ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) for Jira.
 Modules in manifest.yml: jira:issuePanel, jira:globalPage, jira:workflowValidator, jira:entityProperty, webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
-Atlassian MCP: the rovo:mcp module exposes five tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026; the production sign-in is not confirmed yet.
+Atlassian MCP: the rovo:mcp module exposes five tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); the production sign-in is not confirmed yet.
 The Claude Code hook and the secret-protected webtrigger endpoint support the product. The bonus claim rests on rovo:mcp only.
 ```
 
@@ -164,7 +164,7 @@ The files are in the owner's `devpost-gallery` folder, 3:2, under 1 MB each. Use
 2. Live Jira Cloud, production install, sample data: Jira refuses Done, and one JQL query finds the ticket.
 3. A second real session, on $0.40. Only a person can approve more, and the panel prints a receipt. Local stand-in for Jira, scripted click.
 4. That second session then finishes the job: 21 of 21 tests pass. Local stand-in for Jira.
-5. Five tools through Atlassian MCP, called live over OAuth on the development install. None of them approves.
+5. Five tools through Atlassian MCP. Four were called live over OAuth on the development install; spend-report was not. None of them approves.
 6. Every ticket on one dashboard. Sample data, local stand-in for Jira.
 7. How late the hook alone is, measured: 3 to 13 cents over on budgets of 20 to 40 cents. The gate, built after this, checks before the request.
 8. The gate: a request that did not fit the budget waited, a scripted approval came, and that same request went on. One recorded run, local stand-in for Jira.

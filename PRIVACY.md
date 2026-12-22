@@ -26,7 +26,7 @@ Claude Code's telemetry can carry more than cost, for example a user's email add
 
 That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input.
 
-The optional gate runs on your own machine, between Claude Code and the Anthropic API. It passes each request on with your own sign-in, and asks the same API to count its tokens first. It stores no prompts, answers or sign-ins, and sends Burnrate+ only the issue key, session ID, request ID, model, cost and token counts.
+The optional gate runs on your own machine, between Claude Code and the Anthropic API. It passes each request on with your own sign-in, and asks the same API to count its tokens first. It stores no prompts, answers or sign-ins, and sends Burnrate+ only the issue key, session ID, request ID, model, cost and token counts. When a request does not fit the budget, it also sends an increase request: an amount and a short reason, which are stored like any other budget request.
 
 ## Account IDs: reporting and erasure
 

@@ -157,9 +157,9 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 
 | # | Where | What happened | Proof |
 |---|---|---|---|
-| 1 | Development | Real Claude Code OpenTelemetry spend landed on BURN-1 ($0.00449301, a short test session — recorded, not a typical budget); retries deduped, no double count | `docs/evidence/LIVE-PROOF.md` |
+| 1 | Development | Real Claude Code OpenTelemetry spend landed on BURN-1 ($0.00449301, a short test session — recorded, not a typical budget); retries deduped, no double count (dedupe shown on 22 December, `foundation-live.json` #20) | `docs/evidence/LIVE-PROOF.md`, `docs/evidence/foundation-live.json` |
 | 2 | Development | **Hook answered deny** over budget to a hand-run `PreToolUse` payload: budget $0.001, spent $0.00449301, `permissionDecision: deny` (2026-12-21T20:33:20Z) | `docs/evidence/HOOK-DENY-LIVE.md` |
-| 3 | Development | **Done refused** by the workflow validator at $0.001 vs $0.0045 spent; a human raised the budget in the panel; Done then passed (2026-12-21, 20:03 to 20:05Z) | `docs/evidence/LIVE-PROOF.md` |
+| 3 | Development | **Done refused** by the workflow validator: Jira answered 400 at $2.37 of $2.00 (#27), a scripted person approved (#32), Done then passed with 204 (#37), 2026-12-22. A refusal was also seen on 21 December but not captured | `docs/evidence/foundation-live.json` |
 | 4 | Development | **`rovo:mcp` OAuth live**: tools/list, get-budget, reserve $0.50 accepted, reserve $5 **refused** above the remainder, request-increase $0.25 created pending, release returned the hold (2026-12-21T22:28Z) | `docs/evidence/ROVO-OAUTH-LIVE.md` |
 | 5 | **Local harness** | **A real agent on a 14-file refactor, the whole chain.** Budget $0.40: it reserved $0.30, its cost landed, at 80% it was told to wrap up and asked for +$0.15, Done was refused at $0.4256, a scripted click approved, and the same session finished with 21 of 21 tests and Done allowed. On $0.35 its next command was denied. The ledger equals Claude Code's own total in all five runs. The budget tools ran over the backup endpoint, not Atlassian MCP | `docs/evidence/BILLING-SESSION.md`, `docs/evidence/CODING-SESSION.md` |
 | 6 | Local | Rogue-agent drill: 4/4 break-out attempts refused with named reasons; human-approval control passed | `scripts/rogue-agent-drill.mjs`, in `npm test` |
@@ -167,7 +167,7 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 | 8 | Development | **The controls on live Forge**, 2026-12-22: 96 captured checks and three real Claude Code sessions, on development version 2.7.0, which was removed afterwards. One wound down at the 80% note, two were denied at the limit. Two were approved and finished, and Done then passed. The people and their permission answers were scripted | `docs/evidence/FOUNDATION-LIVE.md` |
 | 9 | Production | **Jira refused Done**: BURN-1 at $2.37 of $2.00, sample data (2026-12-22T06:56:47Z, again on every version since, last 10:47:52Z on v2.23.0); `burnrateVerdict = "over"` returned BURN-1 only. The $2.00 is the app's own sample budget: until v2.20.0 an early script's $5.00 stood there, which nobody had set | `docs/evidence/PRODUCTION-DEPLOY.md` |
 
-**Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
+**Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. All three checks pass. Clear sample.
 
 ### Overshoot in the recorded session (`npm run replay`)
 
@@ -361,7 +361,7 @@ Jira only — do not add Confluence (see Limitations).
 
 ## Setup for Claude Code users
 
-One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in:
+One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in. Its last line there starts plain `claude`; the gate line below comes from this README:
 
 ```
 curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs

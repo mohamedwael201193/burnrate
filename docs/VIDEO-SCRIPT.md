@@ -10,7 +10,7 @@ Every filmed scene names its source on screen. In short:
 |---|---|---|---|
 | Local stand-in for Jira | the agent chain, the dashboard | The Claude Code sessions, their cost, the hook, the ledger, the panel and the Done check are the app's own code and a real agent | Jira is faked. The clicks were made by a script. The agent used our backup endpoint, not Atlassian MCP. The dashboard shows sample data |
 | Live Jira Cloud, **production** install | Jira refuses Done, and the JQL search | Requests to Jira's REST API and Jira's own answers, 22 December 2026 | The budget and spend on that issue are sample data. It is drawn from the recorded answers, not a screen recording of Jira |
-| Live Atlassian MCP, **development** install | the five tools | Calls made over OAuth on 21 December 2026 | It is drawn from the recorded calls, not a screen recording |
+| Live Atlassian MCP, **development** install | the five tools | Listed over OAuth on 21 December 2026; four called, `spend-report` not | It is drawn from the recorded calls, not a screen recording |
 
 No run has joined all of these in one go. The film does not say it did.
 
