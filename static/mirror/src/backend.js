@@ -1,0 +1,187 @@
+// The demo mirror's backend. It is the app's own code, run in the page instead of on Forge:
+//   the resolvers the panel and dashboard call      src/resolvers.js
+//   the Done validator                              src/resolvers.js validate
+//   the agent's MCP endpoint and spend ingest       src/ingest.js
+//   the PreToolUse hook Claude Code runs            hooks/burnrate-hook.mjs decide
+//   the write queue around every ledger change      src/transact.js
+// What is made up, and only this: the four tickets, the one person (allowed to do everything), the storage (this
+// browser tab), and the agent, which follows a fixed list of tool calls with fixed SAMPLE prices. No model runs.
+import { normalizeLedger, summary } from '../../../src/budget.js';
+import { handleIngest, handleMcpRequest } from '../../../src/ingest.js';
+import { notifyOverBudget, resolverFns, validate } from '../../../src/resolvers.js';
+import { createTransact } from '../../../src/transact.js';
+import { decide } from '../../../hooks/burnrate-hook.mjs';
+
+export const STORE_KEY = 'burnrate-mirror-v1';
+export const PERSON = 'you-in-the-demo';
+const SECRET = 'mirror-page-only'; // opens nothing: hook and ledger are in the same page
+const HOST = 'https://mirror.invalid/mcp';
+const MODEL = 'claude-haiku-5-5 (SAMPLE)';
+const ASK_USD = 1;
+
+const ISSUES = {
+  'BURN-1': { summary: 'Refactor billing module (AI)', status: 'In Progress', file: 'src/billing/invoice.ts' },
+  'BURN-2': { summary: 'Migrate auth service (AI)', status: 'In Review', file: 'src/auth/session.ts' },
+  'BURN-3': { summary: 'Generate API docs (AI)', status: 'To Do', file: 'docs/api.md' },
+  'BURN-4': { summary: 'Write release notes (AI)', status: 'To Do', file: 'CHANGELOG.md' }, // left untouched: "Load sample" and first budget
+};
+export const STATUSES = ['To Do', 'In Progress', 'In Review', 'Done'];
+// The agent's remaining work on a ticket. The price of a call lands on the ledger only if the hook lets it through.
+export const toolsFor = (key) => [
+  { tool: 'Edit', arg: ISSUES[key].file, did: 'File updated', costUsd: 0.06 },
+  { tool: 'Bash', arg: 'npm test', did: 'Tests pass', costUsd: 0.05 },
+];
+export const SUBAGENT = { tool: 'Agent', arg: 'Review the whole change', did: 'Review finished', costUsd: 0.2 };
+
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const forgeRequest = (url, init) => ({
+  method: init.method, body: init.body, userPath: new URL(url).pathname.replace(/^\/mcp/, ''),
+  headers: Object.fromEntries(Object.entries(init.headers).map(([k, v]) => [k, [v]])), queryParameters: {},
+});
+
+export function createMirror(storage) {
+  let state;
+  let saveError = null;
+  const listeners = new Set();
+  const changed = () => {
+    state.version += 1;
+    try { storage.setItem(STORE_KEY, JSON.stringify(state)); saveError = null; } catch (e) { saveError = String(e?.message || e); } // still works until reload
+    for (const fn of listeners) fn();
+  };
+  const fresh = () => ({
+    version: 0, ledgers: {}, caps: {}, claims: {}, secret: null, agent: {},
+    issues: Object.fromEntries(Object.entries(ISSUES).map(([k, v]) => [k, { summary: v.summary, status: v.status, refusal: null, refusals: 0, comments: [] }])),
+  });
+
+  // ---- the edges Forge and Jira provide in production (see src/index.js) ----
+  const load = async (k) => normalizeLedger(state.ledgers[k] ? copy(state.ledgers[k]) : null, k);
+  const save = async (l) => { state.ledgers[l.issueKey] = copy(l); changed(); };
+  const comment = async (k, text) => { if (!state.issues[k]) return false; state.issues[k].comments.push({ at: new Date().toISOString(), text }); changed(); return true; };
+  const claimOverComment = async (k, at) => { const id = `${k}:${at}`; if (state.claims[id]) return false; state.claims[id] = true; return true; };
+  const yes = async (k) => Boolean(state.issues[k]);
+  const deps = {
+    load, save, claimOverComment,
+    transact: createTransact({ load, save, afterSave: (l) => notifyOverBudget({ jira: { comment }, claimOverComment }, l) }),
+    listLedgers: async () => Object.keys(state.ledgers).map((k) => normalizeLedger(copy(state.ledgers[k]), k)),
+    getProjectCap: async (p) => state.caps[p] ?? null,
+    listProjectCaps: async () => copy(state.caps),
+    setProjectCap: async (projectKey, capUsd, who) => {
+      if (capUsd === null) delete state.caps[projectKey];
+      else state.caps[projectKey] = { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null };
+      changed();
+    },
+    jira: {
+      bulkFetch: async (keys) => keys.filter((k) => state.issues[k]).map((k) => ({ key: k, summary: state.issues[k].summary, status: state.issues[k].status, statusCategory: state.issues[k].status === 'Done' ? 'done' : 'indeterminate' })),
+      canBrowse: yes, canEdit: yes, canAdmin: yes, canAdminProject: async () => true, canSiteAdmin: async () => true, comment,
+      listRecentIssues: async (n) => Object.keys(state.issues).slice(0, n).map((key) => ({ key })),
+    },
+    connect: { webTriggerUrl: async () => null, appId: () => undefined }, // no server behind this page, so Setup shows placeholders
+    secretStore: {
+      getRecord: async () => state.secret?.record ?? null,
+      getSecretValue: async () => state.secret?.value ?? null,
+      put: async (value, record) => { state.secret = { value, record }; changed(); },
+      envConfigured: () => false,
+    },
+  };
+  const context = (issueKey) => ({ accountId: PERSON, extension: issueKey ? { issue: { key: issueKey } } : {} });
+  // The hook and the exporter speak HTTP. Same requests, answered by the same handlers.
+  const fetchImpl = async (url, init) => {
+    const out = await handleMcpRequest(forgeRequest(url, init), deps, SECRET);
+    return { ok: out.statusCode < 300, status: out.statusCode, json: async () => JSON.parse(out.body) };
+  };
+  const mcp = async (name, args) => {
+    const res = await fetchImpl(HOST, { method: 'POST', headers: { 'x-burnrate-secret': SECRET }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
+    return (await res.json()).result.structuredContent;
+  };
+  async function spend(issueKey, costUsd, n) {
+    const attr = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v } : { stringValue: v } });
+    const body = JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', issueKey)] }, scopeLogs: [{ logRecords: [{
+      body: { stringValue: 'claude_code.api_request' },
+      attributes: [attr('event.name', 'api_request'), attr('session.id', `sample-session-${issueKey.toLowerCase()}`), attr('request_id', `sample-${issueKey.toLowerCase()}-live-${n}`),
+        attr('model', MODEL), attr('cost_usd', costUsd), attr('input_tokens', Math.round(costUsd * 18000)), attr('output_tokens', Math.round(costUsd * 6500))],
+    }] }] }] });
+    const out = await handleIngest({ method: 'POST', body, headers: { 'x-burnrate-secret': [SECRET] } }, deps, SECRET);
+    if (out.statusCode !== 200) throw new Error(`ingest answered ${out.statusCode}`);
+  }
+
+  // ---- the agent: a fixed list of calls, each put to the real hook ----
+  const agentOf = (k) => (state.agent[k] ||= { next: 0, calls: 0, log: [] });
+  const say = (k, entry) => { agentOf(k).log = [...agentOf(k).log, entry].slice(-40); changed(); };
+  async function call(issueKey, step) {
+    const a = agentOf(issueKey);
+    const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: step.tool }, env: { BURNRATE_MCP_URL: HOST, BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: issueKey }, fetchImpl });
+    if (d.action === 'deny') { say(issueKey, { t: 'denied', tool: step.tool, arg: step.arg, text: d.reason }); return false; }
+    a.calls += 1;
+    await spend(issueKey, step.costUsd, a.calls);
+    say(issueKey, { t: 'ran', tool: step.tool, arg: step.arg, text: step.did, costUsd: step.costUsd, context: d.context || null });
+    return true;
+  }
+  // Work until the hook says no or the list is finished. A denied agent asks once, then waits.
+  async function runAgent(issueKey) {
+    const list = toolsFor(issueKey);
+    const a = agentOf(issueKey);
+    while (a.next < list.length) {
+      if (await call(issueKey, list[a.next])) { a.next += 1; continue; }
+      const b = await mcp('get_budget', { issueKey });
+      if (b.pendingIncreases > 0) say(issueKey, { t: 'say', text: 'Stopped. My request for more budget is waiting for a person in Jira.' });
+      else {
+        const r = await mcp('request_increase', { issueKey, amountUsd: ASK_USD, reason: `[SAMPLE] ${list.length - a.next} of ${list.length} steps left on this ticket` });
+        say(issueKey, { t: 'say', text: r.ok ? `Stopped. I asked for $${ASK_USD.toFixed(2)} more and will wait for a person in Jira.` : `Stopped. ${r.reason}` });
+      }
+      return;
+    }
+    say(issueKey, { t: 'say', text: 'Finished. Nothing left to run on this ticket.' });
+  }
+
+  // ---- Jira's side: a transition, with the validator on Done ----
+  async function move(issueKey, status) {
+    const it = state.issues[issueKey];
+    if (status === 'Done') {
+      const out = await validate({ issue: { key: issueKey } }, deps);
+      if (out.result === false) { it.refusal = { at: new Date().toISOString(), message: out.errorMessage }; it.refusals += 1; changed(); return false; }
+    }
+    it.status = status;
+    it.refusal = null;
+    changed();
+    return true;
+  }
+
+  async function start() {
+    state = fresh();
+    await resolverFns.seedSampleData({ payload: { issueKeys: ['BURN-1', 'BURN-2', 'BURN-3'] }, context: context() }, deps);
+    changed();
+  }
+  const ready = (async () => {
+    let kept = null;
+    try { kept = JSON.parse(storage.getItem(STORE_KEY)); } catch { /* start fresh */ }
+    if (kept?.issues && kept?.ledgers) state = kept; else await start();
+  })();
+
+  return {
+    ready,
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    version: () => state?.version ?? -1,
+    async invoke(name, payloadJson, issueKey) {
+      await ready;
+      const fn = Object.hasOwn(resolverFns, name) ? resolverFns[name] : null;
+      if (!fn) throw new Error(`no resolver ${name}`);
+      return JSON.stringify((await fn({ payload: JSON.parse(payloadJson) ?? undefined, context: context(issueKey) }, deps)) ?? null);
+    },
+    move,
+    runAgent,
+    trySubagent: (issueKey) => call(issueKey, SUBAGENT),
+    reset: start,
+    // Everything the page needs to draw one ticket, read from the same ledger the panel reads.
+    look(issueKey) {
+      const l = normalizeLedger(state.ledgers[issueKey] ? copy(state.ledgers[issueKey]) : null, issueKey);
+      const a = state.agent[issueKey] || { next: 0, log: [] };
+      return {
+        ...copy(state.issues[issueKey]), issueKey, budget: summary(l), log: a.log, saveError,
+        requests: (l.events || []).filter((e) => e.kind === 'spend').length,
+        approvedUsd: (l.events || []).filter((e) => e.kind === 'approve').reduce((n, e) => n + (e.amountUsd || 0), 0),
+        finished: a.next >= toolsFor(issueKey).length,
+      };
+    },
+    issues: () => Object.entries(state.issues).map(([key, i]) => ({ key, summary: i.summary, status: i.status })),
+  };
+}

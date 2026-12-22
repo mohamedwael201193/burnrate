@@ -234,7 +234,7 @@ export async function enableTheme(view) {
 export function sourceTag(at, stale) {
   const t = at ? ` ${clock(at)}` : '';
   if (stale) return { kind: 'stale', text: `Stale${t}` };
-  return __SHIM__ ? { kind: 'recorded', text: 'Local harness' } : { kind: 'live', text: `Live${t}` };
+  return __SHIM__ ? { kind: 'recorded', text: __SHIM__ === 'mirror' ? 'Demo mirror' : 'Local harness' } : { kind: 'live', text: `Live${t}` };
 }
 
 // The rows of a receipt, every one from the approve resolver's answer.
@@ -257,7 +257,7 @@ export function receipt(out) {
   const inc = out.grantedUsd ?? a.amountUsd;
   return {
     title: 'Increase approved',
-    sub: 'By a person, in Jira',
+    sub: __SHIM__ === 'mirror' ? 'By you, in the demo mirror' : 'By a person, in Jira',
     rows: slipRows(out),
     total: inc == null ? null : { k: 'Increase', v: `+${usd(inc)}` },
     partial: out.partial,
@@ -287,8 +287,8 @@ export function gateLastText(x) {
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the
-// shim text are removed from the production dist.
+// shim text are removed from the production dist. The mirror needs none: the page around the frame carries its label.
 export function ShimBanner() {
-  return __SHIM__ ? <div className="shim" role="note">Local harness: production code, Jira edges faked, SAMPLE data badged. Not a live Forge site.</div> : null;
+  return __SHIM__ === 'harness' ? <div className="shim" role="note">Local harness: production code, Jira edges faked, SAMPLE data badged. Not a live Forge site.</div> : null;
 }
-export const IS_SHIM = __SHIM__;
+export const IS_SHIM = Boolean(__SHIM__);

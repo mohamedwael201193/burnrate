@@ -169,7 +169,7 @@ a { color: var(--text); text-decoration-color: var(--cab-lo); text-decoration-th
 
 /* ---------- lamps: what is allowed right now ---------- */
 .lamps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@container (min-width: 600px) { .lamps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } }
+@container (min-width: 600px) { .lamps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .lamp:first-child:nth-last-child(2), .lamp:first-child:nth-last-child(2) + .lamp { grid-column: span 2; } }
 .lamp { align-content: start; display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 2px 10px; padding: 12px 14px; border-radius: var(--r-s); background: rgb(255 255 255 / .06); }
 .lamp::before { content: ""; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--tick-off); }
 .lamp span { color: var(--muted); font-size: 13px; }

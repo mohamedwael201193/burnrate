@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import { ConnectBlocks, CopyBlock, Display, Glyph, IS_SHIM, Logo, Meter, ShimBanner, clock, when } from '../../shared/lib.jsx';
-import { useMedia } from '../../shared/motion.jsx';
+import { useLive, useMedia } from '../../shared/motion.jsx';
 import Overview from './Overview.jsx';
 import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
@@ -19,23 +19,21 @@ export default function App() {
   const [at, setAt] = useState(null);
   const [selected, setSelected] = useState(null); // issue open on the Issues tab, kept across refreshes
 
+  const seq = useRef(0); // only the newest answer may paint
   const load = useCallback(async () => {
+    const n = ++seq.current;
     try {
       const out = await invoke('getDashboard');
+      if (n !== seq.current) return;
       if (out?.ok === false) throw new Error(out.error || 'Burnrate could not load');
       setD(out);
       setErr(null);
       setAt(new Date().toISOString());
     } catch (e) {
-      setErr(String(e?.message || e));
+      if (n === seq.current) setErr(String(e?.message || e));
     }
   }, []);
-
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 30000);
-    return () => clearInterval(t);
-  }, [load]);
+  useLive(load, 30000);
 
   const go = (i) => {
     setTab(i);

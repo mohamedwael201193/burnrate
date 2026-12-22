@@ -1,0 +1,93 @@
+/* The page around the app: plain and quiet, so the two frames and the terminal are what you look at.
+   Tokens come from shared/theme.css. The Jira side uses the system font on purpose: only the app speaks in its own type. */
+.page { max-width: 1520px; margin: 0 auto; padding: 0 24px 48px; }
+.top { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.top-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; text-decoration: none; }
+.top-tag, .top .link { white-space: nowrap; }
+.top-tag { padding: 4px 9px; border: 1px dashed var(--warn); border-radius: 6px; color: var(--warn); font: 600 12px/1 var(--mono); }
+.top nav { display: flex; align-items: center; gap: 20px; margin-left: auto; font-size: 14px; }
+.top nav a { padding: 6px 0; }
+.intro { display: grid; gap: 8px; padding: 12px 0 20px; }
+.intro h1 { font-size: clamp(26px, 3vw, 38px); }
+.intro p { max-width: 110ch; text-wrap: pretty; color: var(--muted); }
+.intro b { color: var(--text); }
+
+.guide { position: sticky; top: 0; z-index: 5; display: grid; gap: 12px; margin: 0 -24px; padding: 14px 24px; border-block: 1px solid var(--line); background: var(--ground); }
+.guide-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; }
+.guide h2 { font-size: 20px; }
+.guide p { margin-top: 4px; color: var(--muted); }
+.guide p.err { color: var(--stop); }
+.guide-act { display: flex; flex: none; gap: 12px; }
+.story { display: flex; flex-wrap: wrap; gap: 6px 28px; color: var(--muted); font-size: 14px; }
+.story li { display: flex; align-items: center; gap: 8px; }
+.story i { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong); border-radius: 50%; font: 600 12px/1 var(--mono); }
+.story [aria-current] { color: var(--text); font-weight: 650; }
+.story [aria-current] i { border-color: var(--text); background: var(--text); color: var(--ground); }
+.story .ok { color: var(--text); }
+.story .ok i { border-color: var(--go); color: var(--go); }
+
+.stage { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 818px); gap: 24px; align-items: start; padding-top: 24px; }
+.stage.wide { grid-template-columns: minmax(0, 1fr); }
+
+.term { position: sticky; top: 148px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; scroll-margin: 170px 0 24px; max-height: calc(100dvh - 172px); color-scheme: dark; border-radius: 12px; background: var(--ink); color: #F4F4F0; overflow: hidden; }
+.term-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 12px 18px; border-bottom: 1px solid var(--ink-3); font-size: 14px; }
+.term-bar span { color: #A9ADB8; }
+.term-body { display: grid; gap: 16px; align-content: start; min-height: 220px; padding: 18px; overflow-y: auto; font: 500 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.term-body .cmd, .term-body .say { padding-left: 20px; text-indent: -20px; }
+.term-body .cmd::before { content: ">\00a0\00a0"; color: var(--cab); }
+.term-body .say::before, .call p:first-child::before { content: "\25CF  "; color: #A9ADB8; }
+.call.denied p:first-child::before { color: #FF6B5E; }
+.call.ran p:first-child::before { color: #45DB91; }
+.call .res, .call .why { padding-left: 20px; }
+.call .res { font-weight: 650; }
+.call .res span { color: var(--cab); }
+.call.denied .res { color: #FF6B5E; }
+.call .why { margin-top: 4px; color: #A9ADB8; }
+.call { animation: rise .3s var(--ease); }
+.term-keys { padding: 12px 18px 16px; border-top: 1px solid var(--ink-3); }
+
+.jira { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: clip; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 46px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.tabs button[aria-current] { border-color: var(--hold); color: var(--text); font-weight: 600; }
+.pick { order: 3; margin-left: auto; min-width: 0; }
+.pick select, .status select { max-width: 100%; min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--well); color: var(--text); font: 500 14px/1 inherit; cursor: pointer; }
+.ticket { display: grid; gap: 14px; padding: 20px 24px 28px; }
+.ticket h2, .ticket h3 { font-stretch: 100%; letter-spacing: -.01em; }
+.ticket h3 { font-size: 15px; }
+.t-head { display: grid; gap: 10px; scroll-margin: 170px 0 24px; }
+.crumb { color: var(--muted); font-size: 13px; }
+.t-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.t-row h2 { font-size: 22px; font-weight: 600; }
+.status select { font-weight: 600; }
+.status.s-done select { border-color: transparent; background: var(--go-soft); color: var(--go); }
+.refusal { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--stop); border-radius: 8px; background: var(--stop-soft); animation: rise .3s var(--ease); }
+.refusal .gl { margin-top: 1px; color: var(--stop); }
+.refusal p { margin-top: 2px; }
+iframe { display: block; width: 100%; border: 0; background: transparent; }
+.dash { height: max(620px, calc(100dvh - 190px)); }
+.comments { display: grid; gap: 12px; }
+.comments li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Narrow: one column, and the next step stays under the thumb. */
+@media (max-width: 999px) {
+  .page { padding: 0 16px 220px; }
+  .top nav { gap: 14px; }
+  .guide { position: static; margin: 0 -16px; padding: 14px 16px; }
+  .guide-row { position: fixed; z-index: 9; left: 0; right: 0; bottom: 0; display: grid; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); box-shadow: 0 -12px 24px -18px rgb(20 22 27 / .5); }
+  .guide-row h2 { font-size: 17px; }
+  .guide-act .btn { flex: 1; }
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
+  .term { position: static; max-height: 460px; scroll-margin: 12px 0 200px; }
+  .term-body { min-height: 120px; }
+  .t-head { scroll-margin: 12px 0 200px; }
+  .ticket { padding: 16px 12px 20px; }
+  .dash { height: max(560px, calc(100dvh - 240px)); }
+}
+@media (max-width: 600px) {
+  .wide-only { display: none; }
+  .pick { order: -1; width: 100%; margin: 10px 0 0; }
+  .pick select { width: 100%; }
+  .guide-row p { display: none; }
+  .story { gap: 6px 16px; font-size: 13px; }
+}

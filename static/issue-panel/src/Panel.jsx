@@ -4,6 +4,7 @@ import {
   Ask, BurnCurve, Chip, ConnectBlocks, Display, EventMeta, Glyph, KIND, KIND_GLYPH, Lamps, Logo, Meter, MoneyField, Printer, Reading, SampleBadge, ShimBanner, StopBanner, TryChecks,
   eventAmount, gateLastText, gateText, receipt, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
+import { useLive } from '../../shared/motion.jsx';
 
 const SHORT = 5;
 
@@ -19,25 +20,24 @@ export default function Panel() {
   const [budget, setBudget] = useState('');
   const edited = useRef(false);
 
+  const seq = useRef(0); // only the newest answer may paint: a slow older one must not undo an approval
   const load = useCallback(async () => {
+    const n = ++seq.current;
     try {
       const d = await invoke('getLedger');
+      if (n !== seq.current) return;
       if (d?.ok === false) throw new Error(d.reason || 'No issue in context');
       setL(d);
       setErr(null);
       setAt(new Date().toISOString());
       if (!edited.current) setBudget(String(d.budgetUsd));
     } catch (e) {
-      setErr(String(e?.message || e));
+      if (n === seq.current) setErr(String(e?.message || e));
     }
   }, []);
 
-  useEffect(() => {
-    load();
-    invoke('getConnectInfo').then(setInfo).catch(() => setInfo(null));
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
-  }, [load]);
+  useLive(load, 20000);
+  useEffect(() => { invoke('getConnectInfo').then(setInfo).catch(() => setInfo(null)); }, []);
 
   // amountUsd given: approve only that part of the request.
   const decide = async (kind, r, amountUsd) => {

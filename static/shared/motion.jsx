@@ -54,6 +54,23 @@ export function Num({ value, fmt = (v) => String(Math.round(v)), duration = 700,
   );
 }
 
+// Load now, then every `ms` while the frame is visible, and at once when the person comes back to it
+// (from the terminal, another tab, or the issue around the panel). A hidden frame costs no calls.
+export function useLive(load, ms) {
+  useEffect(() => {
+    const visible = () => { if (!document.hidden) load(); };
+    load();
+    const t = setInterval(visible, ms);
+    window.addEventListener('focus', visible);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', visible);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [load, ms]);
+}
+
 // Live media query, used where the layout changes meaning (tab orientation, inline detail), not only looks.
 export function useMedia(query) {
   const [hit, setHit] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
