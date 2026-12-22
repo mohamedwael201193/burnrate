@@ -125,7 +125,7 @@ Honest limits, stated plainly:
 - Validator attach is manual (workflow editor; no REST attach is documented). The validator checks the issue budget only, not the project cap, and fails open if Burnrate itself errors.
 - rovo:mcp is Preview. External MCP tools are off by default until a site admin enables them.
 - Jira only. Jira+Confluence rovo:mcp installs hit open forum bugs; keep the install Jira-only.
-- Environment, plainly: production v2.11.0 deployed 2026-12-22 from commit 4902aa9; sharing link installs production.
+- Environment, plainly: production v2.13.0 deployed 2026-12-22 (stop record, commit 1284132); sharing link installs production.
 - JQL search on the burnrate property (burnrateVerdict, burnrateSpentUsd, ...) is declared in the manifest but no query has run yet — not yet verified live.
 - Dashboard screens in the repo/video are the local recording harness (labelled on screen; Jira is faked there, spend is recorded real Claude Code cost at fractions of a cent from short test sessions). Panel budget set/raise, Done refusal/raise/pass, hook deny, and rovo:mcp OAuth were verified live in Jira on 2026-12-21. The $2.00 / $2.37 / +$1.00 figures are one labelled sample scenario, not real spend.
 - No savings or impact figure is claimed; none has been measured. One agent session per ticket is the assumed use; residual ledger races around expired-lock takeover are documented in src/transact.js.
@@ -148,7 +148,7 @@ Burnrate+ was built with Claude Code. Agents wrote and reviewed parts of the cod
 ## Pre-submit sweep (delete nothing above; check every box)
 
 - [x] Production v2.10.0 deployed 2026-12-22.
-- [x] Production redeployed from the current code (v2.11.0, commit 4902aa9, fresh reinstall verified).
+- [x] Production redeployed from the current code (v2.13.0, commit 1284132; fresh reinstall was verified on v2.11.0).
 - [ ] Sharing link click-tested signed out on a fresh Jira site; Load sample, both checks, approve, clear all work there.
 - [ ] Video recut (scenes 1 and 9 current), uploaded **public** on YouTube, runtime < 5:00, URL pasted above and opened in a logged-out browser.
 - [ ] AI tools disclosure completed by owner; no brackets left anywhere in the form.
