@@ -43,7 +43,7 @@ try {
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
-    const shot = async (k) => { if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(SHOTS, `mirror-${name}-${k}.png`) }); } };
+    const shot = async (k) => { if (SHOTS) { await page.waitForTimeout(1700); await page.screenshot({ path: path.join(SHOTS, `mirror-${name}-${k}.png`) }); } };
     const lit = page.locator('.key.lit');
     const says = (re) => page.locator('.say-it').filter({ hasText: re }).waitFor({ timeout: 8000 });
     const press = async (label) => { await page.locator('.key.lit:enabled', { hasText: label }).click({ timeout: 8000 }); };
