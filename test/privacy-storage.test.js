@@ -12,8 +12,9 @@ const ANA = '712020:aaaaaaaa-0000-4000-8000-000000000001';
 const BEN = '712020:bbbbbbbb-0000-4000-8000-000000000002';
 
 // Answers as the platform does: missing keys inside a 200, a repeated key refused, 25 keys at most.
-const fakeKvs = (data, code = 'KEY_NOT_FOUND') => ({
+const fakeKvs = (data, code = 'KEY_NOT_FOUND', get = () => assert.fail('a missing key must not use the read that answers 404')) => ({
   calls: 0,
+  get: async (key) => get(key),
   async batchGet(items) {
     this.calls += 1;
     assert.ok(items.length > 0 && items.length <= 25);
@@ -32,7 +33,10 @@ test('storage: a missing key reads as null, a real failure throws, big reads are
   const many = await r.readMany(['a', 'a', ...Array.from({ length: 60 }, (_, i) => `k${i}`)]);
   assert.deepEqual([...many], [['a', 1]]);
   assert.equal(kvs.calls, 3 + 3);
-  await assert.rejects(createReader(fakeKvs({}, 'INTERNAL_ERROR')).read('a'), /could not read a key \(INTERNAL_ERROR\)/);
+  // Any other code: the single read decides whether the key is missing, there after all, or unreadable.
+  assert.equal(await createReader(fakeKvs({}, 'OTHER', () => undefined)).read('a'), null);
+  assert.equal(await createReader(fakeKvs({}, 'OTHER', () => 7)).read('a'), 7);
+  await assert.rejects(createReader(fakeKvs({}, 'OTHER', () => { throw new Error('storage failed'); })).read('a'), /storage failed/);
   await assert.rejects(createReader({ batchGet: async () => { throw new Error('down'); } }).read('a'), /down/);
 });
 

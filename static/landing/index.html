@@ -67,7 +67,6 @@ section { scroll-margin-top: 72px; }
 .btn.small { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 4px 0 var(--edge); }
 .btn svg { flex: none; transition: transform .2s var(--ease); }
 .btn:hover:not(:disabled) .arr { transform: translateX(4px); }
-.btn:hover:not(:disabled) .arr-d { transform: translateY(3px); }
 
 /* ---------- top bar ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--cab); transition: background .35s, color .35s; }
@@ -355,7 +354,7 @@ section { scroll-margin-top: 72px; }
       <h1 id="hero-title"><span>Put the agent</span> <span>on a meter.</span> <span>At the limit,</span> <span>it stops.</span></h1>
       <p class="lead">Burnrate+ gives a Jira issue an AI budget. When real spend passes it, a hook stops Claude Code before its next tool call, Done is refused, and only a person can approve more.</p>
       <div class="hero-cta">
-        <a class="btn ink" href="#dial">Drag the meter<svg class="arr-d" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4.500 11 10 16.500 15.500 11"/></svg></a>
+        <a class="btn ink" href="https://burnrate-mirror.vercel.app">Play the demo<svg class="arr" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 4.500 16.500 10 11 15.500"/></svg></a>
         <a class="btn" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
       </div>
     </div>
@@ -376,7 +375,7 @@ section { scroll-margin-top: 72px; }
 <section class="strip" aria-labelledby="judge-title">
   <div class="wrap">
     <h2 id="judge-title">Judging? Start with the sample: $2.37 of $2.00, 119%</h2>
-    <div><b>On this page</b><p><a href="#dial">Drag the meter</a> past $2.00 and watch the agent lose its next tool call.</p></div>
+    <div><b>In your browser, no account</b><p><a href="https://burnrate-mirror.vercel.app">Play the demo</a>: the agent is stopped, Done is refused, you approve, the ticket closes. The app's own screens and rules on sample data, not live Jira.</p></div>
     <div><b>In Jira, no terminal</b><p>As project admin, open an untouched issue, click Load sample in the Burnrate panel, run the checks, approve, clear.</p></div>
     <div><b>On your machine, no Atlassian account</b><p>Clone the repo and run <span class="mono">npm run judge</span>. Every step prints PASS or REFUSED.</p></div>
   </div>
@@ -565,7 +564,7 @@ section { scroll-margin-top: 72px; }
       <li><span class="st">Verified live</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
       <li><span class="st">Verified live</span><b>Real Claude Code cost lands on the issue</b><p>OpenTelemetry in, issue property <span class="mono">burnrate</span> out.</p></li>
       <li><span class="st">Verified live</span><b>JQL search on the budget property</b><p>In production, 22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
-      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 171 of 171 pass.</p></li>
+      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 182 of 182 pass.</p></li>
       <li><span class="st wait">Pending</span><b>The same whole session on live Forge</b><p>The live deny above was a hand-run payload, not a full session.</p></li>
     </ul>
     <p class="more">Captures and dates: <a href="https://github.com/mohamedwael201193/burnrate/blob/main/docs/evidence/README.md">evidence index</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span></p>
@@ -610,7 +609,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
     </div>
   </div>
   <div class="foot-t" aria-hidden="true"></div>
-  <div class="wrap foot-b"><span>Burnrate+, Codegeist 2026. MIT license.</span><span>Fonts: Archivo and Spline Sans Mono, <a href="assets/OFL.txt">OFL</a></span></div>
+  <div class="wrap foot-b"><span>Burnrate+, Codegeist 2026. MIT license. <a href="https://github.com/mohamedwael201193/burnrate/blob/main/PRIVACY.md">Privacy</a>, <a href="https://github.com/mohamedwael201193/burnrate/blob/main/SUPPORT.md">support</a></span><span>Fonts: Archivo and Spline Sans Mono, <a href="assets/OFL.txt">OFL</a></span></div>
 </footer>
 
 <script>
