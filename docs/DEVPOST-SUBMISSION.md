@@ -58,7 +58,7 @@ A cap at the AI provider or a gateway covers a key, a team or a month. It cannot
 1. A person sets the budget in the Burnrate panel on the issue.
 2. Before expensive work, the agent can reserve money through Atlassian MCP. Asking for more than is left is refused.
 3. Claude Code reports the price of each request over OpenTelemetry, and it lands on the issue once. Money nobody reserved is flagged.
-4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person. Without the gate, a Claude Code hook denies the next tool call at 100%.
+4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person, and the approval on the ticket releases that same request. Nobody restarts the agent. Without the gate, a Claude Code hook denies the next tool call at 100%.
 5. Jira refuses to move the issue to Done while it is over budget.
 6. The agent can ask for more. It has no tool to approve. A person approves all of it, part of it, or the smallest amount that unblocks the work, and the panel prints a receipt.
 
@@ -66,7 +66,7 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 209 tests.
+One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 210 tests.
 
 ## What ran live
 
@@ -167,6 +167,7 @@ The files are in the owner's `devpost-gallery` folder, 3:2, under 1 MB each. Use
 5. Five tools through Atlassian MCP, called live over OAuth on the development install. None of them approves.
 6. Every ticket on one dashboard. Sample data, local stand-in for Jira.
 7. How late the hook alone is, measured: 3 to 13 cents over on budgets of 20 to 40 cents. The gate, built after this, checks before the request.
+8. The gate: a request that did not fit the budget waited, a scripted approval came, and that same request went on. One recorded run, local stand-in for Jira.
 ```
 
 ## Built with

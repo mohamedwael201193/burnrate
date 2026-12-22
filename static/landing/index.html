@@ -326,6 +326,21 @@ a { color: inherit; }
   .js .rv { transform: none; }
   .beat { position: relative; top: 0; }
 }
+/* ---------- the held request: one recorded run, drawn from docs/evidence/gate-session.json ---------- */
+.held { padding-top: 0; } .held .tag { height: auto; padding-block: 6px; line-height: 1.35; white-space: normal; }
+.chart { padding: clamp(22px, 3.4vw, 52px); border-radius: 28px; color: var(--on-ink); background: var(--ink); }
+.chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-size: 17px; } .chart figcaption span { color: var(--on-ink-2); font-family: var(--mono); font-size: 15px; }
+.plot { position: relative; height: clamp(220px, 26vw, 340px); margin: 44px 0 0; border-bottom: 1px solid #4A4E5A; --x: calc(100% * var(--k) / var(--n)); }
+.bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.bars li { position: relative; height: 100%; } .bars li::after { content: ""; position: absolute; inset: auto 1px 0; height: var(--h); border-radius: 4px 4px 0 0; background: var(--cab); }
+.bars li:hover::after { background: #FFF0B3; }
+.lim, .wait { pointer-events: none; } .lim { position: absolute; border-top: 2px solid var(--on-ink); font: 600 14px/1 var(--mono); } .lim span { position: absolute; bottom: 9px; white-space: nowrap; }
+.lim.a { left: 0; width: var(--x); top: 50%; } .lim.b { left: var(--x); right: 0; top: 0; } .lim.b span { right: 0; }
+.wait { position: absolute; left: var(--x); top: 0; bottom: 0; border-left: 2px dashed var(--stop-d); } .wait span { position: absolute; right: 10px; top: 12px; padding: 6px 10px; border-radius: 7px; color: var(--ink); background: var(--stop-d); font: 700 14px/1 var(--sans); }
+.says { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 40px; margin-top: 28px; } .says b { display: block; font-size: 17px; } .says span { color: var(--on-ink-2); font-size: 16px; }
+.chart details { margin-top: 26px; font-size: 15px; } .chart summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; } .tbl { max-height: 320px; overflow: auto; } .chart table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 14px; } .chart th, .chart td { padding: 7px 10px 7px 0; text-align: left; border-bottom: 1px solid var(--ink-3); }
+.chart .fine { margin-top: 18px; font-size: 15px; color: var(--on-ink-2); }
+@media (max-width: 760px) { .says { grid-template-columns: minmax(0, 1fr); } .bars li::after { inset-inline: .5px; border-radius: 2px 2px 0 0; } }
 </style>
 </head>
 <body>
@@ -437,7 +452,7 @@ a { color: inherit; }
           <span class="beat-n">4</span>
           <h3>Past the limit, the agent stops</h3>
           <p>One more request costs $0.44. The hook denies the next tool call, and the Burnrate validator refuses Done.</p>
-          <p class="fine">The hook alone is late: on budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over. So start Claude Code through the gate. It checks <b>before</b> each request, and a request the ticket cannot pay for is not sent. <a href="proof.html#gate-session">Seven runs, none over</a></p>
+          <p class="fine">The hook alone is late: on budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over. So start Claude Code through the gate. It checks <b>before</b> each request, and a request the ticket cannot pay for is not sent. <a href="#held">See one held</a></p>
         </div>
         <div class="read num">
           <div class="read-top"><p class="big" data-money>$2.37</p><p class="of">of <b>$2.00</b> budget, <b>119%</b></p></div>
@@ -454,6 +469,33 @@ a { color: inherit; }
       <div class="lamps"><p class="lamp" data-k="tool"><span>Next tool call</span><b>Allowed</b></p><p class="lamp" data-k="sub"><span>Start a subagent</span><b>Allowed</b></p><p class="lamp" data-k="hold"><span>Reserve $0.50</span><b>Held</b></p><p class="lamp" data-k="done"><span>Move to Done</span><b>Open</b></p></div>
       <p class="dial-say" id="dial-say">The hook says nothing. Work runs.</p>
     </div>
+  </div>
+</section>
+
+<section id="held" class="sec held" aria-labelledby="held-title">
+  <div class="wrap">
+    <div class="deck-h">
+      <div class="rv">
+        <p class="tag">Real Claude Code, 22 December 2026. Local stand-in for Jira, scripted approval</p>
+        <h2 id="held-title"><span>The request waits.</span> <span>A person says go.</span></h2>
+      </div>
+      <p class="lead rv" style="--n:1">Started through the gate, each model request is priced before it is sent. One the ticket cannot pay for is held. Approve more, and that same request goes on. Nobody restarts the agent.</p>
+    </div>
+    <figure class="chart rv">
+      <figcaption><b>Spent on the ticket after each request</b><span id="run-say" class="num" aria-live="polite">29 requests, $0.5389 in all</span></figcaption>
+      <div class="plot" style="--k:21;--n:29">
+        <p class="lim a" aria-hidden="true"><span>Limit $0.40</span></p><p class="lim b" aria-hidden="true"><span>Limit $0.80</span></p>
+        <p class="wait" aria-hidden="true"><span>Held</span></p>
+        <ol id="run" class="bars" role="img" aria-label="Column chart. Spend climbs to $0.3569 over 21 requests under a limit of $0.40. The next request is held. After an approval the limit is $0.80 and spend ends at $0.5389 after 29 requests."><li style="--h:0.89%" data-c="0.0071" data-s="0.0071"></li><li style="--h:2.84%" data-c="0.0156" data-s="0.0227"></li><li style="--h:5.40%" data-c="0.0205" data-s="0.0432"></li><li style="--h:7.51%" data-c="0.0168" data-s="0.0601"></li><li style="--h:10.76%" data-c="0.0260" data-s="0.0861"></li><li style="--h:12.58%" data-c="0.0146" data-s="0.1007"></li><li style="--h:14.91%" data-c="0.0186" data-s="0.1193"></li><li style="--h:16.80%" data-c="0.0151" data-s="0.1344"></li><li style="--h:19.12%" data-c="0.0185" data-s="0.1529"></li><li style="--h:20.67%" data-c="0.0124" data-s="0.1654"></li><li style="--h:23.01%" data-c="0.0187" data-s="0.1841"></li><li style="--h:24.72%" data-c="0.0137" data-s="0.1977"></li><li style="--h:27.14%" data-c="0.0194" data-s="0.2171"></li><li style="--h:28.88%" data-c="0.0139" data-s="0.2310"></li><li style="--h:31.29%" data-c="0.0192" data-s="0.2503"></li><li style="--h:33.04%" data-c="0.0140" data-s="0.2643"></li><li style="--h:35.83%" data-c="0.0223" data-s="0.2866"></li><li style="--h:37.72%" data-c="0.0152" data-s="0.3018"></li><li style="--h:40.35%" data-c="0.0210" data-s="0.3228"></li><li style="--h:42.48%" data-c="0.0171" data-s="0.3398"></li><li style="--h:44.62%" data-c="0.0171" data-s="0.3569"></li><li style="--h:46.82%" data-c="0.0177" data-s="0.3746"></li><li style="--h:48.43%" data-c="0.0129" data-s="0.3875"></li><li style="--h:51.11%" data-c="0.0215" data-s="0.4089"></li><li style="--h:53.93%" data-c="0.0225" data-s="0.4314"></li><li style="--h:57.40%" data-c="0.0278" data-s="0.4592"></li><li style="--h:60.50%" data-c="0.0248" data-s="0.4840"></li><li style="--h:64.15%" data-c="0.0292" data-s="0.5132"></li><li style="--h:67.37%" data-c="0.0257" data-s="0.5389"></li></ol>
+      </div>
+      <ol class="says num">
+        <li><b>12:43:50, held</b><span>$0.0431 left, and the next request can cost $0.0460. It is not sent.</span></li>
+        <li><b>12:44:00, approved</b><span>+$0.40, by a script in this run. The held request goes on by itself.</span></li>
+        <li><b>12:44:43, finished</b><span>All 14 files changed, 21 of 21 tests pass, $0.2611 left.</span></li>
+      </ol>
+      <details><summary>Every request as a table</summary><div class="tbl"><table class="num"><thead><tr><th>Request</th><th>Time, UTC</th><th>Cost</th><th>Spent</th><th>Limit</th></tr></thead><tbody><tr><td>1</td><td>12:42:34</td><td>$0.0071</td><td>$0.0071</td><td>$0.40</td></tr><tr><td>2</td><td>12:42:37</td><td>$0.0156</td><td>$0.0227</td><td>$0.40</td></tr><tr><td>3</td><td>12:42:41</td><td>$0.0205</td><td>$0.0432</td><td>$0.40</td></tr><tr><td>4</td><td>12:42:44</td><td>$0.0168</td><td>$0.0601</td><td>$0.40</td></tr><tr><td>5</td><td>12:42:50</td><td>$0.0260</td><td>$0.0861</td><td>$0.40</td></tr><tr><td>6</td><td>12:42:53</td><td>$0.0146</td><td>$0.1007</td><td>$0.40</td></tr><tr><td>7</td><td>12:42:57</td><td>$0.0186</td><td>$0.1193</td><td>$0.40</td></tr><tr><td>8</td><td>12:43:02</td><td>$0.0151</td><td>$0.1344</td><td>$0.40</td></tr><tr><td>9</td><td>12:43:06</td><td>$0.0185</td><td>$0.1529</td><td>$0.40</td></tr><tr><td>10</td><td>12:43:10</td><td>$0.0124</td><td>$0.1654</td><td>$0.40</td></tr><tr><td>11</td><td>12:43:14</td><td>$0.0187</td><td>$0.1841</td><td>$0.40</td></tr><tr><td>12</td><td>12:43:16</td><td>$0.0137</td><td>$0.1977</td><td>$0.40</td></tr><tr><td>13</td><td>12:43:20</td><td>$0.0194</td><td>$0.2171</td><td>$0.40</td></tr><tr><td>14</td><td>12:43:24</td><td>$0.0139</td><td>$0.2310</td><td>$0.40</td></tr><tr><td>15</td><td>12:43:28</td><td>$0.0192</td><td>$0.2503</td><td>$0.40</td></tr><tr><td>16</td><td>12:43:32</td><td>$0.0140</td><td>$0.2643</td><td>$0.40</td></tr><tr><td>17</td><td>12:43:36</td><td>$0.0223</td><td>$0.2866</td><td>$0.40</td></tr><tr><td>18</td><td>12:43:39</td><td>$0.0152</td><td>$0.3018</td><td>$0.40</td></tr><tr><td>19</td><td>12:43:43</td><td>$0.0210</td><td>$0.3228</td><td>$0.40</td></tr><tr><td>20</td><td>12:43:47</td><td>$0.0171</td><td>$0.3398</td><td>$0.40</td></tr><tr><td>21</td><td>12:43:49</td><td>$0.0171</td><td>$0.3569</td><td>$0.40</td></tr><tr><td>22</td><td>12:44:05</td><td>$0.0177</td><td>$0.3746</td><td>$0.80</td></tr><tr><td>23</td><td>12:44:08</td><td>$0.0129</td><td>$0.3875</td><td>$0.80</td></tr><tr><td>24</td><td>12:44:13</td><td>$0.0215</td><td>$0.4089</td><td>$0.80</td></tr><tr><td>25</td><td>12:44:17</td><td>$0.0225</td><td>$0.4314</td><td>$0.80</td></tr><tr><td>26</td><td>12:44:24</td><td>$0.0278</td><td>$0.4592</td><td>$0.80</td></tr><tr><td>27</td><td>12:44:28</td><td>$0.0248</td><td>$0.4840</td><td>$0.80</td></tr><tr><td>28</td><td>12:44:34</td><td>$0.0292</td><td>$0.5132</td><td>$0.80</td></tr><tr><td>29</td><td>12:44:43</td><td>$0.0257</td><td>$0.5389</td><td>$0.80</td></tr></tbody></table></div></details>
+      <p class="fine">Seven runs of this work on $0.20 to $0.40, none over. With the hook alone, four of five went over. <a href="proof.html#gate-session">All runs, and what can still pass the gate</a></p>
+    </figure>
   </div>
 </section>
 
@@ -569,7 +611,7 @@ a { color: inherit; }
       <li><span class="st wait">Local only</span><b>The gate: a request the ticket cannot pay for is not sent</b><p>Real Claude Code on a 14-file refactor, 22 December 2026, on a local stand-in for Jira. Seven runs on $0.20 to $0.40, none ended over. With the hook alone, four of five did.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 209 of 209 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 210 of 210 pass.</p>
   </div>
 </section>
 
@@ -753,6 +795,9 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
   });
 
   /* ---------- copy ---------- */
+  /* the held request: one reading per bar */
+  var reqBars = $('run');
+  reqBars.addEventListener('pointerover', function (e) { var d = e.target.dataset; if (d && d.s) $('run-say').textContent = 'Request ' + ([].indexOf.call(reqBars.children, e.target) + 1) + ': cost $' + d.c + ', spent $' + d.s; });
   $('copy').addEventListener('click', function () {
     var b = this, text = $('snippet').textContent;
     var end = function (good) { b.textContent = good ? 'Copied' : 'Copy'; $('copy-say').textContent = good ? 'Copied. Replace each placeholder in angle brackets' : 'Copy is blocked here. Select the text instead'; setTimeout(function () { b.textContent = 'Copy'; }, 1800); };

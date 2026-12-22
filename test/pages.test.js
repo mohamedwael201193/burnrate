@@ -36,3 +36,15 @@ test('pages: text is escaped, repo-only links become text, tables keep their cel
   assert.equal(render('a <b> `x < y` [code](src/budget.js) **z**', 'JUDGES.md'), '<p>a &lt;b&gt; <code>x &lt; y</code> code <b>z</b></p>');
   assert.match(render('| A | B |\n|---|---|\n| 1 | 2 |', 'JUDGES.md'), /<td data-h="A">1<\/td><td data-h="B">2<\/td>/);
 });
+
+test('landing: the held-request chart is the recorded run, bar for bar', () => {
+  const html = read('static/landing/index.html');
+  const run = JSON.parse(read('docs/evidence/gate-session.json')).runs.find((r) => r.name === 'gate-040-wait2');
+  const spends = run.ledger.filter((e) => e.kind === 'spend');
+  const bars = [...html.matchAll(/<li style="--h:([\d.]+)%" data-c="([\d.]+)" data-s="([\d.]+)">/g)].map((m) => m.slice(1).map(Number));
+  assert.deepEqual(bars, spends.map((e) => [Number((e.spentUsd / 0.8 * 100).toFixed(2)), Number(e.deltaUsd.toFixed(4)), Number(e.spentUsd.toFixed(4))]));
+  const approved = run.ledger.find((e) => e.kind === 'approve').at;
+  assert.ok(html.includes(`--k:${spends.filter((e) => e.at < approved).length};--n:${spends.length}`), 'the limit steps up where the approval came');
+  const stop = run.gate.find((g) => g.kind === 'stop');
+  assert.ok(html.includes(`$${stop.leftUsd.toFixed(4)} left, and the next request can cost $${stop.needUsd.toFixed(4)}`));
+});
