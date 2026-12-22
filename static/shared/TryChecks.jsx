@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
 const CHECKS = [
+  ['hook', 'Check the agent stop', 'Agent stop', 'The hook denies the next tool call'],
   ['reserve', 'Reserve $0.50 as the agent', 'Reserve', 'The agent asks before it spends'], // TRY_RESERVE_USD in src/resolvers.js
   ['done', 'Check the Done gate', 'Done gate', 'The ticket cannot close over budget'],
 ];
 
-// The two gates, run dry against this issue's ledger: refused while over budget, allowed after a person
+// The three gates, run dry against this issue's ledger: refused while over budget, allowed after a person
 // approves. The backend writes nothing for either (see trySampleRefusal), so running them can never make
 // the Done gate read as attached. Answers are dropped when the money changes: a stale "refused" would lie.
 export default function TryChecks({ issueKey, budgetUsd, spentUsd }) {
@@ -52,10 +53,10 @@ export default function TryChecks({ issueKey, budgetUsd, spentUsd }) {
       <div role="status">
         {CHECKS.filter(([kind]) => answers[kind]).map(([kind, , name]) => (
           <p key={kind} className={`try-answer${answers[kind].refused ? ' refused' : ''}`}>
-            <b className={answers[kind].refused ? 'err' : 'ok'}>{name}: {answers[kind].refused ? 'refused' : 'allowed'}.</b> {answers[kind].reason}
+            <b className={answers[kind].refused ? 'err' : 'ok'}>{name}: {answers[kind].refused ? (kind === 'hook' ? 'denied' : 'refused') : 'allowed'}.</b> {answers[kind].reason}
           </p>
         ))}
-        {again && <p>The budget changed. Run both checks again.</p>}
+        {again && <p>The budget changed. Run the checks again.</p>}
         {note && <p className="muted">{note}</p>}
         {!note && !again && <p className="muted">Dry runs of the real rules on {issueKey}. Nothing is saved.</p>}
       </div>

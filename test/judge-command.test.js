@@ -1,5 +1,5 @@
 // The one-command judge path (npm run judge) must stay true: it runs the
-// production handlers reserve -> measure -> hook deny -> human approve ->
+// production handlers reserve -> measure -> hook deny \+ stop record -> human approve ->
 // Done gate locally and prints PASS/REFUSED per step. These tests pin the
 // command, its exit code, the step order, and the first lines a judge (or an
 // AI filter) reads in README.md and docs/DEVPOST-SUBMISSION.md: one-sentence
@@ -25,7 +25,7 @@ test('npm run judge is wired and the arc holds in-process', async () => {
   const order = ['reserve', 'measure', 'hook deny', 'human approve', 'Done gate (within budget)'];
   const at = order.map((l) => labels.indexOf(l));
   assert.ok(at.every((i) => i >= 0), labels.join(', '));
-  assert.deepEqual([...at].sort((a, b) => a - b), at, 'reserve -> measure -> hook deny -> human approve -> Done gate, in that order');
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'reserve -> measure -> hook deny \+ stop record -> human approve -> Done gate, in that order');
   // The gates must visibly refuse, not silently pass.
   for (const label of ['reserve above remainder', 'hook deny', 'Done gate (over budget)', 'no agent approve tool', 'agent self-approve']) {
     assert.ok(lines.some((l) => l.startsWith('REFUSED') && l.includes(label)), label);
@@ -51,7 +51,7 @@ test('the judge script as a process exits 0 and prints PASS/REFUSED', async () =
   assert.match(out, /^REFUSED\s+hook deny —.*permissionDecision: deny/m);
   assert.match(out, /^PASS\s+human approve —/m);
   assert.match(out, /^PASS\s+Done gate \(within budget\) —/m);
-  assert.match(out, /^JUDGE PATH PASS — \d+\/\d+ steps: reserve -> measure -> hook deny -> human approve -> Done gate$/m);
+  assert.match(out, /^JUDGE PATH PASS — \d+\/\d+ steps: reserve -> measure -> hook deny \+ stop record -> human approve -> Done gate$/m);
 });
 
 test('first lines: README hook + Devpost tagline/description carry Forge/Jira/rovo:mcp, no TWG claim', () => {

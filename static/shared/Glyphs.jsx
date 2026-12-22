@@ -59,6 +59,7 @@ export const KIND_GLYPH = {
   reject: 'lock',
   budget: 'budget',
   expire: 'expire',
+  stop: 'lock',
 };
 
 // Logo: a fuse curling in from the left, its ember stopped at a gate.

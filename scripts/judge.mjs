@@ -3,7 +3,7 @@
 // 127.0.0.1:  npm run judge
 //
 // Proves the whole arc locally, in order, through the PRODUCTION code paths:
-//   reserve -> measure -> hook deny -> human approve -> Done gate
+//   reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 // Every step prints PASS or REFUSED and the script exits non-zero if any step
 // does not do exactly what the line claims, so a broken guard cannot pass.
 //
@@ -153,8 +153,9 @@ export async function runJudge({ log = console.log } = {}) {
     req.on('end', async () => {
       const headers = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k] = [].concat(v);
+      const userPath = new URL(req.url, 'http://x').pathname.replace(/^\/mcp/, '');
       const out = await handleMcpRequest(
-        { method: req.method, headers, body: Buffer.concat(chunks).toString('utf8'), userPath: '', queryParameters: {} },
+        { method: req.method, headers, body: Buffer.concat(chunks).toString('utf8'), userPath, queryParameters: {} },
         deps, SECRET);
       res.writeHead(out.statusCode, { 'Content-Type': 'application/json' });
       res.end(out.body || '');
@@ -184,6 +185,9 @@ export async function runJudge({ log = console.log } = {}) {
     refused('hook deny', deny.permissionDecision === 'deny',
       `PreToolUse hook answered permissionDecision: ${deny.permissionDecision} before the agent's next tool call`);
     if (deny.permissionDecisionReason) log(`         hook said: ${deny.permissionDecisionReason}`);
+    const stopped = summary(await load(ISSUE));
+    step('stop recorded on issue', stopped.lastStop?.tool === 'Bash' && stopped.lastStop?.spentUsd === 2.37 && stopped.lastStop?.budgetUsd === 2,
+      `panel/dashboard show: Agent stopped before ${stopped.lastStop?.tool} — ${fmtUsd(stopped.lastStop?.spentUsd)} of ${fmtUsd(stopped.lastStop?.budgetUsd)} (recorded via burnrate/stop, amounts stamped from the ledger)`);
 
     // --- 4. Done gate refuses while over budget. ---------------------------
     const doneOver = await validate({ issue: { key: ISSUE } }, deps);
@@ -221,7 +225,7 @@ export async function runJudge({ log = console.log } = {}) {
   const failed = steps.filter((s) => !s.ok);
   log('');
   log(failed.length === 0
-    ? `JUDGE PATH PASS — ${steps.length}/${steps.length} steps: reserve -> measure -> hook deny -> human approve -> Done gate`
+    ? `JUDGE PATH PASS — ${steps.length}/${steps.length} steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate`
     : `JUDGE PATH FAIL — ${failed.length} step(s) did not hold: ${failed.map((s) => s.label).join(', ')}`);
   log('Local proof only: KVS/Jira are stand-ins and the $2.37 is the labelled sample sent as OTLP. Live Forge/Jira/rovo:mcp proofs: docs/evidence/.');
   return { ok: failed.length === 0, steps, comments };

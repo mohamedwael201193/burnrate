@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, MoneyField, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, TryChecks,
+  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, MoneyField, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, StopBanner, TryChecks,
   eventAmount, gateLastText, gateText, pctText, slipRows, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
 
@@ -154,6 +154,7 @@ export default function Panel() {
           <Fuse {...l} size="lg" />
         </div>
         <p className="consequence" role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}</p>
+        <StopBanner x={l} usd={usd} when={when} />
         {gateLastText(l) && <p className="muted">{gateLastText(l)}</p>}
 
         {slip ? (
@@ -192,7 +193,7 @@ export default function Panel() {
 
       {l.sampleSeeded && (
         <section>
-          <h3>Try both gates</h3>
+          <h3>Try the gates</h3>
           <TryChecks issueKey={l.issueKey} budgetUsd={l.budgetUsd} spentUsd={l.spentUsd} />
           <p><button type="button" className="link" disabled={busy} onClick={() => sample('clearSampleData')}>Clear sample</button></p>
         </section>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
 import { SampleBadge, TryChecks } from '../../shared/lib.jsx';
 
-// One-click labelled sample: real KVS ledger writes (badged SAMPLE), both gates
+// One-click labelled sample: real KVS ledger writes (badged SAMPLE), the gates
 // tryable as dry runs (refused, approve, allowed), and clear/reset. Seeding needs
 // project admin and an untouched issue; the backend words are shown verbatim when
 // it refuses.
@@ -43,7 +43,7 @@ export function SampleControls({ d, refresh }) {
         <SampleBadge amount={seeded.length ? undefined : 4.83} />{' '}
         <span className="muted">
           {seeded.length
-            ? `Sample data is on ${seeded.join(', ')}: ledger writes badged SAMPLE, not real spend. Run both checks on ${tryKey}, approve its request, then run them again.`
+            ? `Sample data is on ${seeded.join(', ')}: ledger writes badged SAMPLE, not real spend. Run the checks on ${tryKey}, approve its request, then run them again.`
             : 'Seed the labelled sample onto up to three untouched recent issues: one over budget ($2.37 of $2.00, +$1.00 request pending), the rest within. Badged SAMPLE everywhere, no Jira comment, clear or reset any time. Needs project admin; an issue with a budget, a request or real spend is skipped.'}
         </span>
       </p>

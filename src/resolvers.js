@@ -431,7 +431,7 @@ export async function seedSampleData({ payload, context }, deps) {
   }
   return {
     ok: true, seeded, skipped,
-    note: 'SAMPLE data written to the ledger, badged SAMPLE everywhere; no Jira comment is posted. Try both checks (refused), approve the pending SAMPLE increase, try again (both pass), then clear the sample.',
+    note: 'SAMPLE data written to the ledger, badged SAMPLE everywhere; no Jira comment is posted. Try the checks (reserve + Done refused, agent stop denied), approve the pending SAMPLE increase, try again (all pass), then clear the sample.',
   };
 }
 export async function clearSampleData({ payload, context }, deps) {
@@ -453,20 +453,38 @@ export async function clearSampleData({ payload, context }, deps) {
   }
   return { ok: true, cleared, skipped, note: cleared.some((c) => c.cleared) ? 'Sample data cleared; pre-seed budgets restored where they were untouched.' : 'No sample data to clear.' };
 }
-// The two gates, tryable from the panel and dashboard: refused while over
-// budget, passing after a person approves. Both are DRY RUNS and read-only:
-// (1) reserve — the real reserve_budget tool for $0.50, on a copy of the ledger;
-// (2) done — the validator's own decision (doneDecision), on a copy of the ledger.
-// Neither writes a ledger, stamps gateSeenAt or posts a comment. The Done one is
-// not a Jira transition, so it can never make the gate read as attached.
+// The three gates, tryable from the panel and dashboard: refused/denied while
+// over budget, passing/allowed after a person approves. All are DRY RUNS and
+// read-only: (1) reserve — the real reserve_budget tool for $0.50, on a copy of
+// the ledger; (2) done — the validator's own decision (doneDecision), on a copy;
+// (3) hook — the PreToolUse hook's over-budget rule (issue verdict + project
+// cap, same inputs get_budget reports to the hook), on a copy. None writes a
+// ledger, stamps gateSeenAt, records a stop or posts a comment. The Done one
+// is not a Jira transition, so it can never make the gate read as attached; a
+// real hook denial additionally writes the stop record via burnrate/stop.
 export const TRY_RESERVE_USD = 0.5;
+export const TRY_HOOK_TOOL = 'Bash';
 export async function trySampleRefusal({ payload, context }, deps) {
   const issueKey = queueIssueKey(payload) || issueKeyOf(context) || null;
   if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
-  const kind = payload?.kind === 'done' ? 'done' : 'reserve';
+  const kind = ['done', 'hook'].includes(payload?.kind) ? payload.kind : 'reserve';
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const copy = JSON.parse(JSON.stringify(await deps.load(issueKey)));
   const doneGate = summary(copy).doneGate;
+  if (kind === 'hook') {
+    const { project } = await loadProjectCapInfo(deps, issueKey, copy);
+    const s = summary(copy, project);
+    const projectOver = Boolean(project && (project.projectOverCap || project.projectCommittedUsd > project.projectCapUsd + 1e-9));
+    const denied = s.verdict === 'over' || s.verdict === 'unconfigured' || projectOver;
+    return {
+      ok: true, kind, issueKey, dryRun: true, refused: denied, denied, verdict: s.verdict,
+      tool: TRY_HOOK_TOOL, spentUsd: s.spentUsd, budgetUsd: s.budgetUsd,
+      reason: denied
+        ? `Agent stopped before ${TRY_HOOK_TOOL} — ${fmtUsd(s.spentUsd)} of ${fmtUsd(s.budgetUsd)} spent. The hook denies the next tool call while ${s.verdict === 'unconfigured' ? 'no budget is set' : projectOver && s.verdict !== 'over' ? 'the project cap is exhausted' : 'the issue is over budget'}; a real denial records this stop on the issue.`
+        : `Agent allowed before ${TRY_HOOK_TOOL} — ${fmtUsd(s.spentUsd)} of ${fmtUsd(s.budgetUsd)} spent, so the hook lets the tool call through (normal permission prompts still apply).`,
+      note: 'Dry run: the hook rule on a copy of the ledger. Nothing was written; a real denial also POSTs the stop record to burnrate/stop so the panel and dashboard show it.',
+    };
+  }
   if (kind === 'done') {
     const out = doneDecision(copy);
     return {

@@ -80,7 +80,7 @@ http.createServer((req, res) => {
         log({ kind: 'ingest', status: out.statusCode, results: note?.results?.map((r) => ({ issueKey: r.issueKey, deltaUsd: r.deltaUsd, spentUsd: r.spentUsd })) });
         return send(res, out.statusCode, out.body);
       }
-      if (p === '/mcp') {
+      if (p === '/mcp' || p.startsWith('/mcp/')) { // /mcp/burnrate/stop = hook stop record
         const out = await handleMcpRequest(forgeReq(req, body, '/mcp'), deps, SECRET);
         let rpc; try { rpc = JSON.parse(body); } catch { /* */ }
         log({ kind: 'mcp', status: out.statusCode, method: rpc?.method, tool: rpc?.params?.name, args: rpc?.params?.arguments });

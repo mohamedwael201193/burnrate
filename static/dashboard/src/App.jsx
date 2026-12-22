@@ -131,7 +131,7 @@ function Setup({ d, refresh }) {
         <h1>Connect Claude Code</h1>
         <p>
           Judge path, no terminal admin work: generate the install secret here, connect Claude Code (telemetry, MCP and the
-          PreToolUse hook), or seed the labelled sample in one click first: both checks refuse, a person approves, both pass. Set the issue key per
+          PreToolUse hook), or seed the labelled sample in one click first: the checks refuse, a person approves, they pass. Set the issue key per
           terminal session (<span className="mono">burnrate.issue</span>) and every real API request lands on that ticket as spend.
         </p>
       </header>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BurnCurve, Chip, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, Slip, Stage, eventAmount, gateLastText, gateText, pctText, plural, slipRows, sourceTag, usd, when } from '../../shared/lib.jsx';
+import { BurnCurve, Chip, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, Slip, Stage, StopBanner, eventAmount, gateLastText, gateText, pctText, plural, slipRows, sourceTag, usd, when } from '../../shared/lib.jsx';
 import { useMedia } from '../../shared/motion.jsx';
 import { byUse, openIssue, sum, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
@@ -76,6 +76,7 @@ function Detail({ x, d, tag, refresh, pin, heading }) {
         </header>
         <div><Ruler /><Fuse {...x} size="lg" /></div>
         <p>{gateText(x)}{gateLastText(x) ? ` ${gateLastText(x)}` : ''}</p>
+        <StopBanner x={x} usd={usd} when={when} />
         <dl className="facts num">
           <div><dt>Spent</dt><dd><Num value={x.spentUsd} fmt={usd} /></dd></div>
           <div><dt>Budget</dt><dd><Num value={x.budgetUsd} fmt={usd} /></dd></div>

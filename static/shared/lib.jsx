@@ -13,6 +13,7 @@ export { default as Seismo } from './Seismo.jsx';
 export { default as Slip } from './Slip.jsx';
 export { default as TryChecks } from './TryChecks.jsx';
 export { default as MoneyField } from './MoneyField.jsx';
+export { default as StopBanner } from './StopBanner.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));
@@ -37,6 +38,7 @@ export const KIND = {
   reject: 'Rejected',
   budget: 'Budget set',
   expire: 'Reservation expired',
+  stop: 'Agent stopped',
   'sample-clear': 'Sample cleared',
 };
 
@@ -59,6 +61,7 @@ export function EventMeta({ e }) {
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
     e.kind === 'spend' && e.unreservedUsd > 0 ? `${usd(e.unreservedUsd)} unreserved` : null,
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
+    e.kind === 'stop' && e.tool ? `before ${e.tool} — ${usd(e.spentUsd)} of ${usd(e.budgetUsd)}` : null,
   ].filter(Boolean);
   return <>{parts.map((p) => <span key={p}>{p}</span>)}</>;
 }
@@ -212,7 +215,8 @@ export function ConnectBlocks({ issueKey, info }) {
         <p className="note">
           Fail-closed is the default: if the budget cannot be checked, tool calls are denied. Set <span className="mono">BURNRATE_FAIL_CLOSED=false</span> only
           if you would rather work continue unchecked. Verify: seed the sample (Setup), point <span className="mono">BURNRATE_ISSUE</span> at the over-budget
-          sample issue, and ask Claude Code to run any tool — it is denied with the over-budget message, while request-increase still works.
+          sample issue, and ask Claude Code to run any tool — it is denied with the over-budget message, the stop is recorded on the
+          issue (this panel and the dashboard then show “Agent stopped before &lt;tool&gt; — $x of $y”), while request-increase still works.
         </p>
       </section>
     </div>

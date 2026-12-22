@@ -128,6 +128,8 @@ export function emptyLedger(issueKey, budgetUsd) {
     gateLastSeenAt: null, // most recent validator run (proves it ran then, not that it is still attached)
     overBudgetAt: null, // set on the crossing into over-budget (drives one Jira comment), cleared when back within
     overBudgetCommentedAt: null,
+    lastStop: null, // {at, tool, spentUsd, budgetUsd, verdict, reason, sample} — the last hook denial, recorded via burnrate/stop
+    stopCount: 0, // hook denials recorded on this issue (deduped repeats do not count)
   };
 }
 
@@ -162,6 +164,16 @@ export function normalizeLedger(l, issueKey) {
   delete out.sessionSrc.unknown; // pre-fix ledgers locked the shared id-less label to one source
   out.projectKey = projectKeyOf(out.issueKey); // derived, never trusted from storage
   for (const k of ['overBudgetAt', 'overBudgetCommentedAt']) if (typeof out[k] !== 'string') out[k] = null;
+  // Stop record: keep only a well-formed one; old ledgers derive it from stop events.
+  const stopOk = (s) => s && typeof s === 'object' && typeof s.at === 'string' && typeof s.tool === 'string'
+    && Number.isFinite(s.spentUsd) && Number.isFinite(s.budgetUsd);
+  if (!stopOk(out.lastStop)) {
+    const ev = [...out.events].reverse().find((e) => e && e.kind === 'stop' && stopOk(e));
+    out.lastStop = ev ? { at: ev.at, tool: ev.tool, spentUsd: ev.spentUsd, budgetUsd: ev.budgetUsd, verdict: ev.verdict || 'over', reason: ev.reason || 'over-budget', sample: ev.sample === true } : null;
+  }
+  if (!Number.isInteger(out.stopCount) || out.stopCount < 0) {
+    out.stopCount = out.events.filter((e) => e && e.kind === 'stop').length;
+  }
   return out;
 }
 
@@ -280,6 +292,10 @@ export function summary(l, projectOpts = null) {
     sampleSpendUsd: round(l.sampleSpendUsd || 0),
     hasSampleSpend: (l.sampleSpendUsd || 0) > 0,
     sampleSeeded: Boolean(l.sampleSeed),
+    // The last recorded hook denial: panel/dashboard render "Agent stopped
+    // before <tool> — $x of $y" from this, never from a hook-claimed amount.
+    lastStop: l.lastStop || null,
+    stopCount: Number.isInteger(l.stopCount) ? l.stopCount : 0,
     pendingIncreases: (l.increaseRequests || []).filter((r) => r.status === 'pending').length,
     // Smallest grant that unblocks Done, priced against the oldest pending ask
     // (src/unblock.js). Decision aid only — granting stays a human click.
@@ -395,6 +411,42 @@ function projectCapRefusal(l, opts, newBudgetUsd) {
 }
 
 const pushEvent = (l, e) => { l.events = [...(l.events || []), e].slice(-MAX_EVENTS); };
+
+// --- Hook stop record --------------------------------------------------------
+// When the PreToolUse hook denies a tool call it POSTs {issueKey, tool} to the
+// burnrate/stop webtrigger path; the amounts stamped here come from the ledger
+// itself, never from the hook, so a stop record cannot invent spend. The
+// handler (src/ingest.js handleStop) only records while the issue is actually
+// over budget / unconfigured / over its project cap. Identical repeats inside
+// a minute are deduped: a retrying agent must not evict spend events from the
+// capped event list or inflate the count.
+export const STOP_DEDUPE_MS = 60 * 1000;
+export function sanitizeToolName(tool) {
+  const t = String(tool || '').replace(/[^\w .:/-]/g, '').trim().slice(0, 80);
+  return t || 'tool call';
+}
+export function recordStop(l, { tool, reason, at = now() } = {}) {
+  const stop = {
+    at,
+    tool: sanitizeToolName(tool),
+    spentUsd: round(l.spentUsd || 0),
+    budgetUsd: round(isBudgetSet(l) ? l.budgetUsd : 0),
+    verdict: verdict(l),
+    reason: ['over-budget', 'unconfigured', 'project-cap'].includes(reason) ? reason : 'over-budget',
+    sample: holdsSample(l),
+  };
+  const prev = l.lastStop;
+  if (prev && prev.tool === stop.tool && prev.spentUsd === stop.spentUsd && prev.budgetUsd === stop.budgetUsd
+    && Math.abs(Date.parse(at) - Date.parse(prev.at)) < STOP_DEDUPE_MS) {
+    return { recorded: false, deduped: true, stop: prev };
+  }
+  l.lastStop = stop;
+  l.stopCount = (Number.isInteger(l.stopCount) ? l.stopCount : 0) + 1;
+  pushEvent(l, { at, kind: 'stop', tool: stop.tool, spentUsd: stop.spentUsd, budgetUsd: stop.budgetUsd, verdict: stop.verdict, reason: stop.reason, sample: stop.sample });
+  l.updatedAt = at;
+  syncOverBudget(l, at);
+  return { recorded: true, deduped: false, stop };
+}
 
 // Consume open reservations FIFO as real spend lands.
 function consumeReservations(l, usd) {
@@ -815,7 +867,14 @@ export function clearSampleLedger(l, actor, at = now()) {
   l.unreservedUsd = Math.max(0, round((l.unreservedUsd || 0) - sampleEvents.reduce((n, e) => n + (e.unreservedUsd || 0), 0)));
   l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
   l.sampleSpendUsd = 0;
+  const sampleStops = (l.events || []).filter((e) => e.kind === 'stop' && e.sample === true).length;
   l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === 'sample-agent' || isSampleSpend(e)));
+  // A stop recorded against sample money goes with the sample; a real stop stays.
+  if (l.lastStop?.sample) {
+    const ev = [...l.events].reverse().find((e) => e.kind === 'stop');
+    l.lastStop = ev ? { at: ev.at, tool: ev.tool, spentUsd: ev.spentUsd, budgetUsd: ev.budgetUsd, verdict: ev.verdict || 'over', reason: ev.reason || 'over-budget', sample: false } : null;
+  }
+  l.stopCount = Math.max(0, (Number.isInteger(l.stopCount) ? l.stopCount : 0) - sampleStops);
   l.increaseRequests = (l.increaseRequests || []).filter((r) => !(r.sample === true || String(r.reason || '').startsWith('[SAMPLE]')));
   for (const sid of Object.keys(l.sessions || {})) if (sid.startsWith('sample-')) delete l.sessions[sid];
   for (const sid of Object.keys(l.sessionSrc || {})) if (sid.startsWith('sample-')) delete l.sessionSrc[sid];

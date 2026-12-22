@@ -26,6 +26,9 @@
 //   BURNRATE_MCP_URL       fallback MCP webtrigger URL (the mcp-endpoint URL from the Setup tab)
 //   BURNRATE_SECRET        the shared secret (same value as the Forge BURNRATE_SECRET variable)
 //   BURNRATE_ISSUE         the Jira issue this session works on, e.g. BURN-1
+//   BURNRATE_STOP_URL      optional. Where an over-budget denial is recorded so the
+//                          panel/dashboard can show "Agent stopped before <tool>".
+//                          Default: BURNRATE_MCP_URL + "/burnrate/stop" (same webtrigger).
 //   BURNRATE_FAIL_CLOSED   optional. Default true: if the budget cannot be checked (missing env,
 //                          network error, bad reply) the tool call is denied. Set to "false"
 //                          (or "0" / "open") to fail open and let work continue unchecked.
@@ -164,6 +167,43 @@ async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
   }
 }
 
+// Where a denial is recorded: the burnrate/stop userPath on the same MCP
+// webtrigger, so no extra URL has to be configured. An explicit
+// BURNRATE_STOP_URL wins (e.g. a separately deployed stop endpoint).
+export function stopUrl(mcpUrl, override) {
+  const o = String(override || '').trim();
+  if (o) return o;
+  const base = String(mcpUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return '';
+  return base.endsWith('/burnrate/stop') ? base : `${base}/burnrate/stop`;
+}
+
+const safeUrl = (u) => /^https:\/\//i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i.test(u);
+
+// Best-effort stop record: the hook sends only the tool name (the server stamps
+// spent/budget from the ledger). Never throws and never changes the denial —
+// a recording failure is reported in the deny reason, the stop still stands.
+export async function reportStop({ url, secret, issue, tool, timeoutMs, fetchImpl }) {
+  if (!url || !safeUrl(url)) return false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), Math.min(timeoutMs || 2000, 2000));
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': secret },
+      body: JSON.stringify({ issueKey: issue, tool: String(tool || 'tool call').slice(0, 80) }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return false;
+    const body = await res.json().catch(() => null);
+    return body?.recorded === true || body?.deduped === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Pure decision, injectable fetch for tests.
 // Returns { action: 'allow' } | { action: 'allow', context } | { action: 'deny', reason }.
 export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
@@ -216,10 +256,21 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         ? `${issue} is OVER budget — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}`
           + `${Number.isFinite(Number(budget.remainingUsd)) ? ` (remaining ${fmt(budget.remainingUsd)})` : ''}${Number(budget.sampleSpendUsd) > 0 ? `, including ${fmt(budget.sampleSpendUsd)} of SAMPLE data` : ''}.`
         : `${issue} is within its issue budget (spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}), but its project cap is exhausted.`;
+    // Record the stop on the issue (burnrate/stop) so a human opening the
+    // panel/dashboard sees "Agent stopped before <tool> — $x of $y" instead of
+    // a silently idle agent. Best-effort: the denial stands either way.
+    const stopRecorded = await reportStop({
+      url: stopUrl(url, env.BURNRATE_STOP_URL), secret, issue,
+      tool: input.tool_name, timeoutMs, fetchImpl,
+    });
     return {
       action: 'deny',
+      stopRecorded,
       reason: `Burnrate budget guard: ${headline}${project} `
         + 'This tool call is denied so no more money is spent. Do not retry it. '
+        + (stopRecorded
+          ? `This stop was recorded on ${issue} (agent stopped before ${input.tool_name || 'this tool call'}). `
+          : 'This stop could not be recorded on the issue; the denial stands. ')
         + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for a budget, then stop and wait: '
         + 'only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available.',
     };

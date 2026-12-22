@@ -1,8 +1,8 @@
 // Pure webtrigger request handlers (OTLP ingest + MCP) — Forge request shape in, {statusCode, headers, body} out.
 import { secretMatches } from './secret.js';
 import { parseOtlp } from './otel.js';
-import { applyPoints, summary } from './budget.js';
-import { handleMcpBody, ISSUE_KEY_RE } from './mcp.js';
+import { applyPoints, recordStop, summary, verdict } from './budget.js';
+import { handleMcpBody, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
 
 export const SECRET_HEADER = 'x-burnrate-secret';
 
@@ -77,7 +77,45 @@ export async function handleIngest(request, deps, secret) {
   return reply(200, { ok: true, results });
 }
 
+// Hook stop record: POST {issueKey, tool} to <mcp webtrigger URL>/burnrate/stop
+// (Forge userPath on the existing mcp-endpoint webtrigger — no new module, no
+// new env var, no reinstall). Same shared secret as MCP/ingest. The hook sends
+// only the tool name; spent/budget are stamped from the ledger, and a stop is
+// recorded only while the issue really is over budget, unconfigured, or over
+// its project cap — a within-budget POST records nothing.
+export const STOP_PATH = 'burnrate/stop';
+export async function handleStop(request, deps, secret) {
+  const auth = await checkSecret(request, secret);
+  if (!auth.ok) return reply(auth.status, { error: auth.reason });
+  if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {issueKey, tool} here' });
+  let payload;
+  try { payload = JSON.parse(request.body || '{}'); } catch { return reply(400, { error: 'body is not JSON' }); }
+  const issueKey = payload?.issueKey;
+  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return reply(400, { error: 'issueKey must look like BURN-1' });
+  const run = async (l) => {
+    const { project } = await loadProjectCapInfo(deps, issueKey, l);
+    const v = verdict(l);
+    const projectOver = Boolean(project && (project.projectOverCap || project.projectCommittedUsd > project.projectCapUsd + 1e-9));
+    if (v !== 'over' && v !== 'unconfigured' && !projectOver) {
+      return { value: { ok: true, recorded: false, reason: `${issueKey} is within budget, so no stop was recorded.`, ...summary(l, project) } };
+    }
+    const reason = v === 'unconfigured' ? 'unconfigured' : v === 'over' ? 'over-budget' : 'project-cap';
+    const out = recordStop(l, { tool: payload?.tool, reason });
+    return { value: { ok: true, recorded: out.recorded, deduped: out.deduped, stop: out.stop, ...summary(l, project) } };
+  };
+  try {
+    const value = deps.transact ? await deps.transact(issueKey, run)
+      : await (async () => { const l = await deps.load(issueKey); const r = await run(l); await deps.save(l); return r.value; })();
+    return reply(200, value);
+  } catch (e) {
+    return reply(503, { error: `ledger unavailable, retry (${String(e?.message || e)})` });
+  }
+}
+
 export async function handleMcpRequest(request, deps, secret) {
+  // burnrate/stop userPath on the same webtrigger: the hook's denial record.
+  const userPath = String(request.userPath || '').replace(/^\/+|\/+$/g, '');
+  if (userPath === STOP_PATH) return handleStop(request, deps, secret);
   const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
   if (request.method === 'GET' || request.method === 'DELETE') return { statusCode: 405, headers: { Allow: ['POST'], 'Content-Type': ['application/json'] }, body: JSON.stringify({ error: 'stateless server: POST JSON-RPC only' }) };

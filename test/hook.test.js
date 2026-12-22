@@ -50,7 +50,11 @@ test('fail-closed is the default and configurable', () => {
 
 test('over budget denies, with the numbers and the request-increase instruction', async () => {
   let seen;
-  const fetchImpl = async (url, opts) => { seen = { url, opts }; return rpcReply(OVER); };
+  // First call is the budget check; the denial then POSTs the stop record.
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith('/burnrate/stop')) return { ok: true, status: 200, json: async () => ({ ok: true, recorded: true }) };
+    seen = { url, opts }; return rpcReply(OVER);
+  };
   const d = await decide({ input: input(), env: ENV, fetchImpl });
   assert.equal(d.action, 'deny');
   assert.match(d.reason, /BURN-3 is OVER budget/);

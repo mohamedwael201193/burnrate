@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Fuse, Glyph, KIND, KIND_GLYPH, Ruler, Seismo, Slip, Stage, clock, slipRows, sourceTag } from '../../shared/lib.jsx';
+import { Fuse, Glyph, KIND, KIND_GLYPH, Ruler, Seismo, Slip, Stage, StopBanner, clock, slipRows, sourceTag, usd, when } from '../../shared/lib.jsx';
 import { useMedia } from '../../shared/motion.jsx';
 import { byUse, decisions, focalKey, headline, KeyLink, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
@@ -43,6 +43,7 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
   const capped = (d.projects || []).filter((p) => p.alert80 || p.overCap);
   const pendingIds = new Set(items.flatMap((i) => i.asks.map((a) => a.id)));
   const log = decisions(E, pendingIds);
+  const stopped = rows.filter((x) => x.lastStop).sort((a, b) => String(b.lastStop.at).localeCompare(String(a.lastStop.at)))[0];
 
   let dock = null;
   if (receipt) {
@@ -75,6 +76,7 @@ export default function Overview({ d, at, stale, goSetup, goIssues, refresh }) {
           <p className="muted">{sub}</p>
         </header>
         <Wall rows={lanes} onOpen={goIssues} after={phone ? dock : null} />
+        {stopped && <StopBanner x={stopped} issueKey={stopped.issueKey} usd={usd} when={when} />}
         {!phone && dock}
         {(rejected || unattached || capped.length > 0 || rows.length > lanes.length) && (
           <div className="stage-foot">
