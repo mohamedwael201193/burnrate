@@ -20,14 +20,14 @@ banner; captions say so too.
 - Verified live 2026-12-21: Forge deploy + install on
   burnrate.atlassian.net, OpenTelemetry ingest (real spend landed), issue
   property mirrored, Done refusal in Jira followed by a human budget raise and
-  Done passing, external MCP tools enabled in Atlassian Admin, install link
-  obtained (click-through: already-installed), backend tests 183/183 (local), the
+  Done passing, external MCP tools enabled in Atlassian Admin (development install only), install link
+  obtained (click-through: already-installed), backend tests 187/187 (local), the
   `PreToolUse` hook deny at 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent
   $0.00449301, `permissionDecision: deny`; `docs/evidence/HOOK-DENY-LIVE.md`), and
   the `rovo:mcp` OAuth call verified live 2026-12-21T22:28Z
   (`docs/evidence/ROVO-OAUTH-LIVE.md`).
 - Still pending, stated as pending and never claimed: the YouTube upload of
-  this video (production v2.15.0 was deployed 2026-12-22). This video cut predates
+  this video (production v2.20.0 was deployed 2026-12-22). This video cut predates
   the hook and OAuth proofs, so its on-screen pending wording must be recut
   (scenes 1 and 9) before upload.
 - No savings or impact figure is claimed; none has been measured.
@@ -41,8 +41,8 @@ filmed. Drop a shot rather than describe something the footage does not show.
 |---|---|---|---|
 | 0:00–0:12 | Claude Code: the tool call comes back denied | "This agent just ran out of budget. It cannot give itself more." | — |
 | 0:12–0:30 | The same Jira issue: meter past the post, request waiting | "The budget lives on the ticket. SAMPLE data." | Load sample on the live site |
-| 0:30–1:05 | Claude Code calling get-budget, then a refused reserve-budget, through `rovo:mcp` | "Through Atlassian's MCP, signed in as a Jira user. The refusal says what to do next." | Production OAuth, tool names ending `_production` |
-| 1:05–1:35 | Jira refuses Done, a person approves in the panel, Done passes | "Only a person can approve. There is no tool for it." | Administer Projects on BURN |
+| 0:30–1:05 | Claude Code calling get-budget, then a refused reserve-budget, through `rovo:mcp` | "Through Atlassian's MCP, signed in as a Jira user. The refusal says what to do next." | **Enable tools** on the production install, then the `/mcp` sign-in. Expect tool names ending `_production` |
+| 1:05–1:35 | Jira refuses Done, a person approves in the panel, Done passes | "Only a person can approve. There is no tool for it." | One click on **Approve +$1.00** by a Jira admin (BURN-1 is over budget now) |
 | 1:35–2:05 | The whole recorded session: stopped, approved, resumed | "Local harness, real Claude Code cost." | — |
 | 2:05–2:30 | Terminal: `npm run replay` | "It stopped at 3.05 times a tiny budget. We publish how late it is." | — |
 | 2:30–2:50 | README, "Try to break it" | "Remove the hook and you are past the stop. Here is what still holds." | — |
@@ -60,7 +60,7 @@ filmed. Drop a shot rather than describe something the footage does not show.
 | 1:26–1:44 | Panel "Done is blocked" (local recording) | Verified live in Jira 2026-12-21: Done was refused over budget, a human raised the budget, then Done passed. |
 | 1:44–2:00 | Panel after approval (local recording) | Local recording: approval clicked in the harness. In Jira, approve and set-budget require Edit Issues and record the approver. |
 | 2:00–2:16 | Dashboard Overview (local recording) | Local-recording dashboard: portfolio budget, real OpenTelemetry spend, reservations, and issues over budget in one view. |
-| 2:16–2:38 | Honest status table | STALE in this cut — recut: hook deny + Done refusal/raise/pass + `rovo:mcp` OAuth verified live, backend 183/183; no savings figure claimed. |
+| 2:16–2:38 | Honest status table | STALE in this cut — recut: hook deny + Done refusal/raise/pass + `rovo:mcp` OAuth verified live, backend 187/187; no savings figure claimed. |
 | 2:38–2:52 | Close card | Burnrate+: real agent cost on the Jira issue, Done refused over budget, and no agent tool that can approve more. Sample scenario restated. |
 
 ## Rebuild notes

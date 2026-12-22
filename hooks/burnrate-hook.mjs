@@ -24,7 +24,8 @@
 // (mcp__burnrate__get_budget, mcp__burnrate-backup__request_increase,
 // mcp__atlassian__request-increase, mcp__rovo__get-budget). Substring matches
 // do not pass: mcp__burnrate-evil__get_budget is checked like any other tool,
-// and a bare get_budget (no server segment) does not bypass either. If you
+// and a bare get_budget (no server segment) does not bypass either. ToolSearch passes only
+// when it loads exactly these tools (see loadsAllowlistedTools). If you
 // registered the server under a different name, set BURNRATE_MCP_SERVER to
 // that exact name.
 //
@@ -70,6 +71,14 @@ export function isAllowlistedTool(toolName, extraServer) {
   const extra = (Array.isArray(extraServer) ? extraServer : [extraServer])
     .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
   return extra.includes(parts[1]);
+}
+
+// Claude Code loads an MCP tool's schema with ToolSearch on first use. Denying that lookup shut the way out: a stopped
+// agent could not learn how to call request-increase. It passes only as "select:" plus exact names from the list above.
+export function loadsAllowlistedTools(input = {}, extraServer) {
+  if (input.tool_name !== 'ToolSearch') return false;
+  const m = /^\s*select:(.+)$/.exec(String(input.tool_input?.query || ''));
+  return Boolean(m) && m[1].split(',').every((name) => isAllowlistedTool(name.trim(), extraServer));
 }
 
 export function failClosed(env = {}) {
@@ -255,7 +264,7 @@ export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
 // Returns { action: 'allow' } | { action: 'allow', context } | { action: 'deny', reason }.
 export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
   if (input.hook_event_name && input.hook_event_name !== 'PreToolUse') return { action: 'allow' };
-  if (isAllowlistedTool(input.tool_name, env.BURNRATE_MCP_SERVER)) return { action: 'allow' };
+  if (isAllowlistedTool(input.tool_name, env.BURNRATE_MCP_SERVER) || loadsAllowlistedTools(input, env.BURNRATE_MCP_SERVER)) return { action: 'allow' };
 
   const closed = failClosed(env);
   const cannotCheck = (why) => (closed
@@ -310,8 +319,8 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         + (stopRecorded
           ? `This stop was recorded on ${issue} (agent stopped before ${input.tool_name || 'this tool call'}). `
           : 'This stop could not be recorded on the issue; the denial stands. ')
-        + 'Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for a budget, then stop and wait: '
-        + 'only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available.',
+        + `Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason to ask a human for a budget, then stop and wait: `
+        + 'only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch "select:<full tool name>".',
     };
   }
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide, formatUsd, hookOutput, isAllowlistedTool, isOver, parseBudget, failClosed, sessionBriefing } from '../hooks/burnrate-hook.mjs';
+import { decide, formatUsd, hookOutput, isAllowlistedTool, loadsAllowlistedTools, isOver, parseBudget, failClosed, sessionBriefing } from '../hooks/burnrate-hook.mjs';
 import { PLAN, SAMPLE_MODEL, buildIngestPayload, planLines, seedSample } from '../scripts/seed-sample.mjs';
 import { emptyLedger } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
@@ -337,4 +337,20 @@ test('replay page is a labelled recorded SAMPLE replay with no external requests
   assert.ok(!/(src|href)\s*=\s*"https?:/i.test(html), 'no external src/href');
   assert.ok(!/url\(\s*['"]?https?:/i.test(html), 'no external CSS url');
   assert.ok(!/\bfetch\s*\(/.test(html), 'replay makes no network calls');
+});
+
+// Found with a real session on live Forge, 22 December 2026: over budget, ToolSearch was denied too, so the agent could
+// not load request_increase and called it with guessed arguments.
+test('hook: a stopped agent can still load the tool that asks for more, and nothing else', async () => {
+  const load = (query) => ({ tool_name: 'ToolSearch', tool_input: { query } });
+  for (const q of ['select:mcp__burnrate-backup__request_increase', 'select:mcp__burnrate__request-increase_production, mcp__burnrate__get-budget_production']) assert.equal(loadsAllowlistedTools(load(q)), true, q);
+  for (const q of ['select:Bash', 'select:mcp__burnrate__request-increase,Bash', 'select:mcp__burnrate__reserve-budget', 'select:mcp__burnrate-evil__request_increase', 'select:', 'burnrate request increase', '', undefined]) assert.equal(loadsAllowlistedTools(load(q)), false, String(q));
+  assert.equal(loadsAllowlistedTools({ tool_name: 'ToolSearch' }), false);
+  assert.equal(loadsAllowlistedTools({ tool_name: 'Bash', tool_input: { query: 'select:mcp__burnrate__get_budget' } }), false);
+  const env = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 's', BURNRATE_ISSUE: 'BURN-1' };
+  const over = async () => ({ ok: true, status: 200, json: async () => ({ result: { content: [{ type: 'text', text: JSON.stringify({ issueKey: 'BURN-1', budgetUsd: 2, spentUsd: 2.37, remainingUsd: -0.37, verdict: 'over' }) }] } }) });
+  assert.equal((await decide({ input: load('select:mcp__burnrate__request-increase'), env, fetchImpl: over })).action, 'allow');
+  const no = await decide({ input: load('select:WebFetch'), env, fetchImpl: over });
+  assert.equal(no.action, 'deny');
+  assert.match(no.reason, /with issueKey "BURN-1", amountUsd and reason/); // the arguments, so nobody guesses them
 });

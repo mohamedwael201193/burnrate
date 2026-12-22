@@ -1,10 +1,34 @@
-# Production, v2.17.0 to v2.19.0 (2026-12-22)
+# Production, v2.17.0 to v2.20.0 (2026-12-22)
 
 Read through Atlassian's own APIs: the Forge CLI, the Developer Console's metrics API and Jira REST. No webtrigger URL, secret or account ID is recorded here.
 
 ## Deploy
 
-v2.17.0 went to production at 2026-12-22T03:46Z, v2.18.0 (commit b306026) at 04:00Z and v2.19.0 (commit 2360a25) at 04:36Z. All are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
+v2.17.0 went to production at 2026-12-22T03:46Z, v2.18.0 (commit b306026) at 04:00Z v2.19.0 (commit 2360a25) at 04:36Z and v2.20.0 (commit aa9af12) at 06:55Z. All are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
+
+## Jira refused Done over budget (v2.20.0)
+
+Over Jira REST, as the site owner. The spend is the labelled SAMPLE data.
+
+| Time (UTC) | Move | Jira's answer |
+|---|---|---|
+| 06:56:39 | BURN-1 to In Progress | 204 |
+| **06:56:47** | **BURN-1 to Done, $2.37 of $2.00** | **400**, "Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on. This includes $2.37 of SAMPLE data: clear the sample in the Burnrate panel to remove it." |
+| 06:56 to 06:57 | BURN-2 ($1.84 of $5.00) and BURN-3 ($0.62 of $1.00) to In Progress, then Done | 204 each |
+
+Read back at 06:57:12Z: BURN-1 In Progress, verdict over, one request pending; BURN-2 and BURN-3 Done, within.
+
+| JQL | Result |
+|---|---|
+| `burnrateVerdict = "over"` | BURN-1 |
+| `burnrateVerdict = "within"` | BURN-3, BURN-2 |
+| `burnrateSpentUsd > 2` | BURN-1 |
+
+**Why BURN-1 changed.** Before this deploy it was Done with $2.37 spent of $5.00, and no person had set that $5.00. It came from an early sample script, so the ticket read as finished and within budget while every other surface shows the same sample over budget. v2.20.0 recognises that script's data as the app's own sample and gives it the sample's real budget, $2.00. A ledger with real spend, or that a person has touched, is left alone.
+
+## Who can approve (changed in v2.20.0)
+
+A Jira admin who can see the project now counts as a project admin in Burnrate. Before, a site owner without the project role could not approve an unverified request. Everyone else is unchanged: editors cannot raise a budget alone or approve their own request.
 
 ## The Done validator ran
 
@@ -12,7 +36,7 @@ BURN-3 was moved In Progress, then Done, over Jira REST at 03:47:54Z and 03:47:5
 
 The same two moves on v2.19.0, at 04:38:12Z and 04:38:13Z, also answered 204, and the gate was recorded at **2026-12-22T04:38:17.031Z**.
 
-Both were **allowed** moves: the issue is within its budget. They prove that the validator runs in production. They are not refusals. The refusal was captured on 21 December on the development install.
+Both were **allowed** moves: the issue is within its budget. The refusal is in the section above.
 
 ## The 404s are gone
 
@@ -33,7 +57,9 @@ Forge published the icon in the manifest to its own CDN for both the issue panel
 
 ## The webtriggers are closed until an admin opens them
 
-Three calls to each production webtrigger answered HTTP 503, "No install secret is configured yet". That is the intended answer. No telemetry reaches the production ledger until a site admin presses **Generate install secret** in the Burnrate+ Setup tab, so there is **no recent production telemetry to show**.
+Three calls to each production webtrigger answered HTTP 503, "No install secret is configured yet". That is the intended answer, and it was the same at 07:14Z on v2.20.0. No telemetry reaches the production ledger until a site admin presses **Generate install secret** in the Burnrate+ Setup tab, so there is **no recent production telemetry to show**.
+
+The external MCP tools are a second switch. An admin has to press **Enable tools** for this installation. Burnrate cannot read that switch, and it is not confirmed for production. The endpoint answers 401 without a sign-in, as it should.
 
 ## Not proven: the weekly privacy run
 

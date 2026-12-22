@@ -3,7 +3,8 @@
 Surface: **local harness** (`scripts/local-harness.mjs`) running the production
 `src/` ingest/MCP/resolvers and `hooks/burnrate-hook.mjs`. Jira edges (issue
 titles, visibility, permissions, the fixed human `local-human`) are faked.
-This is **not** live Forge/Jira; the live-Forge whole-session run is still pending.
+This is **not** live Forge/Jira; whole sessions on live Forge
+(development install) followed the same day: [`FOUNDATION-LIVE.md`](FOUNDATION-LIVE.md).
 
 Real Claude Code session (haiku, high effort), issue BURN-7, budget **$0.0012**,
 task: read 8 files one tool call at a time (Read, then `sleep 2`).

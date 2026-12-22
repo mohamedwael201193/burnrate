@@ -10,8 +10,8 @@
 | "bad secret" (HTTP 401) | The secret was rotated. Copy the new one from Setup |
 | Every tool call is denied with "could not check the budget" | The hook cannot reach the app. Check `BURNRATE_MCP_URL`, `BURNRATE_SECRET` and `BURNRATE_ISSUE`. It denies on purpose when it cannot check |
 | "Gate not seen yet" on Move to Done | An admin has not added the Burnrate validator to the Done transition, or nobody has used that transition since |
-| Approve is refused | The request has no verified person behind it, or it is your own. A project admin can approve it |
-| The Atlassian sign-in for the MCP tools shows no site to pick | A site admin has to enable the app's tools once: Atlassian Administration, Apps, your site, Connected apps, Burnrate+, Details, **Enable tools** |
+| Approve is refused | The request has no verified person behind it, or it is your own. A project admin, or a Jira admin who can see the project, can approve it |
+| The Atlassian sign-in for the MCP tools shows no site to pick | A site admin has to enable the app's tools once: Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, **Enable tools** |
 
 ## Useful in a report
 

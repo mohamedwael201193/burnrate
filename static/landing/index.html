@@ -557,18 +557,18 @@ a { color: inherit; }
   <div class="wrap">
     <div class="proof-h">
       <h2 id="status-title" class="rv">What is proven, and what is not yet</h2>
-      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. Unless a row says production, its live check ran a day earlier on the development install.</p>
+      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. Unless a row says production, its live check ran on the development install.</p>
     </div>
     <ul class="rows">
       <li><span class="st">Verified live</span><b>The hook denies the next tool call over budget</b><p>BURN-1, $0.001 budget, $0.00449301 spent. A hand-run PreToolUse payload came back <span class="mono">permissionDecision: deny</span>.</p></li>
-      <li><span class="st">Verified live</span><b>Done is refused, a person raises the budget, Done passes</b><p>Needs an admin to attach the Burnrate validator to the Done transition once.</p></li>
+      <li><span class="st">Verified live</span><b>Jira refuses Done over budget</b><p>In production, 22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused. An admin attaches the validator to Done once.</p></li>
       <li><span class="st">Verified live</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
       <li><span class="st">Verified live</span><b>Real Claude Code cost lands on the issue</b><p>OpenTelemetry in, issue property <span class="mono">burnrate</span> out.</p></li>
       <li><span class="st">Verified live</span><b>JQL search on the budget property</b><p>In production, 22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
-      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 183 of 183 pass.</p></li>
-      <li><span class="st wait">Pending</span><b>The same whole session on live Forge</b><p>The live deny above was a hand-run payload, not a full session.</p></li>
+      <li><span class="st">Verified live</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
+      <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="https://github.com/mohamedwael201193/burnrate/blob/main/docs/evidence/README.md">evidence index</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span></p>
+    <p class="more">Captures and dates: <a href="https://github.com/mohamedwael201193/burnrate/blob/main/docs/evidence/README.md">evidence index</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span>. Backend tests: 187 of 187 pass.</p>
   </div>
 </section>
 
@@ -579,7 +579,7 @@ a { color: inherit; }
       <ol class="steps">
         <li><i>1</i><div><b>Install in Jira</b><span>Jira only. Then open Burnrate, Setup, and generate the install secret.</span></div></li>
         <li><i>2</i><div><b>Attach the validator to Done</b><span>Workflow editor, Done transition, Validators, Burnrate budget validator.</span></div></li>
-        <li><i>3</i><div><b>Turn on external MCP tools</b><span>Atlassian Administration, Connected apps, Burnrate+, Details, Enable tools. Off by default.</span></div></li>
+        <li><i>3</i><div><b>Turn on external MCP tools</b><span>Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, Enable tools. Off by default, once per installation.</span></div></li>
         <li><i>4</i><div><b>Paste this in your shell</b><span>Setup shows it with your site's real values. Then sign in with /mcp.</span></div></li>
       </ol>
       <a class="btn cab" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira <svg class="arr" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 4.500 16.500 10 11 15.500"/></svg></a>

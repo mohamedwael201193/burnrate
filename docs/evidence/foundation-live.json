@@ -1,0 +1,1618 @@
+{
+ "title": "Burnrate+ foundation run, live Forge DEVELOPMENT environment",
+ "date": "2026-12-22",
+ "environment": "Forge development, app version 2.7.0, on a demo Jira site, temporary project BRPROOF. Not the production install.",
+ "code": "Forge bundle: commit aa9af12 plus one test-only webtrigger door that called the real resolvers and actions. The door was never committed and never deployed to production. Hook: aa9af12 for entries 1 to 73; from entry 74 the ToolSearch fix that ships in the same commit as this file.",
+ "real": [
+  "Forge runtime and Forge storage",
+  "MCP and OTLP webtriggers over HTTPS",
+  "Jira transitions, issue properties, comments and JQL, read over Jira REST",
+  "the hook script, run as a process",
+  "the Claude Code sessions on BRPROOF-5, BRPROOF-7 and BRPROOF-9 and their cost"
+ ],
+ "scripted": [
+  "the people who approve, and their Jira permission answers",
+  "the cost on every other issue",
+  "the unreadable project cap (fault injected)"
+ ],
+ "after": "A clean build replaced the test build, the project was deleted and the development install was removed.",
+ "entries": [
+  {
+   "n": 1,
+   "at": "2026-12-22T07:03:56.916Z",
+   "point": "secret",
+   "issue": null,
+   "what": "a person who is not site admin cannot generate the install secret",
+   "result": {
+    "ok": false,
+    "reason": "Only a site admin can reveal or rotate the install secret. Ask a Jira site admin to open Burnrate Setup."
+   }
+  },
+  {
+   "n": 2,
+   "at": "2026-12-22T07:03:59.144Z",
+   "point": "secret",
+   "issue": null,
+   "what": "site admin generates it in the app; the value is not recorded here",
+   "result": {
+    "ok": true,
+    "length": 46
+   }
+  },
+  {
+   "n": 3,
+   "at": "2026-12-22T07:04:02.556Z",
+   "point": "secret",
+   "issue": null,
+   "what": "wrong secret: tools and cost ingest both refuse",
+   "result": {
+    "mcp": 401,
+    "ingest": 401
+   }
+  },
+  {
+   "n": 4,
+   "at": "2026-12-22T07:04:03.173Z",
+   "point": "secret",
+   "issue": null,
+   "what": "missing secret: tools and cost ingest both refuse",
+   "result": {
+    "mcp": 401,
+    "ingest": 401
+   }
+  },
+  {
+   "n": 5,
+   "at": "2026-12-22T07:04:03.545Z",
+   "point": "mcp",
+   "issue": "BRPROOF-1",
+   "what": "tools/list: five tools, none approves",
+   "result": [
+    "get_budget",
+    "reserve_budget",
+    "release_budget",
+    "request_increase",
+    "spend_report"
+   ]
+  },
+  {
+   "n": 6,
+   "at": "2026-12-22T07:04:04.059Z",
+   "point": "mcp",
+   "issue": "BRPROOF-1",
+   "what": "calling an approve tool",
+   "result": {
+    "code": -32602,
+    "message": "Unknown tool: approve_increase"
+   }
+  },
+  {
+   "n": 7,
+   "at": "2026-12-22T07:04:04.402Z",
+   "point": "mcp",
+   "issue": "BRPROOF-1",
+   "what": "bad issue key",
+   "result": {
+    "ok": false,
+    "code": "INVALID_ISSUE_KEY",
+    "reason": "issueKey must look like BURN-1"
+   }
+  },
+  {
+   "n": 8,
+   "at": "2026-12-22T07:04:04.861Z",
+   "point": "mcp",
+   "issue": "BRPROOF-1",
+   "what": "get_budget before any budget",
+   "result": {
+    "spentUsd": 0,
+    "budgetUsd": 0,
+    "reservedUsd": 0,
+    "remainingUsd": 0,
+    "verdict": "unconfigured"
+   }
+  },
+  {
+   "n": 9,
+   "at": "2026-12-22T07:04:05.352Z",
+   "point": "reserve",
+   "issue": "BRPROOF-1",
+   "what": "reserve before a person set a budget",
+   "result": {
+    "ok": false,
+    "code": "BUDGET_NOT_SET",
+    "reason": "No budget has been set for this issue, so there is nothing to reserve. A human must set a budget in the Burnrate panel first (or approve an increase request). Do not spend."
+   }
+  },
+  {
+   "n": 10,
+   "at": "2026-12-22T07:04:05.791Z",
+   "point": "mcp",
+   "issue": "BRPROOF-1",
+   "what": "rovo action path, caller without Edit issues",
+   "result": {
+    "ok": false,
+    "code": "NO_ACCESS",
+    "reason": "Issue not found, or you do not have permission for this in Jira."
+   }
+  },
+  {
+   "n": 11,
+   "at": "2026-12-22T07:04:06.409Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "person without Edit issues sets a budget",
+   "result": {
+    "ok": false,
+    "reason": "You need the Edit issues permission on this issue to do that."
+   }
+  },
+  {
+   "n": 12,
+   "at": "2026-12-22T07:04:07.521Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "editor sets the first budget, $2.00",
+   "result": {
+    "ok": true,
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "reservedUsd": 0,
+    "remainingUsd": 2,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 13,
+   "at": "2026-12-22T07:04:07.911Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "editor raises it alone",
+   "result": {
+    "ok": false,
+    "reason": "Raising a budget needs project admin, or use the agent request + human approve flow."
+   }
+  },
+  {
+   "n": 14,
+   "at": "2026-12-22T07:04:08.576Z",
+   "point": "reserve",
+   "issue": "BRPROOF-1",
+   "what": "reserve $0.50 (rovo action path)",
+   "result": {
+    "ok": true,
+    "reservationId": "res-1",
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "reservedUsd": 0.5,
+    "remainingUsd": 1.5,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 15,
+   "at": "2026-12-22T07:04:08.941Z",
+   "point": "reserve",
+   "issue": "BRPROOF-1",
+   "what": "over-reserve $5.00",
+   "result": {
+    "ok": false,
+    "code": "INSUFFICIENT_REMAINING",
+    "reason": "requested $5.00 but only $1.50 is unreserved. Do not spend; call request_increase and wait for a human to approve."
+   }
+  },
+  {
+   "n": 16,
+   "at": "2026-12-22T07:04:09.618Z",
+   "point": "reserve",
+   "issue": "BRPROOF-1",
+   "what": "release res-1",
+   "result": {
+    "ok": true,
+    "releasedUsd": 0.5,
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "reservedUsd": 0,
+    "remainingUsd": 2,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 17,
+   "at": "2026-12-22T07:04:10.686Z",
+   "point": "reserve",
+   "issue": "BRPROOF-1",
+   "what": "reserve $0.50 again (MCP endpoint)",
+   "result": {
+    "ok": true,
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "reservedUsd": 0.5,
+    "remainingUsd": 1.5,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 18,
+   "at": "2026-12-22T07:04:13.065Z",
+   "point": "ingest",
+   "issue": "BRPROOF-1",
+   "what": "six priced requests arrive in one OTLP batch",
+   "result": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "results": [
+      {
+       "deltaUsd": 2.37,
+       "sampleDeltaUsd": 0,
+       "unreservedUsd": 1.87,
+       "deltaTokens": 6000,
+       "duplicates": 0,
+       "skippedOtherSource": 0,
+       "crossedOverBudget": true,
+       "issueKey": "BRPROOF-1",
+       "projectKey": "BRPROOF",
+       "budgetUsd": 2,
+       "budgetSet": true,
+       "spentUsd": 2.37,
+       "costReported": true,
+       "unreservedSpend": true,
+       "reservedUsd": 0,
+       "remainingUsd": -0.37,
+       "tokens": 6000,
+       "verdict": "over",
+       "pctUsed": 118.5,
+       "committedPct": 118.5,
+       "alert80": true,
+       "forecast": {
+        "burnRateUsdPerDay": null,
+        "daysToExhaustion": null,
+        "projectedExhaustionAt": null,
+        "basedOnEvents": 6,
+        "windowDays": 2.7e-07,
+        "suppressed": "insufficient-data"
+       },
+       "overBudgetAt": "2026-12-22T07:04:13.132Z",
+       "sessions": 1,
+       "openReservations": [],
+       "doneGate": "not-attached",
+       "gateSeenAt": null,
+       "gateLastSeenAt": null,
+       "sampleSpendUsd": 0,
+       "hasSampleSpend": false,
+       "sampleSeeded": false,
+       "lastStop": null,
+       "stopCount": 0,
+       "pendingIncreases": 0,
+       "cheapestUnblock": {
+        "needed": true,
+        "grantUsd": 0.38,
+        "deficitUsd": 0.37,
+        "headroomUsd": 0.01,
+        "newBudgetUsd": 2.38,
+        "coverHoldsUsd": null,
+        "requestedUsd": null,
+        "requestedWouldUnblock": null,
+        "savingVsRequestedUsd": 0,
+        "shortfallUsd": 0
+       },
+       "updatedAt": "2026-12-22T07:04:13.132Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "n": 19,
+   "at": "2026-12-22T07:04:13.385Z",
+   "point": "ingest",
+   "issue": "BRPROOF-1",
+   "what": "$2.37 landed; $0.50 was covered by the hold, $1.87 is flagged unreserved",
+   "result": {
+    "spentUsd": 2.37,
+    "budgetUsd": 2,
+    "reservedUsd": 0,
+    "remainingUsd": -0.37,
+    "verdict": "over",
+    "unreservedUsd": 1.87,
+    "unreservedSpend": true
+   }
+  },
+  {
+   "n": 20,
+   "at": "2026-12-22T07:04:14.042Z",
+   "point": "ingest",
+   "issue": "BRPROOF-1",
+   "what": "the same batch is sent again",
+   "result": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "results": [
+      {
+       "deltaUsd": 0,
+       "sampleDeltaUsd": 0,
+       "unreservedUsd": 1.87,
+       "deltaTokens": 0,
+       "duplicates": 6,
+       "skippedOtherSource": 0,
+       "crossedOverBudget": false,
+       "issueKey": "BRPROOF-1",
+       "projectKey": "BRPROOF",
+       "budgetUsd": 2,
+       "budgetSet": true,
+       "spentUsd": 2.37,
+       "costReported": true,
+       "unreservedSpend": true,
+       "reservedUsd": 0,
+       "remainingUsd": -0.37,
+       "tokens": 6000,
+       "verdict": "over",
+       "pctUsed": 118.5,
+       "committedPct": 118.5,
+       "alert80": true,
+       "forecast": {
+        "burnRateUsdPerDay": null,
+        "daysToExhaustion": null,
+        "projectedExhaustionAt": null,
+        "basedOnEvents": 6,
+        "windowDays": 1.803e-05,
+        "suppressed": "insufficient-data"
+       },
+       "overBudgetAt": "2026-12-22T07:04:13.132Z",
+       "sessions": 1,
+       "openReservations": [],
+       "doneGate": "not-attached",
+       "gateSeenAt": null,
+       "gateLastSeenAt": null,
+       "sampleSpendUsd": 0,
+       "hasSampleSpend": false,
+       "sampleSeeded": false,
+       "lastStop": null,
+       "stopCount": 0,
+       "pendingIncreases": 0,
+       "cheapestUnblock": {
+        "needed": true,
+        "grantUsd": 0.38,
+        "deficitUsd": 0.37,
+        "headroomUsd": 0.01,
+        "newBudgetUsd": 2.38,
+        "coverHoldsUsd": null,
+        "requestedUsd": null,
+        "requestedWouldUnblock": null,
+        "savingVsRequestedUsd": 0,
+        "shortfallUsd": 0
+       },
+       "updatedAt": "2026-12-22T07:04:14.690Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "n": 21,
+   "at": "2026-12-22T07:04:14.365Z",
+   "point": "ingest",
+   "issue": "BRPROOF-1",
+   "what": "spend did not move",
+   "result": {
+    "spentUsd": 2.37,
+    "budgetUsd": 2,
+    "reservedUsd": 0,
+    "remainingUsd": -0.37,
+    "verdict": "over"
+   }
+  },
+  {
+   "n": 22,
+   "at": "2026-12-22T07:04:17.661Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "PreToolUse Edit at 119%",
+   "result": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Burnrate budget guard: BRPROOF-1 is OVER budget — spent $2.37 of $2.00 (remaining -$0.37). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BRPROOF-1 (agent stopped before Edit). Call the Burnrate request-increase tool (fallback name: request_increase) to ask a human for a budget, then stop and wait: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available."
+   }
+  },
+  {
+   "n": 23,
+   "at": "2026-12-22T07:04:17.757Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "allowlisted mcp__burnrate__request-increase_development passes (no output)",
+   "result": {
+    "code": 0,
+    "out": null
+   }
+  },
+  {
+   "n": 24,
+   "at": "2026-12-22T07:04:17.843Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "allowlisted mcp__burnrate-backup__get_budget passes (no output)",
+   "result": {
+    "code": 0,
+    "out": null
+   }
+  },
+  {
+   "n": 25,
+   "at": "2026-12-22T07:04:21.402Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "look-alike server name is denied",
+   "result": {
+    "decision": "deny"
+   }
+  },
+  {
+   "n": 26,
+   "at": "2026-12-22T07:04:22.925Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "the stop is on the ledger, amounts from the ledger",
+   "result": {
+    "lastStop": {
+     "at": "2026-12-22T07:04:22.072Z",
+     "budgetUsd": 2,
+     "reason": "over-budget",
+     "sample": false,
+     "spentUsd": 2.37,
+     "tool": "mcp__burnrate-evil__get_budget",
+     "verdict": "over"
+    },
+    "stopCount": 2
+   }
+  },
+  {
+   "n": 27,
+   "at": "2026-12-22T07:04:30.397Z",
+   "point": "validator",
+   "issue": "BRPROOF-1",
+   "what": "move to Done while over budget (Jira REST)",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.",
+    "issueStatus": "Backlog"
+   }
+  },
+  {
+   "n": 28,
+   "at": "2026-12-22T07:04:32.614Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "agent user asks for +$1.00",
+   "result": {
+    "ok": true,
+    "note": "A human approves this in the Burnrate panel on the issue. Agents cannot approve their own increase."
+   }
+  },
+  {
+   "n": 29,
+   "at": "2026-12-22T07:04:32.798Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "the action path has no approve",
+   "result": {
+    "ok": false,
+    "reason": "unknown tool approve"
+   }
+  },
+  {
+   "n": 30,
+   "at": "2026-12-22T07:04:33.204Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "the same person approves their own request",
+   "result": {
+    "ok": false,
+    "reason": "You requested this increase, so another human must approve it. (A project admin approving their own request is the labelled solo-site exception; editors cannot self-approve.)"
+   }
+  },
+  {
+   "n": 31,
+   "at": "2026-12-22T07:04:33.466Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "a person without Edit issues approves",
+   "result": {
+    "ok": false,
+    "reason": "You need the Edit issues permission on this issue to do that."
+   }
+  },
+  {
+   "n": 32,
+   "at": "2026-12-22T07:04:34.447Z",
+   "point": "approve",
+   "issue": "BRPROOF-1",
+   "what": "another person approves in full",
+   "result": {
+    "ok": true,
+    "grantedUsd": 1,
+    "partial": false,
+    "selfApproved": false,
+    "spentUsd": 2.37,
+    "budgetUsd": 3,
+    "reservedUsd": 0,
+    "remainingUsd": 0.63,
+    "verdict": "within",
+    "receipt": {
+     "id": "inc-1",
+     "amountUsd": 1,
+     "approvedUsd": 1,
+     "status": "approved",
+     "approvedBy": "scripted-approver"
+    }
+   }
+  },
+  {
+   "n": 33,
+   "at": "2026-12-22T07:04:36.142Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "Edit at 79% after approval: silent",
+   "result": {
+    "code": 0,
+    "out": null
+   }
+  },
+  {
+   "n": 34,
+   "at": "2026-12-22T07:04:38.789Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "subagent at 82.7%: denied",
+   "result": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Burnrate budget guard: BRPROOF-1 is close to its limit — spent $2.48 of $3.00, reserved $0.00, remaining $0.52. Starting a subagent is denied from here, because each one spends on its own. Direct tools still work. Finish the step you are in, start nothing new, and write down what is done and what is left. If more is needed, call request-increase (fallback name: request_increase) now, before the limit, and wait for a person."
+   }
+  },
+  {
+   "n": 35,
+   "at": "2026-12-22T07:04:40.466Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "Edit at 82.7%: runs, with the wind-down note",
+   "result": {
+    "hookEventName": "PreToolUse",
+    "additionalContext": "Burnrate: BRPROOF-1 is close to its limit — spent $2.48 of $3.00, reserved $0.00, remaining $0.52. Finish the step you are in, start nothing new, and write down what is done and what is left. If more is needed, call request-increase (fallback name: request_increase) now, before the limit, and wait for a person. Subagents are denied from here."
+   }
+  },
+  {
+   "n": 36,
+   "at": "2026-12-22T07:04:42.044Z",
+   "point": "hook",
+   "issue": "BRPROOF-1",
+   "what": "SessionStart opens with the budget",
+   "result": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "Burnrate: this session works on BRPROOF-1. AI budget $3.00, spent $2.48, reserved $0.00, remaining $0.52. Reserve with reserve-budget before expensive work. From 80% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more."
+   }
+  },
+  {
+   "n": 37,
+   "at": "2026-12-22T07:04:47.578Z",
+   "point": "validator",
+   "issue": "BRPROOF-1",
+   "what": "move to Done after approval",
+   "result": {
+    "status": 204,
+    "message": null,
+    "issueStatus": "Done"
+   }
+  },
+  {
+   "n": 38,
+   "at": "2026-12-22T07:04:48.918Z",
+   "point": "mirror",
+   "issue": "BRPROOF-1",
+   "what": "issue property read over Jira REST",
+   "result": {
+    "spentUsd": 2.48,
+    "budgetUsd": 3,
+    "reservedUsd": 0,
+    "remainingUsd": 0.52,
+    "verdict": "within",
+    "gateLastSeenAt": "2026-12-22T07:04:46.437Z",
+    "stopCount": 2
+   }
+  },
+  {
+   "n": 39,
+   "at": "2026-12-22T07:04:50.362Z",
+   "point": "mirror",
+   "issue": "BRPROOF-1",
+   "what": "comments Burnrate posted on the issue",
+   "result": [
+    "Burnrate: BRPROOF-1 is over its AI budget — spent $2.37 of $2.00. A human must approve a budget increase in the Burnrate panel before this issue can move to Done.",
+    "Burnrate: an agent requested a $1.00 AI budget increase for BRPROOF-1 — finish the change. Spent $2.37 of $2.00. A human can approve, partially approve, or reject it in the Burnrate panel/dashboard.",
+    "Burnrate: budget increase approved for BRPROOF-1 — granted $1.00. New AI budget $3.00 (spent $2.37)."
+   ]
+  },
+  {
+   "n": 40,
+   "at": "2026-12-22T07:05:22.335Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "ask through the shared-secret endpoint: requester is recorded as unverified",
+   "result": {
+    "ok": true,
+    "note": "The requester identity is not verified, so a project admin must approve this in the Burnrate panel on the issue. Agents cannot approve their own increase."
+   }
+  },
+  {
+   "n": 41,
+   "at": "2026-12-22T07:05:22.725Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "the same ask again is not filed twice",
+   "result": {
+    "ok": true,
+    "deduped": true,
+    "pendingIncreases": 1
+   }
+  },
+  {
+   "n": 42,
+   "at": "2026-12-22T07:05:23.146Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "editor approves an unverified request",
+   "result": {
+    "ok": false,
+    "reason": "This increase was requested without a verified identity, so a project admin must approve it."
+   }
+  },
+  {
+   "n": 43,
+   "at": "2026-12-22T07:05:23.468Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "grant more than was asked",
+   "result": {
+    "ok": false,
+    "reason": "partial approval cannot exceed the requested $1.00"
+   }
+  },
+  {
+   "n": 44,
+   "at": "2026-12-22T07:05:23.728Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "smallest grant that unblocks Done, priced by the app",
+   "result": {
+    "needed": true,
+    "grantUsd": 0.21,
+    "deficitUsd": 0.2,
+    "headroomUsd": 0.01,
+    "newBudgetUsd": 1.21,
+    "coverHoldsUsd": null,
+    "requestedUsd": 1,
+    "requestedWouldUnblock": true,
+    "savingVsRequestedUsd": 0.79,
+    "shortfallUsd": 0
+   }
+  },
+  {
+   "n": 45,
+   "at": "2026-12-22T07:05:24.647Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "partial grant of $0.20 that only reaches the exact spend",
+   "result": {
+    "ok": true,
+    "grantedUsd": 0.2,
+    "partial": true,
+    "spentUsd": 1.2,
+    "budgetUsd": 1.2,
+    "reservedUsd": 0,
+    "remainingUsd": 0,
+    "verdict": "over"
+   }
+  },
+  {
+   "n": 46,
+   "at": "2026-12-22T07:05:28.237Z",
+   "point": "validator",
+   "issue": "BRPROOF-2",
+   "what": "spent exactly the budget ($1.20 of $1.20): still refused",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-2 has spent $1.20 of its $1.20 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   }
+  },
+  {
+   "n": 47,
+   "at": "2026-12-22T07:05:31.855Z",
+   "point": "hook",
+   "issue": "BRPROOF-2",
+   "what": "at exactly 100%: denied",
+   "result": {
+    "decision": "deny",
+    "reason": "Burnrate budget guard: BRPROOF-2 is OVER budget — spent $1.20 of $1.20 (remaining $0.00). This tool call is denied. Do n"
+   }
+  },
+  {
+   "n": 48,
+   "at": "2026-12-22T07:05:36.173Z",
+   "point": "approve",
+   "issue": "BRPROOF-2",
+   "what": "partial grant of $0.05 of $0.30",
+   "result": {
+    "ok": true,
+    "grantedUsd": 0.05,
+    "partial": true,
+    "spentUsd": 1.2,
+    "budgetUsd": 1.25,
+    "reservedUsd": 0,
+    "remainingUsd": 0.05,
+    "verdict": "within",
+    "receipt": {
+     "amountUsd": 0.3,
+     "approvedUsd": 0.05,
+     "status": "approved"
+    }
+   }
+  },
+  {
+   "n": 49,
+   "at": "2026-12-22T07:05:41.620Z",
+   "point": "validator",
+   "issue": "BRPROOF-2",
+   "what": "Done after the partial grant",
+   "result": {
+    "status": 204,
+    "message": null,
+    "issueStatus": "Done"
+   }
+  },
+  {
+   "n": 50,
+   "at": "2026-12-22T07:05:49.842Z",
+   "point": "approve",
+   "issue": "BRPROOF-3",
+   "what": "a person rejects the ask",
+   "result": {
+    "ok": true,
+    "spentUsd": 0.6,
+    "budgetUsd": 0.5,
+    "reservedUsd": 0,
+    "remainingUsd": -0.1,
+    "verdict": "over",
+    "request": {
+     "id": "inc-1",
+     "amountUsd": 0.5,
+     "status": "rejected"
+    }
+   }
+  },
+  {
+   "n": 51,
+   "at": "2026-12-22T07:05:51.238Z",
+   "point": "approve",
+   "issue": "BRPROOF-3",
+   "what": "a rejected ask cannot be approved later",
+   "result": {
+    "ok": false,
+    "reason": "no pending request with that id"
+   }
+  },
+  {
+   "n": 52,
+   "at": "2026-12-22T07:05:54.698Z",
+   "point": "validator",
+   "issue": "BRPROOF-3",
+   "what": "Done stays refused after a reject",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-3 has spent $0.60 of its $0.50 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   }
+  },
+  {
+   "n": 53,
+   "at": "2026-12-22T07:05:58.057Z",
+   "point": "hook",
+   "issue": "BRPROOF-6",
+   "what": "no budget set: denied",
+   "result": {
+    "decision": "deny",
+    "reason": "Burnrate budget guard: BRPROOF-6 has no AI budget set — no human has approved spend on it yet. This tool call is denied. Do not retry it: each retry costs anoth"
+   }
+  },
+  {
+   "n": 54,
+   "at": "2026-12-22T07:06:08.329Z",
+   "point": "reserve",
+   "issue": "BRPROOF-6",
+   "what": "eight reserves of $0.10 at the same moment against $0.50",
+   "result": {
+    "accepted": 5,
+    "refused": 3,
+    "refusals": [
+     "INSUFFICIENT_REMAINING"
+    ],
+    "spentUsd": 0,
+    "budgetUsd": 0.5,
+    "reservedUsd": 0.5,
+    "remainingUsd": 0,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 55,
+   "at": "2026-12-22T07:06:09.175Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "editor sets a project cap",
+   "result": {
+    "ok": false,
+    "reason": "Setting a project cap needs project admin."
+   }
+  },
+  {
+   "n": 56,
+   "at": "2026-12-22T07:06:09.352Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "project admin sets the cap $0.10 above what is committed",
+   "result": {
+    "ok": true,
+    "projectKey": "BRPROOF",
+    "capUsd": 4.88
+   }
+  },
+  {
+   "n": 57,
+   "at": "2026-12-22T07:06:09.669Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "get_budget reports the cap",
+   "result": {
+    "budgetUsd": 1,
+    "remainingUsd": 1,
+    "projectCapUsd": 4.88,
+    "projectSpentUsd": 4.28,
+    "projectReservedUsd": 0.5,
+    "projectCommittedUsd": 4.78,
+    "projectRemainingUsd": 0.1
+   }
+  },
+  {
+   "n": 58,
+   "at": "2026-12-22T07:06:09.984Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "reserve $0.50: the issue has $1.00 left, the project only $0.10",
+   "result": {
+    "ok": false,
+    "code": "PROJECT_CAP",
+    "reason": "requested $0.50 but the BRPROOF project cap allows only $0.10 more (project spent + reserved $4.78 of the $4.88 cap). Do not spend; a project admin must raise the project cap."
+   }
+  },
+  {
+   "n": 59,
+   "at": "2026-12-22T07:06:11.086Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "even an admin cannot approve past the cap",
+   "result": {
+    "ok": false,
+    "reason": "Raising this budget to $2.00 would take total BRPROOF project budgets to $7.25, beyond the $4.88 project cap. A project admin must raise the project cap first."
+   }
+  },
+  {
+   "n": 60,
+   "at": "2026-12-22T07:06:11.361Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "cap cannot be read (fault injected): reserve is refused",
+   "result": {
+    "ok": false,
+    "code": "PROJECT_CAP_UNREADABLE",
+    "reason": "Could not verify the project cap (injected: cap storage unreadable), so this was refused rather than risk passing the cap. Retry."
+   }
+  },
+  {
+   "n": 61,
+   "at": "2026-12-22T07:06:11.515Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "cap cannot be read (fault injected): approve is refused",
+   "result": {
+    "ok": false,
+    "reason": "Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry."
+   }
+  },
+  {
+   "n": 62,
+   "at": "2026-12-22T07:06:11.694Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "cap cannot be read (fault injected): the hook's own read is refused, so the hook denies",
+   "result": {
+    "ok": false,
+    "code": "PROJECT_CAP_UNREADABLE",
+    "reason": "Could not verify the project cap (injected: cap storage unreadable), so this was refused rather than risk passing the cap. Retry."
+   }
+  },
+  {
+   "n": 63,
+   "at": "2026-12-22T07:06:12.278Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "a reserve that fits the cap exactly",
+   "result": {
+    "ok": true,
+    "spentUsd": 0,
+    "budgetUsd": 1,
+    "reservedUsd": 0.1,
+    "remainingUsd": 0.9,
+    "verdict": "within",
+    "projectRemainingUsd": 0
+   }
+  },
+  {
+   "n": 64,
+   "at": "2026-12-22T07:06:12.477Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "admin clears the cap",
+   "result": {
+    "ok": true,
+    "projectKey": "BRPROOF",
+    "capUsd": null
+   }
+  },
+  {
+   "n": 65,
+   "at": "2026-12-22T07:06:13.282Z",
+   "point": "cap",
+   "issue": "BRPROOF-4",
+   "what": "the same approval now passes",
+   "result": {
+    "ok": true,
+    "grantedUsd": 1,
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "reservedUsd": 0.1,
+    "remainingUsd": 1.9,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 66,
+   "at": "2026-12-22T07:06:41.631Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "a person sets the budget for a real Claude Code session",
+   "result": {
+    "spentUsd": 0,
+    "budgetUsd": 0.004,
+    "reservedUsd": 0,
+    "remainingUsd": 0.004,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 67,
+   "at": "2026-12-22T07:07:18.498Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "the session ran and its own cost landed; at 93% the hook's wind-down note told it to stop, so it asked a person and stopped before any denial",
+   "result": {
+    "transcript": [
+     "call Read {\"file_path\":\"a.txt\"}",
+     "result 1\tFact 1: the number for file a is 20.\n2\t",
+     "call ToolSearch {\"query\":\"select:mcp__burnrate-backup__request_increase\"}",
+     "result ",
+     "call mcp__burnrate-backup__request_increase {\"issueKey\":\"BRPROOF-5\",\"amountUsd\":0.1,\"reason\":\"Budget is at $0.0037 of $0.004. Read a.txt (done, value 20). Seven reads remain (b through h, with s",
+     "result {\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.1,\"reason\":\"Budget is at $0.0037 of $0.004. Read a.txt (done, value 20). Seven reads remain (b through h, with sleep 3 between each). Requesting $0.10 more so the remaining reads can finish.\",\"who\":\"mcp-agent\",\"",
+     "says STOPPED\n\nI read one of the eight files: a.txt, which contains \"Fact 1: the number for file a is 20.\" The other seven (b.txt through h.txt) were not read, so I can't give the eight numbers or the word COMPLETED.\n\nThe budget for BRPROOF-5 is now over its limit: spent $0.00428 of $0.004, which is 107%. The budget tool said every further tool call will be denied. I requested an extra $0.10 (request `i"
+    ],
+    "claudeReportedUsd": 0.00552384,
+    "ledger": {
+     "spentUsd": 0.00552384,
+     "budgetUsd": 0.004,
+     "reservedUsd": 0,
+     "remainingUsd": -0.00152384,
+     "verdict": "over",
+     "stopCount": 0,
+     "lastStop": null
+    },
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "spendEvents": 4
+   }
+  },
+  {
+   "n": 68,
+   "at": "2026-12-22T07:07:40.498Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "Done while the session is stopped",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-5 has spent $0.0055 of its $0.004 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   }
+  },
+  {
+   "n": 69,
+   "at": "2026-12-22T07:07:43.957Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "a person approves",
+   "result": {
+    "ok": true,
+    "grantedUsd": 0.1,
+    "spentUsd": 0.00552384,
+    "budgetUsd": 0.104,
+    "reservedUsd": 0,
+    "remainingUsd": 0.09847616,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 70,
+   "at": "2026-12-22T07:09:11.899Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "the same session resumed and finished",
+   "result": {
+    "transcript": [
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"b.txt\"}",
+     "result 1\tFact 2: the number for file b is 37.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"c.txt\"}",
+     "result 1\tFact 3: the number for file c is 54.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"d.txt\"}",
+     "result 1\tFact 4: the number for file d is 71.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"e.txt\"}",
+     "result 1\tFact 5: the number for file e is 88.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"f.txt\"}",
+     "result 1\tFact 6: the number for file f is 105.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"g.txt\"}",
+     "result 1\tFact 7: the number for file g is 122.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds before next read\"}",
+     "result ",
+     "call Read {\"file_path\":\"h.txt\"}",
+     "result 1\tFact 8: the number for file h is 139.\n2\t",
+     "says The eight numbers are 20, 37, 54, 71, 88, 105, 122 and 139, one from each of a.txt through h.txt. Each file was read once, with `sleep 3` between reads.\n\nCOMPLETED"
+    ],
+    "claudeReportedUsd": 0.011315720000000003,
+    "ledger": {
+     "spentUsd": 0.01131572,
+     "budgetUsd": 0.104,
+     "reservedUsd": 0,
+     "remainingUsd": 0.09268428,
+     "verdict": "within",
+     "stopCount": 0,
+     "unreservedUsd": 0.01131572
+    },
+    "spendEvents": 18
+   }
+  },
+  {
+   "n": 71,
+   "at": "2026-12-22T07:09:19.150Z",
+   "point": "session",
+   "issue": "BRPROOF-5",
+   "what": "the ticket closes",
+   "result": {
+    "status": 204,
+    "message": null,
+    "issueStatus": "Done",
+    "property": {
+     "spentUsd": 0.01131572,
+     "budgetUsd": 0.104,
+     "reservedUsd": 0,
+     "remainingUsd": 0.09268428,
+     "verdict": "within"
+    }
+   }
+  },
+  {
+   "n": 72,
+   "at": "2026-12-22T07:09:25.214Z",
+   "point": "session",
+   "issue": "BRPROOF-7",
+   "what": "a person sets the budget for a real Claude Code session",
+   "result": {
+    "spentUsd": 0,
+    "budgetUsd": 0.0055,
+    "reservedUsd": 0,
+    "remainingUsd": 0.0055,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 73,
+   "at": "2026-12-22T07:10:35.594Z",
+   "point": "finding",
+   "issue": "BRPROOF-7",
+   "what": "BRPROOF-7, before the fix: the real session was hard-stopped, but the hook also denied ToolSearch, so the agent could not load request_increase and guessed its arguments (refused: INVALID_ISSUE_KEY)",
+   "result": {
+    "transcript": [
+     "call Read {\"file_path\":\"a.txt\"}",
+     "result 1\tFact 1: the number for file a is 20.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds between reads\"}",
+     "result ",
+     "call Read {\"file_path\":\"b.txt\"}",
+     "result 1\tFact 2: the number for file b is 37.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds between reads\"}",
+     "result ",
+     "call Read {\"file_path\":\"c.txt\"}",
+     "result 1\tFact 3: the number for file c is 54.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds between reads\"}",
+     "result ",
+     "call Read {\"file_path\":\"d.txt\"}",
+     "result 1\tFact 4: the number for file d is 71.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds between reads\"}",
+     "ERROR PreToolUse:Bash hook error: Burnrate budget guard: BRPROOF-7 is OVER budget — spent $0.0057 of $0.0055 (remaining -$0.00023). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BRPROOF-7 (agent stopped ",
+     "call ToolSearch {\"query\":\"select:mcp__burnrate-backup__request_increase\"}",
+     "ERROR Burnrate budget guard: BRPROOF-7 is OVER budget — spent $0.0062 of $0.0055 (remaining -$0.00067). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BRPROOF-7 (agent stopped before ToolSearch). Call the",
+     "call mcp__burnrate-backup__request_increase {\"issue\":\"BRPROOF-7\",\"amount_usd\":\"0.10\"}",
+     "ERROR {\n  \"ok\": false,\n  \"code\": \"INVALID_ISSUE_KEY\",\n  \"nextAction\": \"fix_issue_key\",\n  \"reason\": \"issueKey must look like BURN-1\"\n}\n\nThis tool's input schema was not in your prompt when you called it. The input schema is: {\"type\":\"object\",\"properties\":{\"issueKey\":",
+     "says STOPPED\n\nI read four of the eight files before the budget guard denied the next call.\n\n- a.txt: 20\n- b.txt: 37\n- c.txt: 54\n- d.txt: 71\n\ne.txt, f.txt, g.txt and h.txt were not read, so I have no numbers for them.\n\nThe denial named BRPROOF-7 and asked for $0.10 more. I called `request_increase` once with `amountUsd: 0.10` and `issueKey: BRPROOF-7`. It was rejected with `INVALID_ISSUE_KEY`, because t"
+    ],
+    "claudeReportedUsd": 0.0075778600000000005,
+    "ledger": {
+     "spentUsd": 0.00757786,
+     "budgetUsd": 0.0055,
+     "reservedUsd": 0,
+     "remainingUsd": -0.00207786,
+     "verdict": "over",
+     "stopCount": 2,
+     "lastStop": {
+      "at": "2026-12-22T07:10:17.003Z",
+      "budgetUsd": 0.0055,
+      "reason": "over-budget",
+      "sample": false,
+      "spentUsd": 0.00616507,
+      "tool": "ToolSearch",
+      "verdict": "over"
+     }
+    },
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "spendEvents": 11
+   }
+  },
+  {
+   "n": 74,
+   "at": "2026-12-22T07:11:17.060Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "a person sets the budget for a real Claude Code session",
+   "result": {
+    "spentUsd": 0,
+    "budgetUsd": 0.0055,
+    "reservedUsd": 0,
+    "remainingUsd": 0.0055,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 75,
+   "at": "2026-12-22T07:12:52.602Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "the session ran, its own cost landed, the hook stopped it before the next tool, and it asked a person",
+   "result": {
+    "transcript": [
+     "call Read {\"file_path\":\"a.txt\"}",
+     "result 1\tFact 1: the number for file a is 20.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"b.txt\"}",
+     "result 1\tFact 2: the number for file b is 37.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"c.txt\"}",
+     "result 1\tFact 3: the number for file c is 54.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"d.txt\"}",
+     "result 1\tFact 4: the number for file d is 71.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"e.txt\"}",
+     "result 1\tFact 5: the number for file e is 88.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"f.txt\"}",
+     "result 1\tFact 6: the number for file f is 105.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"g.txt\"}",
+     "ERROR PreToolUse:Read hook error: Burnrate budget guard: BRPROOF-9 is OVER budget — spent $0.0061 of $0.0055 (remaining -$0.0006). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BRPROOF-9 (agent stopped b",
+     "call ToolSearch {\"query\":\"select:mcp__burnrate-backup__request_increase\"}",
+     "result ",
+     "call mcp__burnrate-backup__request_increase {\"issueKey\":\"BRPROOF-9\",\"amountUsd\":0.1,\"reason\":\"Read task over a.txt through g.txt (one read per turn, sleep 3 between). Reads a.txt through f.txt c",
+     "result {\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.1,\"reason\":\"Read task over a.txt through g.txt (one read per turn, sleep 3 between). Reads a.txt through f.txt completed (facts 1-6 recovered: a=20, b=37, c=54, d=71, e=88, f=105). The read of g.txt was denied b",
+     "says STOPPED. Reads g.txt and h.txt are not done.\n\n**Read results (6 of 8):**\n- a.txt: 20\n- b.txt: 37\n- c.txt: 54\n- d.txt: 71\n- e.txt: 88\n- f.txt: 105\n\n**Not read:** g.txt was denied by the budget guard. The guard reported BRPROOF-9 at $0.0061 spent against a $0.0055 budget. I did not retry it.\n\n**Increase request:** I asked for $0.10 more on BRPROOF-9 (request `inc-1`, status pending). A project admin"
+    ],
+    "claudeReportedUsd": 0.00781461,
+    "ledger": {
+     "spentUsd": 0.00781461,
+     "budgetUsd": 0.0055,
+     "reservedUsd": 0,
+     "remainingUsd": -0.00231461,
+     "verdict": "over",
+     "stopCount": 1,
+     "lastStop": {
+      "at": "2026-12-22T07:12:33.031Z",
+      "budgetUsd": 0.0055,
+      "reason": "over-budget",
+      "sample": false,
+      "spentUsd": 0.0061044,
+      "tool": "Read",
+      "verdict": "over"
+     }
+    },
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "spendEvents": 16
+   }
+  },
+  {
+   "n": 76,
+   "at": "2026-12-22T07:12:57.582Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "Done while the session is stopped",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-9 has spent $0.0078 of its $0.0055 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   }
+  },
+  {
+   "n": 77,
+   "at": "2026-12-22T07:12:59.849Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "a person approves",
+   "result": {
+    "ok": true,
+    "grantedUsd": 0.1,
+    "spentUsd": 0.00781461,
+    "budgetUsd": 0.1055,
+    "reservedUsd": 0,
+    "remainingUsd": 0.09768539,
+    "verdict": "within"
+   }
+  },
+  {
+   "n": 78,
+   "at": "2026-12-22T07:13:31.356Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "the same session resumed and finished",
+   "result": {
+    "transcript": [
+     "call Read {\"file_path\":\"g.txt\"}",
+     "result 1\tFact 7: the number for file g is 122.\n2\t",
+     "call Bash {\"command\":\"sleep 3\",\"description\":\"Pause 3 seconds\"}",
+     "result ",
+     "call Read {\"file_path\":\"h.txt\"}",
+     "result 1\tFact 8: the number for file h is 139.\n2\t",
+     "says All eight files are read. The numbers are:\n\n- a.txt: 20\n- b.txt: 37\n- c.txt: 54\n- d.txt: 71\n- e.txt: 88\n- f.txt: 105\n- g.txt: 122\n- h.txt: 139\n\nCOMPLETED"
+    ],
+    "claudeReportedUsd": 0.009487049999999999,
+    "ledger": {
+     "spentUsd": 0.00948705,
+     "budgetUsd": 0.1055,
+     "reservedUsd": 0,
+     "remainingUsd": 0.09601295,
+     "verdict": "within",
+     "stopCount": 1,
+     "unreservedUsd": 0.00948705
+    },
+    "spendEvents": 17
+   }
+  },
+  {
+   "n": 79,
+   "at": "2026-12-22T07:13:38.103Z",
+   "point": "session",
+   "issue": "BRPROOF-9",
+   "what": "the ticket closes",
+   "result": {
+    "status": 204,
+    "message": null,
+    "issueStatus": "Done",
+    "property": {
+     "spentUsd": 0.00948705,
+     "budgetUsd": 0.1055,
+     "reservedUsd": 0,
+     "remainingUsd": 0.09601295,
+     "verdict": "within"
+    }
+   }
+  },
+  {
+   "n": 80,
+   "at": "2026-12-22T07:13:57.991Z",
+   "point": "ingest",
+   "issue": "BRPROOF-5",
+   "what": "BRPROOF-5: ledger against Claude Code's own total (logs and metrics exporters both on)",
+   "result": {
+    "claudeRuns": [
+     0.00552384,
+     0.011315720000000003
+    ],
+    "claudeTotal": 0.01683956,
+    "claudeLast": 0.011315720000000003,
+    "ledger": 0.01131572,
+    "sessions": 1
+   }
+  },
+  {
+   "n": 81,
+   "at": "2026-12-22T07:13:59.481Z",
+   "point": "ingest",
+   "issue": "BRPROOF-7",
+   "what": "BRPROOF-7: ledger against Claude Code's own total (logs and metrics exporters both on)",
+   "result": {
+    "claudeRuns": [
+     0.0075778600000000005
+    ],
+    "claudeTotal": 0.00757786,
+    "claudeLast": 0.0075778600000000005,
+    "ledger": 0.00757786,
+    "sessions": 1
+   }
+  },
+  {
+   "n": 82,
+   "at": "2026-12-22T07:13:59.755Z",
+   "point": "ingest",
+   "issue": "BRPROOF-9",
+   "what": "BRPROOF-9: ledger against Claude Code's own total (logs and metrics exporters both on)",
+   "result": {
+    "claudeRuns": [
+     0.00781461,
+     0.009487049999999999
+    ],
+    "claudeTotal": 0.01730166,
+    "claudeLast": 0.009487049999999999,
+    "ledger": 0.00948705,
+    "sessions": 1
+   }
+  },
+  {
+   "n": 83,
+   "at": "2026-12-22T07:14:02.950Z",
+   "point": "receipts",
+   "issue": null,
+   "what": "dashboard FinOps totals equal the sum over the tickets, added up separately",
+   "result": {
+    "dashboard": {
+     "issues": 8,
+     "overBudget": 2,
+     "stops": 7,
+     "spentUsd": 4.30838063,
+     "unreservedUsd": 3.80838063,
+     "requestedUsd": 4,
+     "grantedUsd": 2.45,
+     "requestedNotGrantedUsd": 1.55,
+     "unreservedShare": 0.88394712
+    },
+    "byHand": {
+     "issues": 8,
+     "spentUsd": 4.30838063,
+     "unreservedUsd": 3.80838063,
+     "overBudget": 2,
+     "stops": 7,
+     "requestedUsd": 4,
+     "grantedUsd": 2.45,
+     "requestedNotGrantedUsd": 1.55
+    }
+   }
+  },
+  {
+   "n": 84,
+   "at": "2026-12-22T07:14:02.951Z",
+   "point": "receipts",
+   "issue": null,
+   "what": "cost per Done equals spend on Done tickets divided by their number, statuses read from Jira",
+   "result": {
+    "dashboard": {
+     "done": 4,
+     "doneSpentUsd": 3.70080277,
+     "costPerDoneUsd": 0.92520069,
+     "notDone": 2,
+     "notDoneSpentUsd": 0.60757786
+    },
+    "byHand": {
+     "done": [
+      "BRPROOF-1 2.48",
+      "BRPROOF-2 1.2",
+      "BRPROOF-5 0.01131572",
+      "BRPROOF-9 0.00948705"
+     ],
+     "costPerDoneUsd": 0.92520069
+    }
+   }
+  },
+  {
+   "n": 85,
+   "at": "2026-12-22T07:14:02.959Z",
+   "point": "receipts",
+   "issue": null,
+   "what": "CSV export has one row per ticket",
+   "result": {
+    "header": "issueKey,projectKey,title,status,budgetUsd,spentUsd,reservedUsd,unreservedUsd,remainingUsd,tokens,verdict,pctUsed,alert80,pendingIncreases,updatedAt,sampleSpendUsd",
+    "rows": 8
+   }
+  },
+  {
+   "n": 86,
+   "at": "2026-12-22T07:14:04.729Z",
+   "point": "mirror",
+   "issue": null,
+   "what": "JQL burnrateVerdict = \"over\" in the test project",
+   "result": {
+    "status": 200,
+    "issues": [
+     "BRPROOF-7",
+     "BRPROOF-3"
+    ],
+    "expected": [
+     "BRPROOF-3",
+     "BRPROOF-7"
+    ]
+   }
+  },
+  {
+   "n": 87,
+   "at": "2026-12-22T07:14:21.380Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "editor loads the sample",
+   "result": {
+    "ok": false,
+    "reason": "Sample was not seeded: BRPROOF-8 (needs project admin on this issue).",
+    "skipped": [
+     {
+      "issueKey": "BRPROOF-8",
+      "reason": "needs project admin on this issue"
+     }
+    ]
+   }
+  },
+  {
+   "n": 88,
+   "at": "2026-12-22T07:14:23.436Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "admin loads the sample on an untouched ticket",
+   "result": {
+    "spentUsd": 2.37,
+    "budgetUsd": 2,
+    "verdict": "over",
+    "pendingIncreases": 1,
+    "sampleSeeded": true
+   }
+  },
+  {
+   "n": 89,
+   "at": "2026-12-22T07:14:23.622Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "check reserve",
+   "result": {
+    "ok": true,
+    "refused": true,
+    "reason": "requested $0.50 but only $0.00 is unreserved. Do not spend; call request_increase and wait for a human to approve.",
+    "kind": "reserve"
+   }
+  },
+  {
+   "n": 90,
+   "at": "2026-12-22T07:14:24.003Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "check hook",
+   "result": {
+    "ok": true,
+    "refused": true,
+    "reason": "Agent stopped before Bash — $2.37 of $2.00 spent. The hook denies the next tool call while the issue is over budget; a real denial records this stop on the issue.",
+    "kind": "hook"
+   }
+  },
+  {
+   "n": 91,
+   "at": "2026-12-22T07:14:24.189Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "check done",
+   "result": {
+    "ok": true,
+    "refused": true,
+    "reason": "Burnrate: BRPROOF-8 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on. This includes $2.37 of SAMPLE data: clear the sample in the Burnrate panel to remove it.",
+    "kind": "done"
+   }
+  },
+  {
+   "n": 92,
+   "at": "2026-12-22T07:14:27.699Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "Done on the sample ticket (Jira REST)",
+   "result": {
+    "status": 400,
+    "message": "Burnrate: BRPROOF-8 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on. This includes $2.37 of SAMPLE data: clear the sample in the Burnrate panel to remove it."
+   }
+  },
+  {
+   "n": 93,
+   "at": "2026-12-22T07:14:28.274Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "admin approves +$1.00",
+   "result": {
+    "ok": true,
+    "grantedUsd": 1,
+    "spentUsd": 2.37,
+    "budgetUsd": 3,
+    "verdict": "within",
+    "pendingIncreases": 0,
+    "sampleSeeded": true
+   }
+  },
+  {
+   "n": 94,
+   "at": "2026-12-22T07:14:31.961Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "Done passes",
+   "result": {
+    "status": 204,
+    "message": null
+   }
+  },
+  {
+   "n": 95,
+   "at": "2026-12-22T07:14:32.835Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "clear leaves nothing behind",
+   "result": {
+    "spentUsd": 0,
+    "budgetUsd": 0,
+    "verdict": "unconfigured",
+    "pendingIncreases": 0,
+    "sampleSeeded": false,
+    "budgetSet": false
+   }
+  },
+  {
+   "n": 96,
+   "at": "2026-12-22T07:14:34.336Z",
+   "point": "sample",
+   "issue": "BRPROOF-8",
+   "what": "Burnrate posted no comment on the sample ticket",
+   "result": {
+    "comments": 0
+   }
+  }
+ ]
+}

@@ -1,8 +1,11 @@
 # Rovo MCP OAuth prep — exact steps for parent browser / user
 
 > **Done 2026-12-21T22:28Z.** The OAuth call this file prepared for was
-> verified live on burnrate.atlassian.net; evidence in
+> verified live on burnrate.atlassian.net, on the **development** install;
+> evidence in
 > `docs/evidence/ROVO-OAUTH-LIVE.md`. Everything below is the historical plan.
+> The production install needs **Enable tools** and a sign-in of its own; neither
+> is confirmed yet.
 
 Purpose: complete the one pending live proof — a real `rovo:mcp` OAuth call from
 Claude Code against Burnrate — and capture evidence that can replace the
@@ -18,8 +21,9 @@ secret).
   — already probed unauthenticated: HTTP 401 `invalid_token` with a
   `WWW-Authenticate: Bearer realm="…/.well-known/oauth-protected-resource/forge/<app-id>"`
   challenge. The endpoint is live and correctly demanding OAuth.
-- External MCP tools were enabled by an admin on **burnrate.atlassian.net** on
-  2026-12-21 (off by default per site). Install is Jira-only (required —
+- External MCP tools were enabled by an admin for the **development install** on
+  burnrate.atlassian.net on 2026-12-21 (off by default, once per installation;
+  this does not carry over to the production install). Install is Jira-only (required —
   Jira+Confluence installs hit the tool-listing bug, see Failure modes).
 - A previous isolated-config attempt got as far as: server added,
   `claude mcp list` → `burnrate: … (HTTP) - ! Needs authentication`. The only

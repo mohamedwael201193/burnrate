@@ -1,5 +1,11 @@
 # Burnrate production proof via API/CLI — 2026-12-22T02:04–02:08Z
 
+> **Newer state, 06:57Z:** BURN-1 now reads $2.37 of $2.00, verdict over, Jira refuses
+> its Done, and the `over` query returns it. See
+> [`PRODUCTION-DEPLOY.md`](PRODUCTION-DEPLOY.md). A Jira admin who can see the project
+> can now approve its request, so the "gain Administer Projects" step below is no
+> longer needed.
+
 No browser, no secrets in this file. Jira REST calls used the owner's Atlassian
 API token (basic auth) against burnrate.atlassian.net; Forge state came from the
 Forge CLI (`whoami`, `install list`, `environments list`, `variables list`,
