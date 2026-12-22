@@ -59,7 +59,7 @@ JUDGE PATH PASS — 16/16 steps: reserve -> measure -> hook deny + stop record -
 Then `npm test`: 198/198, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).
 
 > [!NOTE]
-> **How late is the stop? Measured, not promised.** Cost arrives after each request, so a ticket can pass its budget. We gave a real agent the same 14-file refactor on five budgets. On $0.20 to $0.40 it ended [$0.03 to $0.13 over](docs/evidence/BILLING-SESSION.md): once its next command was denied, once it wound down at 80% and asked, and **twice it finished the job in a few large requests before the hook could see the cost**. Done was refused all four times. On test budgets under one cent, sessions ended at 1.2× to 3.05× their limit; `npm run replay` recomputes the 3.05×. [Try to break it](#try-to-break-it) lists what gets past us.
+> **How late is the stop? Measured, not promised.** Cost arrives after each request, so a ticket can pass its budget. We gave a real agent the same 14-file refactor on five budgets. On $0.20 to $0.40 it ended [$0.03 to $0.13 over](docs/evidence/BILLING-SESSION.md): once its next command was denied, once it wound down at 80% and asked, and **twice it finished the job in a few large requests before the hook could see the cost**. Done was refused all four times. On test budgets under one cent, sessions ended at 1.2× to 3.05× their limit; `npm run replay` recomputes the 3.05×. The project's notes changed by a line or two between runs, and the $0.40 run was asked for one file per step, which is why it was caught in time. [Try to break it](#try-to-break-it) lists what gets past us.
 
 **See it** &nbsp; [How it works](#how-it-works) · [Tour of the product](#tour-of-the-product) · [Live run](#live-run-passed-and-refused) · [Proof](#proof)<br>
 **Trust it** &nbsp; [Trust model](#trust-model) · [What it cannot do](#what-burnrate-cannot-do) · [Try to break it](#try-to-break-it) · [What is real, what is test](#what-is-real-what-is-test) · [Limitations](#limitations)<br>
@@ -100,7 +100,7 @@ sequenceDiagram
     Forge-->>Jira: refuse while spent >= budget
 ```
 
-<sub>Exact-budget rule everywhere: spent at budget is exhausted — verdict, hook and Done validator never disagree. Reservations are advisory; the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
+<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, not Done. Reservations are advisory; the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
 
 ## Tour of the product
 
@@ -162,7 +162,7 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 | 5 | **Local harness** | **A real agent on a 14-file refactor, the whole chain.** Budget $0.40: it reserved $0.30, its cost landed, at 80% it was told to wrap up and asked for +$0.15, Done was refused at $0.4256, a scripted click approved, and the same session finished with 21 of 21 tests and Done allowed. On $0.35 its next command was denied. The ledger equals Claude Code's own total in all five runs. The budget tools ran over the backup endpoint, not Atlassian MCP | `docs/evidence/BILLING-SESSION.md`, `docs/evidence/CODING-SESSION.md` |
 | 6 | Local | Rogue-agent drill: 4/4 break-out attempts refused with named reasons; human-approval control passed | `scripts/rogue-agent-drill.mjs`, in `npm test` |
 | 7 | Production | Deployed (v2.23.0), fresh uninstall + reinstall verified on a clean demo site (v2.11.0); Done gate attached in production and verified 2026-12-22 | `docs/evidence/README.md` |
-| 8 | Development | **Every control on live Forge**, 2026-12-22: 96 captured checks and three real Claude Code sessions, on development version 2.7.0, which was removed afterwards. One wound down at the 80% note, two were denied at the limit. Two were approved and finished, and Done then passed. The people and their permission answers were scripted | `docs/evidence/FOUNDATION-LIVE.md` |
+| 8 | Development | **The controls on live Forge**, 2026-12-22: 96 captured checks and three real Claude Code sessions, on development version 2.7.0, which was removed afterwards. One wound down at the 80% note, two were denied at the limit. Two were approved and finished, and Done then passed. The people and their permission answers were scripted | `docs/evidence/FOUNDATION-LIVE.md` |
 | 9 | Production | **Jira refused Done**: BURN-1 at $2.37 of $2.00, sample data (2026-12-22T06:56:47Z, again on every version since, last 10:47:52Z on v2.23.0); `burnrateVerdict = "over"` returned BURN-1 only. The $2.00 is the app's own sample budget: until v2.20.0 an early script's $5.00 stood there, which nobody had set | `docs/evidence/PRODUCTION-DEPLOY.md` |
 
 **Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
@@ -281,7 +281,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 | No approve tool for agents | Read the tool list | `manifest.yml` `rovo:mcp`, `src/mcp.js` |
 | Done refused over budget | Production, 2026-12-22, sample data: `docs/evidence/PRODUCTION-DEPLOY.md` | `src/resolvers.js` `validate` |
 | `rovo:mcp` OAuth tool calls incl. a refused reserve | Live capture | `docs/evidence/ROVO-OAUTH-LIVE.md` |
-| Rogue agent cannot break out | `node scripts/rogue-agent-drill.mjs` | 4/4 refused, in `npm test` |
+| Four break-out attempts by a rogue agent are refused | `node scripts/rogue-agent-drill.mjs` | 4/4 refused, in `npm test` |
 | Cheapest unblock pricing, under-sized ask detection | `npm test` | `src/unblock.js` |
 | Fail-closed secret, permissions, browse filtering | `npm test` | `src/ingest.js`, `src/resolvers.js` |
 
@@ -393,7 +393,7 @@ The hook tightens in steps, so an agent can land its work before the wall:
 
 The 80% step counts money spent, not money reserved, so an agent that reserves its whole budget up front is not penalised.
 
-Budget numbers update on the telemetry export interval (60 s default; `OTEL_METRIC_EXPORT_INTERVAL` to change). One issue key per session (`burnrate.issue` or `jira.issue`).
+Cost arrives with Claude Code's log export, every 5 seconds by default (`OTEL_LOGS_EXPORT_INTERVAL` to change). The slower metrics export (60 s) is only the fallback. One issue key per session (`burnrate.issue` or `jira.issue`).
 
 ## Run it yourself
 

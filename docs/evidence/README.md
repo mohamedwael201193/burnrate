@@ -20,7 +20,7 @@ site. The live site is burnrate.atlassian.net; production v2.23.0 was deployed 2
 
 | Claim | Artifact | What it shows, exactly |
 | --- | --- | --- |
-| Every control works on live Forge: secret, five tools, reserve, ingest, hook, Done gate, approve/partial/reject, project cap, receipts, sample | [`docs/evidence/FOUNDATION-LIVE.md`](FOUNDATION-LIVE.md), [`foundation-live.json`](foundation-live.json) | 07:03–07:15Z, 96 entries. Real: Forge runtime and storage, webtriggers, Jira moves, properties, comments, JQL. Scripted: the people, their permission answers, and the cost on every ticket but three. |
+| The controls work on live Forge: secret, five tools, reserve, ingest, hook, Done gate, approve/partial/reject, project cap, receipts, sample | [`docs/evidence/FOUNDATION-LIVE.md`](FOUNDATION-LIVE.md), [`foundation-live.json`](foundation-live.json) | 07:03–07:15Z, 96 entries. Real: Forge runtime and storage, webtriggers, Jira moves, properties, comments, JQL. Scripted: the people, their permission answers, and the cost on every ticket but three. |
 | A real Claude Code session stopped mid-work, approved, resumed, finished, Done | same files, BRPROOF-9 (and BRPROOF-5, which stopped at the 93% warning) | Denied at $0.0061 of $0.0055, asked for +$0.10, Done refused, approved by a scripted person, same session finished all eight files, Done passed. Ledger equals Claude Code's own total. |
 
 ## Captured locally (not Forge, not live Jira)

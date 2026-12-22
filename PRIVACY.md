@@ -4,7 +4,7 @@ Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Las
 
 ## In short
 
-Burnrate+ keeps an AI budget per Jira issue. It runs on Atlassian Forge and stores its data in Atlassian's own app storage. It has no server of its own, sends nothing to third parties, and sells or shares nothing.
+Burnrate+ keeps an AI budget per Jira issue. It runs on Atlassian Forge and stores its data in Atlassian's own app storage. It has no server of its own, makes no outbound requests to third parties, and sells nothing. It answers the agents you connect with that issue's budget, spend and requests.
 
 ## What the app stores
 

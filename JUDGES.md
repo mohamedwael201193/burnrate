@@ -57,7 +57,7 @@ Two installs, never mixed. Production is what you install.
 
 Production is v2.23.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 198/198, `npm run judge` 16/16.
 
-**The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
+**The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
 The production refusal is on sample data with the sample's $2.00 budget. Until v2.20.0 that ticket carried a $5.00 budget from an early script, which nobody had set.
 

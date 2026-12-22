@@ -1,4 +1,4 @@
-# Every control, run once on live Forge (2026-12-22, 07:03 to 07:15 UTC)
+# The controls, run once on live Forge (2026-12-22, 07:03 to 07:15 UTC)
 
 **Where:** the Forge **development** environment (app v2.7.0) on a demo Jira site, in a temporary project, BRPROOF. This is live Forge and live Jira. It is **not** the production install.
 

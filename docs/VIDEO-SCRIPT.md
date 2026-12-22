@@ -14,7 +14,7 @@ Every filmed scene names its source on screen. In short:
 
 No run has joined all of these in one go. The film does not say it did.
 
-The opening and the scene at 1:29 are the $0.35 run. Everything from 0:23 to 1:29 is the $0.40 run. Both are in [`evidence/BILLING-SESSION.md`](evidence/BILLING-SESSION.md).
+The opening and the scene at 1:29 are the $0.35 run. Everything from 0:23 to 1:29 is the $0.40 run. The $0.40 run was asked for one file per step, which is why it was caught in time; two other runs finished their work before the hook saw the cost. All are in [`evidence/BILLING-SESSION.md`](evidence/BILLING-SESSION.md).
 
 ## Scene by scene
 
@@ -24,7 +24,7 @@ The opening and the scene at 1:29 are the $0.35 run. Everything from 0:23 to 1:2
 | 0:06 | The problem, with the cost figure and its source | Teams now hand Jira tickets to coding agents. Anthropic puts the average cost at about thirteen dollars per developer, per active day. But nothing on the ticket shows what the work cost, and nobody on the ticket can say stop. Burnrate Plus gives the ticket a budget, and enforces it. |
 | 0:23 | The ticket, and a $0.40 budget typed into the panel | Here is one whole ticket, with a real agent and its real cost. The job is a refactor, fourteen files long. A person sets the limit. Forty cents. |
 | 0:33 | The setup line and its check | One line connects a project folder, and says whether the next tool call would run. |
-| 0:40 | The agent works, file by file. Blue ticks, then yellow | The agent reserves money before it works. Those are the blue ticks. Then it goes file by file, and the real price of each request turns the ticks yellow. |
+| 0:40 | The agent works, file by file. Blue ticks, then yellow | The agent reserves money before it works. Those are the blue ticks. Then it goes file by file, as it was asked to, and the real price of each request turns the ticks yellow. |
 | 0:52 | The 80% note, then the request with its reason | At eighty percent, it is told to wrap up. It finishes its step, reports twelve of fourteen files done, and asks for fifteen cents more. It has no tool to approve. |
 | 1:02 | The last cost lands. Both checks turn red | Its last requests land, just under three cents over. From here, its next tool call would be denied, and Done is refused. |
 | 1:10 | Approve is clicked. The receipt prints | Only a person can approve more. One click moves the limit, and prints a receipt. |

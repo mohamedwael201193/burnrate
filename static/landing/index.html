@@ -378,7 +378,7 @@ a { color: inherit; }
     <h2 id="judge-title">Judging? Start with the sample: $2.37 of $2.00, 119%</h2>
     <div><b>In your browser, no account</b><p><a href="https://burnrate-mirror.vercel.app">Play the demo</a>: the agent is stopped, Done is refused, you approve, the ticket closes. The app's own screens and rules on sample data, not live Jira.</p></div>
     <div><b>In Jira, no terminal</b><p>As project admin, open an untouched issue, click Load sample in the Burnrate panel. Three checks run and refuse. Approve, and they pass.</p></div>
-    <div><b>With your own Claude Code</b><p>In the Setup tab, copy one command into a project folder. Your agent's cost lands on the ticket, and it is stopped at the limit.</p></div>
+    <div><b>With your own Claude Code</b><p>In the Setup tab, copy one command into a project folder. Your agent's cost lands on the ticket, and once that passes the budget its next tool call is denied.</p></div>
   </div>
 </section>
 
@@ -568,7 +568,7 @@ a { color: inherit; }
       <li><span class="st">Live, development</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets</a>. Backend tests: 198 of 198 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets</a>. Two runs finished before the hook saw their cost; Done was still refused. Backend tests: 198 of 198 pass.</p>
   </div>
 </section>
 
