@@ -58,6 +58,7 @@ test('over budget denies, with the numbers and the request-increase instruction'
   const d = await decide({ input: input(), env: ENV, fetchImpl });
   assert.equal(d.action, 'deny');
   assert.match(d.reason, /BURN-3 is OVER budget/);
+  assert.match(d.reason, /last requests are still being billed, so ask for enough to cover them/);
   assert.match(d.reason, /\$5\.63 of \$5\.00/);
   assert.match(d.reason, /request-increase/);
   assert.match(d.reason, /only a person can approve/);

@@ -173,8 +173,8 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
 
 const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
-  Promise.resolve().then(() => setup(parseArgs(process.argv.slice(2)))).then((code) => { process.exitCode = code; }, (e) => {
+  Promise.resolve().then(() => setup(parseArgs(process.argv.slice(2)))).then((code) => process.exit(code), (e) => { // exit at once: a stalled connection would keep the terminal waiting
     console.error(`Burnrate setup: ${e?.message || e}.`);
-    process.exitCode = 1;
+    process.exit(1);
   });
 }

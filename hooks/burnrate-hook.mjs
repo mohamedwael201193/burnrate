@@ -319,8 +319,10 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         + (stopRecorded
           ? `This stop was recorded on ${issue} (agent stopped before ${input.tool_name || 'this tool call'}). `
           : 'This stop could not be recorded on the issue; the denial stands. ')
-        + `Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason to ask a human for a budget, then stop and wait: `
-        + 'only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch "select:<full tool name>".',
+        + `Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason to ask a human for a budget, then stop and wait. `
+        // Seen in a real run: $0.098 of a $0.15 approval was gone before work resumed, on requests already sent.
+        + 'Your last requests are still being billed, so ask for enough to cover them and the work that is left. '
+        + 'Remember: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch "select:<full tool name>".',
     };
   }
 
