@@ -16,7 +16,7 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
   <a href="https://burnrate.atlassian.net"><img src="https://img.shields.io/badge/JIRA-burnrate.atlassian.net-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Jira site"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira_only-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge, Jira only">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-196%2F196-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="196 of 196 tests">
+  <img src="https://img.shields.io/badge/TESTS-197%2F197-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="197 of 197 tests">
   <img src="https://img.shields.io/badge/LICENSE-MIT-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="MIT license">
 </p>
 
@@ -56,7 +56,7 @@ PASS     Done gate (within budget) — workflow validator let Done through at $2
 JUDGE PATH PASS — 16/16 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 ```
 
-Then `npm test`: 196/196, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).
+Then `npm test`: 197/197, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).
 
 > [!NOTE]
 > **How late is the stop? Measured, not promised.** In the session we recorded on the local harness (real Claude Code cost), request 3 crossed a $0.0012 budget and the hook denied the next tool call. Five more requests landed while the agent took the denial, asked for more and signed off, so it halted at $0.0037, **3.05× a deliberately tiny budget**. Three sessions on live Forge (development) halted at [1.38× to 1.42×](docs/evidence/FOUNDATION-LIVE.md). `npm run replay` recomputes the first, and [Try to break it](#try-to-break-it) lists what gets past us.
@@ -260,7 +260,7 @@ Local harness, from `docs/evidence/local-recording.json` and `hook-session.json`
 | Forge app on burnrate.atlassian.net; Done refusal and JQL on the production install; `rovo:mcp` OAuth, hook stops, approvals and whole sessions on the development install | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
 | Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in this README: local harness, production code, Jira edges faked, banner says so |
 | Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | The people and their permission answers in the 22 December development run: scripted, labelled |
-| 196/196 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
+| 197/197 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
 
 ### Not proven live
 `rovo:mcp` sign-in, agent cost and a recorded stop on the **production** install: an admin has to press **Enable tools** and generate the install secret there first. The Rovo agent. Dashboard hiding a project the viewer cannot see (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
@@ -270,7 +270,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 
 ## Proof
 
-<p align="center"><img src="docs/readme/proof.png" alt="Live proof card. Development install: three real Claude Code sessions halted, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 196 of 196 local tests" width="100%"></p>
+<p align="center"><img src="docs/readme/proof.png" alt="Live proof card. Development install: three real Claude Code sessions halted, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 197 of 197 local tests" width="100%"></p>
 
 | Claim | How to verify | Source |
 |---|---|---|
@@ -400,7 +400,7 @@ Budget numbers update on the telemetry export interval (60 s default; `OTEL_METR
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 196 unit + captured-payload tests, incl. rogue drill | no |
+| `npm test` | 197 unit + captured-payload tests, incl. rogue drill | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |
 | `npm run harness` | Local server running the same handlers (dev only, needs `build:shim`) | no |
@@ -447,7 +447,7 @@ flowchart LR
 - `hooks/burnrate-hook.mjs` — the stop · `hooks/burnrate-setup.mjs` — connects a project folder in one command
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI panel, dashboard, landing, identity
-- `test/` — 196 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 197 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Judging criteria map
 
@@ -455,7 +455,7 @@ Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** 
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 196/196 · [Architecture](#architecture) |
+| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 197/197 · [Architecture](#architecture) |
 | Design | [Tour](#tour-of-the-product) · [live landing](https://burnrate-james32135s-projects.vercel.app) · one meter across panel, dashboard, landing |
 | Potential impact | [The problem](#the-problem) · cheapest unblock · project cap + 80% alert · unreserved-spend flagging |
 | Innovation | Hook stops the agent before its next tool; no approve tool exists; Done refused on measured spend |

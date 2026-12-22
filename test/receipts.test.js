@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { emptyLedger, summary, applyPoints, seedSampleLedger, requestIncrease, approveIncrease, recordStop, receiptTotals, outcomeTotals } from '../src/budget.js';
+import { emptyLedger, summary, applyPoints, clearSampleLedger, seedSampleLedger, requestIncrease, approveIncrease, recordStop, receiptTotals, outcomeTotals } from '../src/budget.js';
 import { getDashboard } from '../src/resolvers.js';
 
 const point = (costUsd, requestId = 'r1') => ({ source: 'logs', sessionId: 's1', requestId, costUsd, tokens: 1 });
@@ -26,7 +26,23 @@ test('receiptTotals keeps SAMPLE apart from real and counts what was requested, 
   approveIncrease(real, 'inc-1', 'acct-human', 0.75);
   const t = receiptTotals([sample, real]);
   assert.deepEqual(t.real, { issues: 1, overBudget: 0, stops: 1, spentUsd: 1.5, unreservedUsd: 1.5, requestedUsd: 2, grantedUsd: 0.75, requestedNotGrantedUsd: 1.25, unreservedShare: 1 });
-  assert.deepEqual(t.sample, { issues: 1, overBudget: 1, stops: 1, spentUsd: 2.37, unreservedUsd: 2.37, requestedUsd: 1, grantedUsd: 0, requestedNotGrantedUsd: 1, unreservedShare: 1 });
+  assert.deepEqual(t.sample, { issues: 1, overBudget: 1, stops: 1, spentUsd: 2.37, unreservedUsd: 1.87, requestedUsd: 1, grantedUsd: 0, requestedNotGrantedUsd: 1, unreservedShare: 0.78902954 });
+});
+
+test('sample: the agent reserves first, money past the hold is unreserved, and times run up to the moment it is loaded', () => {
+  const at = '2026-12-22T12:00:00.000Z';
+  for (const [plan, unreserved] of [[0, 1.87], [1, 0], [2, 0]]) {
+    const l = emptyLedger('BURN-1');
+    seedSampleLedger(l, plan, 'admin-1', at);
+    const times = l.events.map((e) => Date.parse(e.at));
+    assert.deepEqual(times, [...times].sort((a, b) => a - b));
+    assert.ok(times.at(-1) <= Date.parse(at) && times[0] === Date.parse(at) - 41 * 60000);
+    assert.deepEqual(l.events.slice(0, 3).map((e) => e.kind), ['budget', 'reserve', 'spend']);
+    assert.ok(l.events.every((e) => e.sample === true || e.who === 'sample-agent'));
+    assert.equal(l.unreservedUsd, unreserved);
+    clearSampleLedger(l, 'admin-1', at);
+    assert.deepEqual([l.spentUsd, l.unreservedUsd, l.tokens, l.budgetSet, l.events.map((e) => e.kind)], [0, 0, 0, false, ['sample-clear']]);
+  }
 });
 
 test('receiptTotals: real spend on a seeded issue is counted as real money', () => {

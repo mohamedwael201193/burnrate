@@ -935,10 +935,13 @@ export const ledgersToCsv = exportCsv;
 // pre-seed budget, so seed -> try the refusals -> approve -> clear/reset is
 // a reversible loop on real issues.
 export const SAMPLE_PLAN = [
-  { role: 'over budget, increase pending', budgetUsd: 2, costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.44], increaseUsd: 1 },
-  { role: 'within budget', budgetUsd: 5, costsUsd: [0.24, 0.31, 0.28, 0.42, 0.35, 0.24], increaseUsd: 0 },
-  { role: 'within budget', budgetUsd: 1, costsUsd: [0.18, 0.22, 0.22], increaseUsd: 0 },
+  { role: 'over budget, increase pending', budgetUsd: 2, reserveUsd: 0.5, costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.44], increaseUsd: 1 },
+  { role: 'within budget', budgetUsd: 5, reserveUsd: 2, costsUsd: [0.24, 0.31, 0.28, 0.42, 0.35, 0.24], increaseUsd: 0 },
+  { role: 'within budget', budgetUsd: 1, reserveUsd: 0.75, costsUsd: [0.18, 0.22, 0.22], increaseUsd: 0 },
 ];
+// The story takes about 40 minutes and ends when it is loaded: minutes before that moment.
+const SAMPLE_START_MIN = 41;
+const SAMPLE_STEP_MIN = 6;
 export const SAMPLE_MODEL = 'claude-haiku-5-5 (SAMPLE)';
 const sampleTokens = (costUsd) => Math.round(costUsd * (18000 + 6500 + 260000 + 42000));
 
@@ -964,24 +967,32 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
   };
   l.budgetUsd = plan.budgetUsd;
   l.budgetSet = true;
-  pushEvent(l, { at, kind: 'budget', who: actor, amountUsd: plan.budgetUsd, sample: true });
+  const ago = (min) => new Date(Date.parse(at) - min * 60000).toISOString();
+  pushEvent(l, { at: ago(SAMPLE_START_MIN), kind: 'budget', who: actor, amountUsd: plan.budgetUsd, sample: true });
+  pushEvent(l, { at: ago(SAMPLE_START_MIN - 2), kind: 'reserve', who: SAMPLE_AGENT, amountUsd: plan.reserveUsd, sample: true });
+  let held = plan.reserveUsd;
+  let sampleUnreserved = 0;
   const sessionId = `sample-session-${String(l.issueKey).toLowerCase()}`;
   let spent = l.spentUsd || 0;
   plan.costsUsd.forEach((costUsd, i) => {
     spent = round(spent + costUsd);
     const tokens = sampleTokens(costUsd);
+    const unreservedUsd = Math.max(0, round(costUsd - held));
+    held = Math.max(0, round(held - costUsd));
+    sampleUnreserved = round(sampleUnreserved + unreservedUsd);
     l.tokens = (l.tokens || 0) + tokens;
     pushEvent(l, {
-      at, kind: 'spend', requestId: `sample-${String(l.issueKey).toLowerCase()}-req-${i + 1}`,
+      at: ago(SAMPLE_START_MIN - 5 - i * SAMPLE_STEP_MIN), kind: 'spend', requestId: `sample-${String(l.issueKey).toLowerCase()}-req-${i + 1}`,
       sessionId, model: SAMPLE_MODEL, sample: true, deltaUsd: costUsd,
-      unreservedUsd: costUsd, unreserved: true, deltaTokens: tokens, spentUsd: spent,
+      unreservedUsd, unreserved: unreservedUsd > 0, deltaTokens: tokens, spentUsd: spent,
     });
     l.reqSeen = [...(l.reqSeen || []), dedupeKey(`sample-${String(l.issueKey).toLowerCase()}-req-${i + 1}`)].slice(-MAX_REQ);
   });
+  if (held > 0) pushEvent(l, { at: ago(2), kind: 'release', who: SAMPLE_AGENT, amountUsd: held, sample: true });
   l.spentUsd = spent;
   const sampleTotal = round(plan.costsUsd.reduce((a, b) => a + b, 0));
   l.sampleSpendUsd = round((l.sampleSpendUsd || 0) + sampleTotal);
-  l.unreservedUsd = round((l.unreservedUsd || 0) + sampleTotal);
+  l.unreservedUsd = round((l.unreservedUsd || 0) + sampleUnreserved);
   const sess = (l.sessions[sessionId] = l.sessions[sessionId] || { costUsd: 0, tokens: 0, model: SAMPLE_MODEL, at, src: 'logs' });
   sess.costUsd = round(sess.costUsd + sampleTotal);
   sess.tokens += plan.costsUsd.reduce((n, c) => n + sampleTokens(c), 0);
@@ -990,9 +1001,7 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
   let request = null;
   if (plan.increaseUsd > 0) {
     const out = requestIncrease(l, plan.increaseUsd,
-      `[SAMPLE] Seeded demo data: this issue is ${fmtUsd(l.spentUsd)} spent against a ${fmtUsd(l.budgetUsd)} budget `
-      + `and the agent is asking for ${fmtUsd(plan.increaseUsd)} more. Approve it in the panel to see Done unblock, `
-      + 'or clear the sample — this is sample data, not real spend.',
+      `[SAMPLE] 12 of 14 files are migrated and 2 tests still fail. About ${fmtUsd(plan.increaseUsd)} more should finish it.`,
       SAMPLE_AGENT, { identityVerified: false, at });
     if (out.ok) { request = out.request; request.sample = true; }
   }

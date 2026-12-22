@@ -83,7 +83,7 @@ modules:
       conversationStarters:
         - What is left of the AI budget on this issue?
         - Reserve $0.50 of AI budget on this issue
-        - Approve more budget for this issue
+        - Ask a person for $1.00 more on this issue
       actions:
         - get-budget
         - reserve-budget

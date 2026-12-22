@@ -55,7 +55,7 @@ Two installs, never mixed. Production is what you install.
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production is v2.21.0, deployed 22 December 2026. Local: `npm test` 196/196, `npm run judge` 16/16.
+Production is v2.21.0, deployed 22 December 2026. Local: `npm test` 197/197, `npm run judge` 16/16.
 
 ## Judge FAQ
 

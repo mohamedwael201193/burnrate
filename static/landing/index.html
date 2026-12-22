@@ -99,8 +99,8 @@ a { color: inherit; }
 .band { position: relative; padding: 0 0 26px; }
 .ticks { position: relative; display: flex; align-items: flex-end; height: clamp(64px, 11vh, 124px); }
 .ticks > i { flex: 1; height: 100%; margin-right: 6px; background: rgb(20 22 27 / .2); transform-origin: bottom; }
-.ticks > i.on { background: var(--ink); } .ticks > i.past { background: rgb(196 32 28 / .24); } .ticks > i.past.on { background: var(--stop); }
-.ticks:empty { background: linear-gradient(90deg, var(--ink) 0 var(--limit), var(--stop) var(--limit) 91.15%, rgb(196 32 28 / .24) 91.15%); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); }
+.ticks > i.on { background: var(--ink); } .ticks > i.past { background: rgb(197 32 28 / .24); } .ticks > i.past.on { background: var(--stop); }
+.ticks:empty { background: linear-gradient(90deg, var(--ink) 0 var(--limit), var(--stop) var(--limit) 91.15%, rgb(197 32 28 / .24) 91.15%); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); }
 .js .ticks.arm > i { background: rgb(20 22 27 / .2); }
 .ticks > i { transition: background .12s linear calc(var(--i) * 9ms), transform .35s var(--ease); }
 .ticks > b { position: absolute; left: var(--limit); bottom: -6px; top: -16px; width: 6px; margin-left: -6px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 5px var(--cab); }
@@ -568,7 +568,7 @@ a { color: inherit; }
       <li><span class="st">Verified live</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span>. Backend tests: 196 of 196 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span>. Backend tests: 197 of 197 pass.</p>
   </div>
 </section>
 

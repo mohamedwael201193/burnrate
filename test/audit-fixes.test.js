@@ -228,7 +228,7 @@ test('legacy sample on a $5 nobody set becomes the app\'s own sample: one story 
     assert.deepEqual(normalizeLedger(stored, `BURN-${i + 1}`), l); // same answer on every read, before a write stores it
     assert.deepEqual(normalizeLedger(JSON.parse(JSON.stringify(l)), `BURN-${i + 1}`), l); // and after
     assert.equal(accountsIn(l).size, 0); // no person is credited, none is reported to Atlassian
-    if (i === 0) assert.match(l.increaseRequests[0].reason, /^\[SAMPLE\].*\$2\.37 spent against a \$2\.00 budget/);
+    if (i === 0) assert.match(l.increaseRequests[0].reason, /^\[SAMPLE\] .*About \$1\.00 more/);
     assert.equal(clearSampleLedger(l, 'acct-admin').cleared, true);
     assert.deepEqual([l.spentUsd, l.budgetSet, l.increaseRequests.length], [0, false, 0]);
   }
