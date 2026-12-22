@@ -2,7 +2,7 @@
 
 **Burnrate+ is an Atlassian Forge app for Jira that stops an AI agent before its next tool call when its issue is over its AI budget — the agent reserves through `rovo:mcp`, real Claude Code cost lands on the ticket, Done is refused while over budget, and only a human can approve more.**
 
-Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app with Atlassian MCP** (Forge `rovo:mcp` module only). No Teamwork Graph claim. No Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.14.0 manifest; agent not yet exercised live). Prove the whole arc locally in one command, no Atlassian account: `npm run judge` (reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step; KVS/Jira are labelled stand-ins, live proofs in `docs/evidence/`).
+Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app with Atlassian MCP** (Forge `rovo:mcp` module only). No Teamwork Graph claim. No Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.15.0 manifest; agent not yet exercised live). Prove the whole arc locally in one command, no Atlassian account: `npm run judge` (reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step; KVS/Jira are labelled stand-ins, live proofs in `docs/evidence/`).
 
 <p align="center">
   <a href="https://burnrate-james32135s-projects.vercel.app"><img src="docs/readme/banner.png" alt="Burnrate+: put the agent on a meter. At the limit, it stops. Sample: $2.37 of a $2.00 budget." width="100%"></a>
@@ -134,7 +134,7 @@ Verified live on **burnrate.atlassian.net** (production, Jira only), December 20
 | 4 | **`rovo:mcp` OAuth live**: tools/list, get-budget, reserve $0.50 accepted, reserve $5 **refused** above the remainder, request-increase $0.25 created pending, release returned the hold (2026-12-21T22:28Z) | `docs/evidence/ROVO-OAUTH-LIVE.md` |
 | 5 | A whole real Claude Code session was stopped mid-task by the hook, asked for +$0.05, a human approved, the same session resumed and completed (local harness running production code, labelled as such) | `docs/evidence/HOOK-SESSION.md` |
 | 6 | Rogue-agent drill: 4/4 break-out attempts refused with named reasons; human-approval control passed | `scripts/rogue-agent-drill.mjs`, in `npm test` |
-| 7 | Production deployed (v2.14.0, stop record included), fresh uninstall + reinstall verified on a clean demo site; Done gate attached in production and verified 2026-12-22 | `docs/evidence/README.md` |
+| 7 | Production deployed (v2.15.0, stop record included), fresh uninstall + reinstall verified on a clean demo site; Done gate attached in production and verified 2026-12-22 | `docs/evidence/README.md` |
 
 **Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
 
@@ -268,7 +268,7 @@ Jira only — do not add Confluence (see Limitations).
    npx forge install --site <your-site>.atlassian.net --product jira -e production
    ```
 
-   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production v2.14.0 installed/up-to-date on burnrate.atlassian.net.
+   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production v2.15.0 installed/up-to-date on burnrate.atlassian.net.
 
 2. **Generate the install secret.** Dashboard → Setup tab → **Generate install secret** (site admin). No terminal needed. Without a secret both webtriggers return 503 with that instruction; a wrong secret gets 401. **Rotate secret** revokes the old value immediately.
 

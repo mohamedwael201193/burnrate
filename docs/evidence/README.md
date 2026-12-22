@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production v2.14.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
+site. The live site is burnrate.atlassian.net; production v2.15.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-21, development install)
 
@@ -34,7 +34,7 @@ site. The live site is burnrate.atlassian.net; production v2.14.0 was deployed 2
 | 2 | A human approves (or partially approves) an increase request in the live panel and the budget moves | Before/after panel screenshots with the approval queue entry | Pending — panel set/raise is captured above; the approve-request click is tested locally only. The seeded sample request is unverified, so the approver must be a project admin |
 | 3 | A Claude Code session stopped mid-work by the hook on live Forge | Transcript against production | Pending live — whole-session stop/approve/resume captured locally, see below |
 | 4 | JQL search on the `burnrate` issue property | Query + result screenshot | Pending — no query has run |
-| 5 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.14.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
+| 5 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.15.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
 | 6 | Demo video uploaded | YouTube link | Pending — the built cut predates the hook/OAuth proofs and must be recut (see [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md)) |
 
 ## How to add an artifact
