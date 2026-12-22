@@ -55,9 +55,10 @@ Two installs, never mixed. Production is what you install.
 | Approve in full, in part, reject; own request refused | Not yet clicked | **Yes**, 22 December, scripted people |
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
+| Opt-in: require a reservation before work (`BURNRATE_REQUIRE_RESERVATION`) | Not deployed | Not deployed, not run live. Tested locally only |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production is v2.23.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 210/210, `npm run judge` 16/16.
+Production is v2.23.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 221/221, `npm run judge` 16/16.
 
 **The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). **Then the same work through the gate:** at $0.3569 of $0.40 it held the next request, a scripted approval came, the same request went on by itself, and the agent finished with 21 of 21 tests passing ([seven runs](docs/evidence/GATE-SESSION.md), after the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
@@ -70,6 +71,8 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 **So can an issue never go over budget?** With the hook alone it can, because cost arrives after each request. On budgets of $0.20 to $0.40 the same refactor ended $0.03 to $0.13 over, and on budgets under one cent at 1.2× to 3.05× the limit. So we built the gate, which checks *before* each request. In seven runs of the same refactor, on $0.20 to $0.40, none ended over. That is a local harness and one task, not a proof for every case; [what can still pass the gate](docs/evidence/GATE-SESSION.md#what-can-still-pass-it) is a short list.
 
 **What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Reported spend still lands, is flagged when it was not reserved, and Done is still refused over budget.
+
+**Can it be made to reserve first?** Optionally. `BURNRATE_REQUIRE_RESERVATION` is off by default. Set to `atlassian`, the hook denies work until the issue has an open reservation made through `rovo:mcp` ([details and limits](README.md#optional-require-a-reservation-first)). Tested locally, not run live, not deployed.
 
 **Can the agent approve its own increase?** No tool lets it, and an editor cannot approve their own request. An admin can approve their own, for one-person sites, and the receipt says so.
 
