@@ -148,6 +148,28 @@ section { scroll-margin-top: 72px; }
 .arm .reqs li:not(.in) { transform: translateY(10px); background: rgb(255 255 255 / .03); color: transparent; }
 .deny { padding: 16px 18px; border-radius: 14px; background: #331A1A; color: #FFD9D5; font: 500 15px/1.55 var(--mono); overflow-wrap: anywhere; }
 
+/* ---------- judge strip ---------- */
+.strip { background: #FFFFFF; border-bottom: 1px solid var(--line); }
+.strip .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 48px; padding-block: 44px; }
+.strip h2 { grid-column: 1 / -1; font-size: 26px; }
+.strip b { display: block; font-size: 18px; } .strip p { color: var(--muted); font-size: 16px; } .strip a { color: var(--text); font-weight: 650; text-underline-offset: 4px; }
+
+/* ---------- the dial: the reader runs the meter. A real range input lies over the ticks ---------- */
+.dial { scroll-margin-top: 92px; display: grid; gap: 28px; margin-top: clamp(48px, 6vw, 88px); padding: clamp(24px, 4vw, 60px); border-radius: 28px; color: var(--on-ink); background: linear-gradient(180deg, #292D36, var(--ink) 140px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 0 #08090B; }
+.dial p { margin: 0; }
+.dial .tag { color: var(--cab); }
+.dial .mt .on { transition: none; }
+.dial.over .big { color: var(--stop-d) !important; } .dial.over .post { background: var(--stop-d); }
+.dial input { display: none; }
+.js .dial input { -webkit-appearance: none; appearance: none; display: block; position: absolute; z-index: 2; left: -22px; top: -12px; width: calc(100% + 44px); height: calc(100% + 24px); margin: 0; background: none; cursor: grab; touch-action: pan-y; }
+.js .dial input:active { cursor: grabbing; }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 44px; border: 4px solid var(--ink); border-radius: 14px; background: var(--cab); box-shadow: 0 4px 0 var(--cab-lo); }
+.dial input::-moz-range-thumb { box-sizing: border-box; width: 44px; height: 44px; border: 4px solid var(--ink); border-radius: 14px; background: var(--cab); box-shadow: 0 4px 0 var(--cab-lo); }
+.dial input:focus-visible { outline: 3px solid var(--hold-d); outline-offset: 2px; }
+.dial .lamps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dial .lamp.no::before { border-radius: 3px; background: var(--stop-d); box-shadow: 0 0 0 4px rgb(255 107 94 / .2); }
+.dial-say { min-height: 3.1em; color: #C9CCD4; }
+
 /* ---------- the printer ---------- */
 .print { background: var(--cab); overflow: clip; }
 .print-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); gap: clamp(48px, 7vw, 120px); align-items: start; }
@@ -273,6 +295,8 @@ section { scroll-margin-top: 72px; }
 @media (max-width: 1120px) { .top nav { gap: 20px; } .tabs { grid-template-columns: repeat(4, minmax(76px, 1fr)); } }
 @media (max-width: 999px) {
   .hero-in, .deck-h, .beat, .print-in, .pad-in, .proof-h, .setup-in { grid-template-columns: minmax(0, 1fr); }
+  .strip .wrap { grid-template-columns: minmax(0, 1fr); }
+  .dial .lamps { grid-template-columns: 1fr 1fr; }
   .hero .lead { max-width: 48ch; }
   .hero-in { padding-top: 36px; gap: 48px; }
   .tour { grid-template-columns: minmax(0, 1fr); gap: 56px; }
@@ -331,7 +355,7 @@ section { scroll-margin-top: 72px; }
       <h1 id="hero-title"><span>Put the agent</span> <span>on a meter.</span> <span>At the limit,</span> <span>it stops.</span></h1>
       <p class="lead">Burnrate+ gives a Jira issue an AI budget. When real spend passes it, a hook stops Claude Code before its next tool call, Done is refused, and only a person can approve more.</p>
       <div class="hero-cta">
-        <a class="btn ink" href="#demo">See the demo <svg class="arr-d" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4.500 11 10 16.500 15.500 11"/></svg></a>
+        <a class="btn ink" href="#dial">Drag the meter<svg class="arr-d" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4.500 11 10 16.500 15.500 11"/></svg></a>
         <a class="btn" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
       </div>
     </div>
@@ -346,6 +370,15 @@ section { scroll-margin-top: 72px; }
   <div class="band" role="img" aria-label="Sample meter: $2.37 spent against a $2.00 limit. The ticks run past the limit post.">
     <div class="ticks" id="ticks"></div>
     <div class="band-l num" aria-hidden="true"><span class="a">Sample</span><span class="b">Limit $2.00</span><span class="c">$2.37<em> spent</em></span></div>
+  </div>
+</section>
+
+<section class="strip" aria-labelledby="judge-title">
+  <div class="wrap">
+    <h2 id="judge-title">Judging? Start with the sample: $2.37 of $2.00, 119%</h2>
+    <div><b>On this page</b><p><a href="#dial">Drag the meter</a> past $2.00 and watch the agent lose its next tool call.</p></div>
+    <div><b>In Jira, no terminal</b><p>As project admin, open an untouched issue, click Load sample in the Burnrate panel, run the checks, approve, clear.</p></div>
+    <div><b>On your machine, no Atlassian account</b><p>Clone the repo and run <span class="mono">npm run judge</span>. Every step prints PASS or REFUSED.</p></div>
   </div>
 </section>
 
@@ -412,6 +445,14 @@ section { scroll-margin-top: 72px; }
           <div class="lamps"><p class="lamp"><span>Next tool call</span><b>Hook denies it</b></p><p class="lamp"><span>Move to Done</span><b>Refused</b></p></div>
         </div>
       </article>
+    </div>
+
+    <div class="dial num" id="dial" role="group" aria-labelledby="dial-title">
+      <div class="read-top"><h3 id="dial-title">Now you run the meter</h3><span class="tag">Sample</span></div>
+      <div class="read-top"><p class="big" id="dial-money">$1.20</p><p class="of">of <b>$2.00</b> budget</p></div>
+      <div><div class="mt" id="dial-mt" style="--at:46.15%"><i class="off"></i><i class="on"></i><i class="post"></i><input type="range" id="dial-in" min="0" max="2.6" step="0.01" value="1.2" aria-label="Sample spend in dollars"></div><div class="scale"><span>0</span><span>Limit $2.00</span></div></div>
+      <div class="lamps"><p class="lamp" data-k="tool"><span>Next tool call</span><b>Allowed</b></p><p class="lamp" data-k="sub"><span>Start a subagent</span><b>Allowed</b></p><p class="lamp" data-k="hold"><span>Reserve $0.50</span><b>Held</b></p><p class="lamp" data-k="done"><span>Move to Done</span><b>Open</b></p></div>
+      <p class="dial-say" id="dial-say">The hook says nothing. Work runs.</p>
     </div>
   </div>
 </section>
@@ -516,16 +557,16 @@ section { scroll-margin-top: 72px; }
   <div class="wrap">
     <div class="proof-h">
       <h2 id="status-title" class="rv">What is proven, and what is not yet</h2>
-      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. The live checks below ran a day earlier, on the development install.</p>
+      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. Unless a row says production, its live check ran a day earlier on the development install.</p>
     </div>
     <ul class="rows">
       <li><span class="st">Verified live</span><b>The hook denies the next tool call over budget</b><p>BURN-1, $0.001 budget, $0.00449301 spent. A hand-run PreToolUse payload came back <span class="mono">permissionDecision: deny</span>.</p></li>
       <li><span class="st">Verified live</span><b>Done is refused, a person raises the budget, Done passes</b><p>Needs an admin to attach the Burnrate validator to the Done transition once.</p></li>
       <li><span class="st">Verified live</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
       <li><span class="st">Verified live</span><b>Real Claude Code cost lands on the issue</b><p>OpenTelemetry in, issue property <span class="mono">burnrate</span> out.</p></li>
-      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 158 of 158 pass.</p></li>
+      <li><span class="st">Verified live</span><b>JQL search on the budget property</b><p>In production, 22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
+      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 171 of 171 pass.</p></li>
       <li><span class="st wait">Pending</span><b>The same whole session on live Forge</b><p>The live deny above was a hand-run payload, not a full session.</p></li>
-      <li><span class="st wait">Pending</span><b>JQL search on the budget property</b><p>Declared in the manifest. No live query has been run.</p></li>
     </ul>
     <p class="more">Captures and dates: <a href="https://github.com/mohamedwael201193/burnrate/blob/main/docs/evidence/README.md">evidence index</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span></p>
   </div>
@@ -661,6 +702,26 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
     var run = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { run.unobserve(e.target); runBeat(e.target); } }); }, { threshold: innerWidth < 1000 ? .45 : .6 });
     addEventListener('scroll', function once() { removeEventListener('scroll', once); beats.forEach(function (b) { near.observe(b); }); pnear.observe(pr); }, { passive: true });
   }
+
+  /* ---------- the dial. test/first-screen.test.js holds dialRules to the product's own rules ---------- */
+  function dialRules(spent) {
+    var over = spent >= 2, near = !over && spent >= 1.6 - 1e-9;
+    return { tool: !over, sub: !over && !near, hold: 0.5 <= 2 - spent + 1e-9, done: !over };
+  }
+  var dialIn = $('dial-in'), WORDS = { tool: ['Allowed', 'Denied'], sub: ['Allowed', 'Denied'], hold: ['Held', 'Refused'], done: ['Open', 'Refused'] };
+  function turn() {
+    var v = +dialIn.value, r = dialRules(v);
+    $('dial-money').textContent = money(v);
+    $('dial-mt').style.setProperty('--at', at(v));
+    $('dial').classList.toggle('over', !r.tool);
+    all('.lamp', $('dial')).forEach(function (l) { var k = l.dataset.k; l.classList.toggle('no', !r[k]); l.querySelector('b').textContent = WORDS[k][r[k] ? 0 : 1]; });
+    $('dial-say').textContent = !r.tool ? 'The hook denies the next tool call. The agent can still read the budget and ask a person for more.'
+      : !r.sub ? 'From 80% spent the hook tells the agent to finish its step, write down what is left and ask now. It cannot start subagents.'
+      : 'The hook says nothing. Work runs.';
+    dialIn.setAttribute('aria-valuetext', money(v) + ' of $2.00. Next tool call ' + (r.tool ? 'allowed' : 'denied'));
+  }
+  dialIn.addEventListener('input', turn);
+  turn();
 
   /* ---------- the printer ---------- */
   var pr = $('pr'), say = $('pr-say'), ok = $('approve'), tear = $('tear'), again = $('again'), timer = 0;

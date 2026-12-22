@@ -21,7 +21,7 @@ banner; captions say so too.
   burnrate.atlassian.net, OpenTelemetry ingest (real spend landed), issue
   property mirrored, Done refusal in Jira followed by a human budget raise and
   Done passing, external MCP tools enabled in Atlassian Admin, install link
-  obtained (click-through: already-installed), backend tests 158/158 (local), the
+  obtained (click-through: already-installed), backend tests 171/171 (local), the
   `PreToolUse` hook deny at 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent
   $0.00449301, `permissionDecision: deny`; `docs/evidence/HOOK-DENY-LIVE.md`), and
   the `rovo:mcp` OAuth call verified live 2026-12-21T22:28Z
@@ -60,7 +60,7 @@ filmed. Drop a shot rather than describe something the footage does not show.
 | 1:26–1:44 | Panel "Done is blocked" (local recording) | Verified live in Jira 2026-12-21: Done was refused over budget, a human raised the budget, then Done passed. |
 | 1:44–2:00 | Panel after approval (local recording) | Local recording: approval clicked in the harness. In Jira, approve and set-budget require Edit Issues and record the approver. |
 | 2:00–2:16 | Dashboard Overview (local recording) | Local-recording dashboard: portfolio budget, real OpenTelemetry spend, reservations, and issues over budget in one view. |
-| 2:16–2:38 | Honest status table | STALE in this cut — recut: hook deny + Done refusal/raise/pass + `rovo:mcp` OAuth verified live, backend 158/158; no savings figure claimed. |
+| 2:16–2:38 | Honest status table | STALE in this cut — recut: hook deny + Done refusal/raise/pass + `rovo:mcp` OAuth verified live, backend 171/171; no savings figure claimed. |
 | 2:38–2:52 | Close card | Burnrate+: real agent cost on the Jira issue, Done refused over budget, and no agent tool that can approve more. Sample scenario restated. |
 
 ## Rebuild notes

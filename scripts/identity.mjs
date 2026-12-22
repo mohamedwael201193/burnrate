@@ -115,10 +115,10 @@ const banner = svg(1280, 400, 'Burnrate+: put the agent on a meter. At the limit
 
 const proof = (() => {
   const rows = [['Hook deny', 'a hand-run tool call payload was denied over budget'], ['Done refused', 'a person raised the budget, then Done passed'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Agent cost on the issue', 'real Claude Code spend over OpenTelemetry']];
-  return svg(1200, 340, 'Verified live on burnrate.atlassian.net, 21 December 2026: hook deny, Done refused then passed, rovo:mcp OAuth calls, agent cost on the issue. 158 of 158 local tests pass.',
+  return svg(1200, 340, 'Verified live on burnrate.atlassian.net, 21 December 2026: hook deny, Done refused then passed, rovo:mcp OAuth calls, agent cost on the issue. 171 of 171 local tests pass.',
     T(48, 66, 'Verified live on burnrate.atlassian.net, 21 December 2026', { size: 24, w: 700, wide: true })
     + rows.map(([a, b], i) => `<circle cx="58" cy="${121 + i * 50}" r="7" fill="${C.go}"/>` + T(82, 127 + i * 50, a, { size: 20, w: 650 }) + T(330, 127 + i * 50, b, { size: 18, fill: C.muted })).join('')
-    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '158/158', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
+    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '171/171', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
 })();
 
 const logo = svg(32, 32, 'Burnrate+ mark', mark(0, 0, 32), null);
