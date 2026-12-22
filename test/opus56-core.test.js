@@ -252,3 +252,17 @@ test('Setup includes hook install steps and secret/sample controls (UI source)',
   assert.match(checks, /Check the Done gate/);
   assert.ok(!/— refused/.test(checks));
 });
+
+test('identity through runAction: principal and legacy accountId are verified, an empty context is unknown', async () => {
+  const cases = [
+    [{ principal: { accountId: 'acct-new' } }, ['acct-new', true]],
+    [{ accountId: 'acct-old' }, ['acct-old', true]],
+    [{}, ['unknown', false]],
+    [undefined, ['unknown', false]],
+  ];
+  for (const [context, expected] of cases) {
+    const deps = { load: async () => emptyLedger('BURN-3', 5), save: async () => {}, jira: { canBrowse: async () => true, canEdit: async () => true } };
+    const r = await runAction('request_increase', { issueKey: 'BURN-3', amountUsd: 1 }, deps, context);
+    assert.deepEqual([r.request.who, r.request.identityVerified], expected);
+  }
+});
