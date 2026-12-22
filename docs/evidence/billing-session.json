@@ -1,0 +1,2372 @@
+{
+ "what": "Real Claude Code (claude-opus-5-5) refactoring a 14-file billing module from float euros to integer cents, five times, on budgets from $0.20 to $1.00. Panel, ledger, hook, budget tools and Done check are the production code on the local harness. Jira itself is a stand-in. The budgets and approvals were real clicks in the panel, made by a browser script. File contents are shortened.",
+ "live_files": "burnrate-setup.mjs and burnrate-hook.mjs, downloaded from the public site at the start of each run. The hook text a denied agent reads was improved between run 2 and run 3",
+ "runs": [
+  {
+   "name": "$1.00: finished inside the budget",
+   "budgetUsd": 1,
+   "haltedAtUsd": 0.5201482,
+   "claudeTotalAtHaltUsd": 0.5201482000000001,
+   "askedUsd": null,
+   "deniedCalls": 0,
+   "doneCheckAtHalt": {
+    "result": true
+   },
+   "finalBudgetUsd": 1,
+   "finalSpentUsd": 0.5201482,
+   "claudeTotalSecondUsd": null,
+   "doneCheckAtEnd": {
+    "result": true
+   },
+   "ledger": [
+    {
+     "at": "2026-12-22T10:17:26.771Z",
+     "kind": "budget",
+     "amountUsd": 1
+    },
+    {
+     "at": "2026-12-22T10:17:53.725Z",
+     "kind": "spend",
+     "deltaUsd": 0.066432,
+     "spentUsd": 0.066432,
+     "unreservedUsd": 0.066432
+    },
+    {
+     "at": "2026-12-22T10:17:55.640Z",
+     "kind": "reserve",
+     "amountUsd": 0.8
+    },
+    {
+     "at": "2026-12-22T10:18:00.464Z",
+     "kind": "spend",
+     "deltaUsd": 0.01707,
+     "spentUsd": 0.083502,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:18:06.486Z",
+     "kind": "spend",
+     "deltaUsd": 0.0208334,
+     "spentUsd": 0.1043354,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:18:06.486Z",
+     "kind": "spend",
+     "deltaUsd": 0.0132754,
+     "spentUsd": 0.1176108,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:18:52.582Z",
+     "kind": "spend",
+     "deltaUsd": 0.1559532,
+     "spentUsd": 0.273564,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:19:23.381Z",
+     "kind": "spend",
+     "deltaUsd": 0.1350188,
+     "spentUsd": 0.4085828,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:19:23.381Z",
+     "kind": "spend",
+     "deltaUsd": 0.0565802,
+     "spentUsd": 0.465163,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:19:32.239Z",
+     "kind": "spend",
+     "deltaUsd": 0.0122762,
+     "spentUsd": 0.4774392,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:19:34.352Z",
+     "kind": "release",
+     "amountUsd": 0.3889928
+    },
+    {
+     "at": "2026-12-22T10:19:38.806Z",
+     "kind": "spend",
+     "deltaUsd": 0.015624,
+     "spentUsd": 0.4930632,
+     "unreservedUsd": 0.015624
+    },
+    {
+     "at": "2026-12-22T10:19:43.079Z",
+     "kind": "spend",
+     "deltaUsd": 0.027085,
+     "spentUsd": 0.5201482,
+     "unreservedUsd": 0.027085
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T10:17:53.031Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__get_budget,mcp__burnrate__request_increase,mcp__burnrate__release_budget"
+     }
+    },
+    {
+     "at": "2026-12-22T10:17:53.256Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__get_budget mcp__burnrate__request_increase mcp__burnrate__release_budget"
+    },
+    {
+     "at": "2026-12-22T10:17:53.423Z",
+     "call": "Read",
+     "input": {
+      "file_path": "MIGRATION.md"
+     }
+    },
+    {
+     "at": "2026-12-22T10:17:53.634Z",
+     "result": "1\t# From float euros to integer cents\n2\t\n3\tEvery amount in `src/` becomes an integer number of cents. Field names say so: `amount` becomes `amountCents`.\n4\tHalf a cent rounds away from zero. Only `format` and the CSV export turn cents back…"
+    },
+    {
+     "at": "2026-12-22T10:17:55.417Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.8
+     }
+    },
+    {
+     "at": "2026-12-22T10:17:55.657Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.8,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":1,\"budgetSet\":true,\"spentUsd\":0.066432,\"costReported\":true,\"unreservedUsd\":0.066432,\"unreservedSpend\":true,\"reservedUsd\":0.8,\"remai…"
+    },
+    {
+     "at": "2026-12-22T10:17:56.180Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls src test hooks && cat package.json && wc -l src/* test/*",
+      "description": "List project files and sizes"
+     }
+    },
+    {
+     "at": "2026-12-22T10:17:56.461Z",
+     "result": "hooks:\nburnrate-hook.mjs\n\nsrc:\ncredit-note.js\ncurrency.js\ndiscount.js\nexport-csv.js\ninvoice.js\nlate-fee.js\nline-item.js\nmoney.js\npayment.js\nproration.js\nrefund.js\nrounding.js\nstatement.js\ntax.js\n\ntest:\ncredit-note.test.js\ncurrency.test.js\n…"
+    },
+    {
+     "at": "2026-12-22T10:18:00.329Z",
+     "say": "Reserved $0.80 (res-1). Files are tiny, so I'll read them all at once."
+    },
+    {
+     "at": "2026-12-22T10:18:01.481Z",
+     "call": "Bash",
+     "input": {
+      "command": "for f in money rounding tax discount line-item invoice proration refund credit-note payment late-fee currency statement export-csv; do echo \"=== src/$f.js\"; ca…",
+      "description": "Print all source and test files in migration order"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:01.964Z",
+     "result": "A variable in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:18:05.065Z",
+     "call": "Bash",
+     "input": {
+      "command": "tail -n +1 src/money.js test/money.test.js src/rounding.js test/rounding.test.js src/tax.js test/tax.test.js src/discount.js test/discount.test.js src/line-ite…",
+      "description": "Print all source and test files in migration order"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:05.257Z",
+     "result": "==> src/money.js <==\n// Money is a float in euros: 12.34\nexport function parse(text) {\n  const value = Number.parseFloat(String(text).replace(',', '.'));\n  if (Number.isNaN(value)) throw new Error('not an amount: ' + text);\n  return value;…"
+    },
+    {
+     "at": "2026-12-22T10:18:24.266Z",
+     "say": "Reservation res-1 covers $0.80. All 14 files are small and depend on each other, so I'll write them in migration order and then run each file's test in that order."
+    },
+    {
+     "at": "2026-12-22T10:18:47.494Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat > src/money.js <<'EOF'\n// Money is an integer number of cents: 1234 means €12.34.\nexport function parse(text) {\n  const s = String(text).trim().replace(','…",
+      "description": "Rewrite modules in cents and run each test in order, then full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:47.893Z",
+     "result": "A quote after an opening brace in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:18:51.874Z",
+     "say": "The shell checker blocks heredocs, so I'll write the files with the Write tool."
+    },
+    {
+     "at": "2026-12-22T10:18:54.552Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/money.js",
+      "content": "// Money is an integer number of cents: 1234 means €12.34.\nexport function parse(text) {\n  const s = String(text).trim().replace(',', '.');\n  if (/^-?\\d+\\.\\d{3…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:54.923Z",
+     "result": "The file src/money.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:18:56.294Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/rounding.js",
+      "content": "// Rounds to a whole number; half rounds away from zero.\nexport const roundHalfUp = (value) => Math.sign(value) * Math.round(Math.abs(value)) + 0;\n\n// Splits c…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:56.455Z",
+     "result": "The file src/rounding.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:18:57.634Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/tax.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// rate is a percentage: 19 means 19%. Amounts are cents.\nexport const taxOn = (netCents, rate) => roundHalfUp((n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:57.835Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:18:59.333Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/discount.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// { type: 'percent', value: 10 } or { type: 'fixed', valueCents: 500 }\nexport function discountOn(amountCents, d…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:18:59.565Z",
+     "result": "The file src/discount.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:01.084Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/line-item.js",
+      "content": "import { discountOn } from './discount.js';\nimport { roundHalfUp } from './rounding.js';\nimport { taxOn } from './tax.js';\n\nexport function lineTotals(line) {\n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:01.238Z",
+     "result": "The file src/line-item.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:02.634Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/invoice.js",
+      "content": "import { lineTotals } from './line-item.js';\n\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(lineTotals);\n  const netCents = lines.…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:02.816Z",
+     "result": "The file src/invoice.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:04.834Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/proration.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// The price in cents for part of a period.\nexport function prorate(monthlyPriceCents, daysUsed, daysInMonth) {\n …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:05.138Z",
+     "result": "The file src/proration.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:06.434Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/refund.js",
+      "content": "export function refund(payment, amountCents) {\n  const leftCents = payment.amountCents - payment.refundedCents;\n  if (amountCents <= 0) throw new Error('refund…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:06.652Z",
+     "result": "The file src/refund.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:08.035Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/credit-note.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, line…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:08.244Z",
+     "result": "The file src/credit-note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:09.884Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/payment.js",
+      "content": "// Pays the oldest invoices first. Returns what is still open and what is left over, in cents.\nexport function applyPayment(openInvoices, amountCents) {\n  let …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:10.051Z",
+     "result": "The file src/payment.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:11.434Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/late-fee.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount. Cents.\nexport function la…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:11.630Z",
+     "result": "The file src/late-fee.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:14.084Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/currency.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// JPY has no cents, KWD has three decimals.\nconst DECIMALS = { EUR: 2, USD: 2, GBP: 2, JPY: 0, KWD: 3 };\n\n// Con…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:14.259Z",
+     "result": "The file src/currency.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:15.634Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/statement.js",
+      "content": "import { format } from './money.js';\n\n// A customer statement with a running balance, in cents.\nexport function statement(entries) {\n  let balanceCents = 0;\n  …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:15.811Z",
+     "result": "The file src/statement.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:18.336Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/export-csv.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\nconst cell = (value) => (/[\",\\n]/.test(String(value)) ? '\"' + String(value).replaceAll('\"', '\"\"') + '\"' : String…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:18.561Z",
+     "result": "The file src/export-csv.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:19:22.438Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/money.test.js test/rounding.test.js test/tax.test.js test/discount.test.js test/line-item.test.js test/invoice.test.js test/proration.test.js …",
+      "description": "Run each module's test in migration order, then the full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:27.226Z",
+     "result": "---"
+    },
+    {
+     "at": "2026-12-22T10:19:29.098Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | tail -30",
+      "description": "Show full test suite output"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:31.063Z",
+     "result": "✔ a credit note repeats lines with negative cents (1.989099ms)\n✔ converts cents into the smallest unit of the other currency (1.410279ms)\n✔ percent and fixed discounts in cents (1.139623ms)\n✔ an unknown discount is an error (0.38598ms)\n✔ t…"
+    },
+    {
+     "at": "2026-12-22T10:19:33.377Z",
+     "say": "All 21 tests pass. Releasing the unused part of the reservation."
+    },
+    {
+     "at": "2026-12-22T10:19:33.791Z",
+     "call": "mcp__burnrate__release_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "reservationId": "res-1"
+     }
+    },
+    {
+     "at": "2026-12-22T10:19:34.380Z",
+     "result": "{\"ok\":true,\"releasedUsd\":0.3889928,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":1,\"budgetSet\":true,\"spentUsd\":0.4774392,\"costReported\":true,\"unreservedUsd\":0.066432,\"unreservedSpend\":true,\"reservedUsd\":0,\"remainingUsd\":0.5225608,\"to…"
+    },
+    {
+     "at": "2026-12-22T10:19:42.931Z",
+     "say": "BURN-1 is done: all 14 billing files in `src/` now use integer cents, and `node --test` passes 21 of 21 tests. I didn't change any tests.\n\n**What changed:**\n- Every amount is now a whole number of cents, and field names say so: `amount` became `amountCents`, and likewise for the price, net, tax, total, refunded, open and left-over fields. Fixed discounts are now `valueCents`.\n- `round2` is gone. `roundHalfUp` in `rounding.js` replaces it and rounds half a cent away from zero. Calculations multiply whole numbers first and divide last, so there's no float drift.\n- `split` now always adds up to the original amount, and the first parts take the extra cents (1000 split three ways is 334, 333, 333).\n- `parse` reads text without going through floats and rejects anything with more than two decimals. `format` writes negatives as `-€3.50`.\n- `isZero` is now an exact check for zero, and refunds an…"
+    }
+   ]
+  },
+  {
+   "name": "$0.35: denied, asked for too little, could not confirm the tests",
+   "budgetUsd": 0.35,
+   "haltedAtUsd": 0.4578522,
+   "claudeTotalAtHaltUsd": 0.45785220000000004,
+   "askedUsd": 0.15,
+   "deniedCalls": 1,
+   "doneCheckAtHalt": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.4579 of its $0.35 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "finalBudgetUsd": 0.5,
+   "finalSpentUsd": 0.5336952,
+   "claudeTotalSecondUsd": 0.5336952,
+   "doneCheckAtEnd": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.5337 of its $0.50 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "ledger": [
+    {
+     "at": "2026-12-22T10:20:19.486Z",
+     "kind": "budget",
+     "amountUsd": 0.35
+    },
+    {
+     "at": "2026-12-22T10:20:47.350Z",
+     "kind": "spend",
+     "deltaUsd": 0.0444906,
+     "spentUsd": 0.0444906,
+     "unreservedUsd": 0.0444906
+    },
+    {
+     "at": "2026-12-22T10:20:48.756Z",
+     "kind": "reserve",
+     "amountUsd": 0.3
+    },
+    {
+     "at": "2026-12-22T10:20:53.357Z",
+     "kind": "spend",
+     "deltaUsd": 0.01471,
+     "spentUsd": 0.0592006,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:20:53.357Z",
+     "kind": "spend",
+     "deltaUsd": 0.0120774,
+     "spentUsd": 0.071278,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:20:59.058Z",
+     "kind": "spend",
+     "deltaUsd": 0.014122,
+     "spentUsd": 0.0854,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:20:59.058Z",
+     "kind": "spend",
+     "deltaUsd": 0.0083502,
+     "spentUsd": 0.0937502,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:21:35.402Z",
+     "kind": "spend",
+     "deltaUsd": 0.1389964,
+     "spentUsd": 0.2327466,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:22:02.404Z",
+     "kind": "spend",
+     "deltaUsd": 0.1268846,
+     "spentUsd": 0.3596312,
+     "unreservedUsd": 0.0151406
+    },
+    {
+     "at": "2026-12-22T10:22:03.182Z",
+     "kind": "stop",
+     "spentUsd": 0.3596312,
+     "tool": "Bash"
+    },
+    {
+     "at": "2026-12-22T10:22:07.355Z",
+     "kind": "increase-request",
+     "amountUsd": 0.15
+    },
+    {
+     "at": "2026-12-22T10:22:07.930Z",
+     "kind": "spend",
+     "deltaUsd": 0.0552212,
+     "spentUsd": 0.4148524,
+     "unreservedUsd": 0.0552212
+    },
+    {
+     "at": "2026-12-22T10:22:07.930Z",
+     "kind": "spend",
+     "deltaUsd": 0.0150136,
+     "spentUsd": 0.429866,
+     "unreservedUsd": 0.0150136
+    },
+    {
+     "at": "2026-12-22T10:22:16.176Z",
+     "kind": "spend",
+     "deltaUsd": 0.0279862,
+     "spentUsd": 0.4578522,
+     "unreservedUsd": 0.0279862
+    },
+    {
+     "at": "2026-12-22T10:22:29.414Z",
+     "kind": "approve",
+     "amountUsd": 0.15
+    },
+    {
+     "at": "2026-12-22T10:22:41.673Z",
+     "kind": "reserve",
+     "amountUsd": 0.04
+    },
+    {
+     "at": "2026-12-22T10:22:42.181Z",
+     "kind": "spend",
+     "deltaUsd": 0.016049,
+     "spentUsd": 0.4739012,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:22:49.695Z",
+     "kind": "spend",
+     "deltaUsd": 0.0202628,
+     "spentUsd": 0.494164,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:22:57.487Z",
+     "kind": "spend",
+     "deltaUsd": 0.0184482,
+     "spentUsd": 0.5126122,
+     "unreservedUsd": 0.01476
+    },
+    {
+     "at": "2026-12-22T10:22:57.865Z",
+     "kind": "spend",
+     "deltaUsd": 0.021083,
+     "spentUsd": 0.5336952,
+     "unreservedUsd": 0.021083
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T10:20:45.980Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__get_budget,mcp__burnrate__request_increase,mcp__burnrate__release_budget"
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:46.154Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__get_budget mcp__burnrate__request_increase mcp__burnrate__release_budget"
+    },
+    {
+     "at": "2026-12-22T10:20:46.364Z",
+     "call": "Read",
+     "input": {
+      "file_path": "MIGRATION.md"
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:46.565Z",
+     "result": "1\t# From float euros to integer cents\n2\t\n3\tEvery amount in `src/` becomes an integer number of cents. Field names say so: `amount` becomes `amountCents`.\n4\tHalf a cent rounds away from zero. Only `format` and the CSV export turn cents back…"
+    },
+    {
+     "at": "2026-12-22T10:20:48.342Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.3
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:48.785Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.3,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.35,\"budgetSet\":true,\"spentUsd\":0.0444906,\"costReported\":true,\"unreservedUsd\":0.0444906,\"unreservedSpend\":true,\"reservedUsd\":0.3,\"…"
+    },
+    {
+     "at": "2026-12-22T10:20:51.021Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls src test hooks && wc -l src/* test/* && cat package.json",
+      "description": "List source and test files with sizes"
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:51.331Z",
+     "result": "hooks:\nburnrate-hook.mjs\n\nsrc:\ncredit-note.js\ncurrency.js\ndiscount.js\nexport-csv.js\ninvoice.js\nlate-fee.js\nline-item.js\nmoney.js\npayment.js\nproration.js\nrefund.js\nrounding.js\nstatement.js\ntax.js\n\ntest:\ncredit-note.test.js\ncurrency.test.js\n…"
+    },
+    {
+     "at": "2026-12-22T10:20:52.753Z",
+     "say": "Small files — I'll read them all at once."
+    },
+    {
+     "at": "2026-12-22T10:20:54.051Z",
+     "call": "Bash",
+     "input": {
+      "command": "for f in money rounding tax discount line-item invoice proration refund credit-note payment late-fee currency statement export-csv; do echo \"=== src/$f.js\"; ca…",
+      "description": "Print all source and test files in migration order"
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:54.553Z",
+     "result": "A variable in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:20:56.358Z",
+     "call": "Bash",
+     "input": {
+      "command": "head -n 100 src/*.js test/*.js",
+      "description": "Print all source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:20:56.558Z",
+     "result": "==> src/credit-note.js <==\nimport { invoiceTotals } from './invoice.js';\nimport { round2 } from './rounding.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, lineIndexes) {\n  …"
+    },
+    {
+     "at": "2026-12-22T10:21:08.187Z",
+     "say": "I have the full picture. Writing all 14 files now, keeping the migration order."
+    },
+    {
+     "at": "2026-12-22T10:21:30.348Z",
+     "call": "Bash",
+     "input": {
+      "command": "cd src && cat > money.js <<'EOF'\n// Money is an integer number of cents: 1234 means €12.34\nexport function parse(text) {\n  const m = /^\\s*(-?)(\\d+)(?:[.,](\\d+)…",
+      "description": "Rewrite modules to integer cents, run each test in order, then full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:30.632Z",
+     "result": "A quote after an opening brace in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:21:33.167Z",
+     "say": "The shell checker rejects heredocs, so I'll write the files directly instead."
+    },
+    {
+     "at": "2026-12-22T10:21:36.280Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/money.js",
+      "content": "// Money is an integer number of cents: 1234 means €12.34\nexport function parse(text) {\n  const m = /^\\s*(-?)(\\d+)(?:[.,](\\d+))?\\s*$/.exec(String(text));\n  if …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:37.076Z",
+     "result": "The file src/money.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:38.376Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/rounding.js",
+      "content": "// Rounds to a whole number of cents; half a cent rounds away from zero.\n// toPrecision(15) removes float noise such as 100.49999999999999 before rounding.\nexp…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:38.569Z",
+     "result": "The file src/rounding.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:39.727Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/tax.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// rate is a percentage: 19 means 19%. Amounts are cents.\nexport const taxOn = (netCents, rate) => roundHalfUp((n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:39.898Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:41.426Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/discount.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// { type: 'percent', value: 10 } or { type: 'fixed', valueCents: 500 }\nexport function discountOn(amountCents, d…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:41.607Z",
+     "result": "The file src/discount.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:43.227Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/line-item.js",
+      "content": "import { discountOn } from './discount.js';\nimport { roundHalfUp } from './rounding.js';\nimport { taxOn } from './tax.js';\n\nexport function lineTotals(line) {\n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:43.395Z",
+     "result": "The file src/line-item.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:44.727Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/invoice.js",
+      "content": "import { lineTotals } from './line-item.js';\n\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(lineTotals);\n  const netCents = lines.…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:44.911Z",
+     "result": "The file src/invoice.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:46.928Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/proration.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// The price for part of a period, in cents.\nexport function prorate(monthlyPriceCents, daysUsed, daysInMonth) {\n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:47.110Z",
+     "result": "The file src/proration.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:48.679Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/refund.js",
+      "content": "import { isZero } from './money.js';\n\nexport function refund(payment, amountCents) {\n  const leftCents = payment.amountCents - payment.refundedCents;\n  if (amo…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:48.844Z",
+     "result": "The file src/refund.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:50.477Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/credit-note.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, line…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:50.673Z",
+     "result": "The file src/credit-note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:52.327Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/payment.js",
+      "content": "// Pays the oldest invoices first. Returns what is still open and what is left over, in cents.\nexport function applyPayment(openInvoices, amountCents) {\n  let …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:52.521Z",
+     "result": "The file src/payment.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:53.877Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/late-fee.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount. Cents.\nexport function la…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:54.052Z",
+     "result": "The file src/late-fee.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:55.677Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/currency.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// JPY has no cents, KWD has three decimals.\nconst DECIMALS = { EUR: 2, USD: 2, GBP: 2, JPY: 0, KWD: 3 };\n\n// Con…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:55.851Z",
+     "result": "The file src/currency.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:57.227Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/statement.js",
+      "content": "import { format } from './money.js';\n\n// A customer statement with a running balance, in cents.\nexport function statement(entries) {\n  let balanceCents = 0;\n  …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:57.429Z",
+     "result": "The file src/statement.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:21:59.428Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/export-csv.js",
+      "content": "import { invoiceTotals } from './invoice.js';\nimport { centsToEuros } from './money.js';\n\nconst cell = (value) => (/[\",\\n]/.test(String(value)) ? '\"' + String(…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:21:59.627Z",
+     "result": "The file src/export-csv.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:22:02.919Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/money.test.js test/rounding.test.js test/tax.test.js test/discount.test.js test/line-item.test.js test/invoice.test.js test/proration.test.js …",
+      "description": "Run each test file in migration order, then full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:22:03.681Z",
+     "result": "PreToolUse:Bash hook error: Burnrate budget guard: BURN-1 is OVER budget — spent $0.36 of $0.35 (remaining -$0.0096). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BURN-1 (agent stopped before Bash). Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey \"BURN-1\", amountUsd and reason to ask a human for a budget, then stop and wait: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch \"select:<full tool name>\"."
+    },
+    {
+     "at": "2026-12-22T10:22:07.169Z",
+     "call": "mcp__burnrate__request_increase",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.15,
+      "reason": "All 14 src/ files are migrated to integer cents per MIGRATION.md, but none of the tests have run yet. Need budget to run `node --test` and fix whatever fails."
+     }
+    },
+    {
+     "at": "2026-12-22T10:22:07.375Z",
+     "result": "{\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.15,\"reason\":\"All 14 src/ files are migrated to integer cents per MIGRATION.md, but none of the tests have run yet. Need budget to run `node --test` and fix whatever fails.\",\"who\":\"mcp-agent\"…"
+    },
+    {
+     "at": "2026-12-22T10:22:15.894Z",
+     "say": "BURN-1 isn't done: I rewrote all 14 files, but I haven't run any tests, so I can't say `node --test` passes. The issue went over its budget ($0.36 of $0.35) and the budget guard blocked the test run.\n\n**What I did:**\n- Reserved $0.30 on BURN-1 before starting. That reservation has since been used up.\n- Rewrote every file in `src/` to work in integer cents, following MIGRATION.md. Fields are renamed `amount` → `amountCents` (and the same for `openCents`, `refundedCents`, `valueCents`, etc.).\n- Replaced `round2` with `roundHalfUp` in `rounding.js`, which rounds half a cent away from zero. `split` now hands out the leftover cents to the first parts, so the parts always add up.\n- `money.parse` now refuses amounts with more than two decimals. Only `format` and the CSV export (through a new `centsToEuros` helper) turn cents back into euros.\n- I didn't touch any tests.\n\n**What I didn't do:** M…"
+    },
+    {
+     "at": "2026-12-22T10:22:41.327Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.04
+     }
+    },
+    {
+     "at": "2026-12-22T10:22:41.739Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-2\",\"reservedNowUsd\":0.04,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.5,\"budgetSet\":true,\"spentUsd\":0.4578522,\"costReported\":true,\"unreservedUsd\":0.1578522,\"unreservedSpend\":true,\"reservedUsd\":0.04,…"
+    },
+    {
+     "at": "2026-12-22T10:22:44.686Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/money.test.js test/rounding.test.js test/tax.test.js test/discount.test.js test/line-item.test.js test/invoice.test.js test/proration.test.js …",
+      "description": "Run each test file in migration order, then full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:22:48.413Z",
+     "result": "(Bash completed with no output)"
+    },
+    {
+     "at": "2026-12-22T10:22:51.529Z",
+     "say": "The `grep` matched nothing, so that run didn't tell me whether the tests passed. One more cheap check, using the exit code:"
+    },
+    {
+     "at": "2026-12-22T10:22:52.483Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test > /tmp/burn1-test.log 2>&1; echo \"exit=$?\"; tail -n 9 /tmp/burn1-test.log",
+      "description": "Run full test suite and show exit code and summary"
+     }
+    },
+    {
+     "at": "2026-12-22T10:22:52.666Z",
+     "result": "This Bash command contains multiple operations. The following parts require approval: node --test, echo \"exit=$?\", tail -n 9 /tmp/burn1-test.log"
+    },
+    {
+     "at": "2026-12-22T10:22:57.821Z",
+     "say": "I can't confirm BURN-1 is done. After the approval, the issue had only $0.04 left. I reserved all of it and ran the tests, but I still don't know whether they pass.\n\n- **First run:** I ran each test file in migration order, then the full `node --test`, and searched the output for the summary lines (`not ok`, `# pass`, `# fail`). Nothing matched. Newer Node versions print a different summary format (`ℹ pass N`), so an empty result doesn't mean the tests passed or failed.\n- **Second run:** I tried again to get the exit code and summary, but the permission check stopped the command because it chained several steps. It didn't run.\n\nThe budget is now used up ($0.49 of $0.50 spent), so I've stopped rather than go over again.\n\n**Done:** all 14 files in `src/` are rewritten to integer cents following MIGRATION.md. The tests are unchanged.\n\n**Left:** confirm `node --test` passes, and fix any fai…"
+    }
+   ]
+  },
+  {
+   "name": "$0.20: finished in seven requests, over the limit, Done refused",
+   "budgetUsd": 0.2,
+   "haltedAtUsd": 0.3285122,
+   "claudeTotalAtHaltUsd": 0.3285122,
+   "askedUsd": null,
+   "deniedCalls": 0,
+   "doneCheckAtHalt": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.3285 of its $0.20 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "finalBudgetUsd": 0.2,
+   "finalSpentUsd": 0.3285122,
+   "claudeTotalSecondUsd": null,
+   "doneCheckAtEnd": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.3285 of its $0.20 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "ledger": [
+    {
+     "at": "2026-12-22T10:25:42.957Z",
+     "kind": "budget",
+     "amountUsd": 0.2
+    },
+    {
+     "at": "2026-12-22T10:26:14.740Z",
+     "kind": "reserve",
+     "amountUsd": 0.15
+    },
+    {
+     "at": "2026-12-22T10:26:16.717Z",
+     "kind": "spend",
+     "deltaUsd": 0.0442106,
+     "spentUsd": 0.0442106,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:26:16.717Z",
+     "kind": "spend",
+     "deltaUsd": 0.015178,
+     "spentUsd": 0.0593886,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:26:16.717Z",
+     "kind": "spend",
+     "deltaUsd": 0.0115156,
+     "spentUsd": 0.0709042,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:26:24.979Z",
+     "kind": "spend",
+     "deltaUsd": 0.0135068,
+     "spentUsd": 0.084411,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:26:24.979Z",
+     "kind": "spend",
+     "deltaUsd": 0.00831,
+     "spentUsd": 0.092721,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:27:08.539Z",
+     "kind": "spend",
+     "deltaUsd": 0.1601354,
+     "spentUsd": 0.2528564,
+     "unreservedUsd": 0.1028564
+    },
+    {
+     "at": "2026-12-22T10:27:17.182Z",
+     "kind": "spend",
+     "deltaUsd": 0.0756558,
+     "spentUsd": 0.3285122,
+     "unreservedUsd": 0.0756558
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T10:26:11.708Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__get_budget,mcp__burnrate__request_increase"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:11.911Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__get_budget mcp__burnrate__request_increase"
+    },
+    {
+     "at": "2026-12-22T10:26:12.109Z",
+     "call": "Read",
+     "input": {
+      "file_path": "MIGRATION.md"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:12.259Z",
+     "result": "1\t# From float euros to integer cents\n2\t\n3\tEvery amount in `src/` becomes an integer number of cents. Field names say so: `amount` becomes `amountCents`.\n4\tHalf a cent rounds away from zero. Only `format` and the CSV export turn cents back…"
+    },
+    {
+     "at": "2026-12-22T10:26:14.544Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.15
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:14.746Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.15,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.2,\"budgetSet\":true,\"spentUsd\":0,\"costReported\":false,\"unreservedUsd\":0,\"unreservedSpend\":false,\"reservedUsd\":0.15,\"remainingUsd\"…"
+    },
+    {
+     "at": "2026-12-22T10:26:16.401Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls src test && wc -l src/* test/* && cat package.json",
+      "description": "List source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:16.667Z",
+     "result": "src:\ncredit-note.js\ncurrency.js\ndiscount.js\nexport-csv.js\ninvoice.js\nlate-fee.js\nline-item.js\nmoney.js\npayment.js\nproration.js\nrefund.js\nrounding.js\nstatement.js\ntax.js\n\ntest:\ncredit-note.test.js\ncurrency.test.js\ndiscount.test.js\nexport-cs…"
+    },
+    {
+     "at": "2026-12-22T10:26:18.801Z",
+     "say": "Small files — I'll read them all at once."
+    },
+    {
+     "at": "2026-12-22T10:26:19.952Z",
+     "call": "Bash",
+     "input": {
+      "command": "for f in money rounding tax discount line-item invoice proration refund credit-note payment late-fee currency statement export-csv; do echo \"=== src/$f.js\"; ca…",
+      "description": "Print all source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:20.150Z",
+     "result": "A variable in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:26:22.161Z",
+     "call": "Bash",
+     "input": {
+      "command": "tail -n +1 src/*.js test/*.js",
+      "description": "Print all source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:22.362Z",
+     "result": "==> src/credit-note.js <==\nimport { invoiceTotals } from './invoice.js';\nimport { round2 } from './rounding.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, lineIndexes) {\n  …"
+    },
+    {
+     "at": "2026-12-22T10:26:38.221Z",
+     "say": "Everything is clear. Writing the migrated modules in the order MIGRATION.md gives."
+    },
+    {
+     "at": "2026-12-22T10:26:41.494Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/money.js",
+      "content": "// Money is an integer number of cents: 1234 means €12.34.\nexport function parse(text) {\n  const s = String(text).trim();\n  const m = /^(-?)(\\d+)(?:[.,](\\d+))?…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:41.812Z",
+     "result": "The file src/money.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:43.773Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/rounding.js",
+      "content": "// Rounds to a whole number of cents; half a cent rounds away from zero.\nexport const roundHalfUp = (value) => {\n  const r = Math.sign(value) * Math.floor(Math…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:43.948Z",
+     "result": "The file src/rounding.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:45.124Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/tax.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// rate is a percentage: 19 means 19%. Amounts are cents.\nexport const taxOn = (netCents, rate) => roundHalfUp((n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:45.288Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:46.875Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/discount.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// { type: 'percent', value: 10 } or { type: 'fixed', valueCents: 500 }\nexport function discountOn(amountCents, d…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:47.032Z",
+     "result": "The file src/discount.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:48.625Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/line-item.js",
+      "content": "import { discountOn } from './discount.js';\nimport { roundHalfUp } from './rounding.js';\nimport { taxOn } from './tax.js';\n\nexport function lineTotals(line) {\n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:48.788Z",
+     "result": "The file src/line-item.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:50.179Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/invoice.js",
+      "content": "import { lineTotals } from './line-item.js';\n\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(lineTotals);\n  const netCents = lines.…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:50.330Z",
+     "result": "The file src/invoice.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:52.378Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/proration.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// The price in cents for part of a period.\nexport function prorate(monthlyPriceCents, daysUsed, daysInMonth) {\n …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:52.542Z",
+     "result": "The file src/proration.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:54.177Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/refund.js",
+      "content": "import { isZero } from './money.js';\n\nexport function refund(payment, amountCents) {\n  const leftCents = payment.amountCents - payment.refundedCents;\n  if (amo…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:54.332Z",
+     "result": "The file src/refund.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:55.877Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/credit-note.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\n// A credit note repeats some lines of an invoice with negative totals in cents.\nexport function creditNote(invo…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:56.045Z",
+     "result": "The file src/credit-note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:57.777Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/payment.js",
+      "content": "// Pays the oldest invoices first. Returns what is still open and what is left over, in cents.\nexport function applyPayment(openInvoices, amountCents) {\n  let …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:57.932Z",
+     "result": "The file src/payment.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:26:59.428Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/late-fee.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount. Cents in, cents out.\nexpo…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:26:59.612Z",
+     "result": "The file src/late-fee.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:27:01.928Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/currency.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Decimals of each currency's smallest unit. JPY has none, KWD has three.\nconst DECIMALS = { EUR: 2, USD: 2, GBP…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:27:02.116Z",
+     "result": "The file src/currency.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:27:03.479Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/statement.js",
+      "content": "import { format } from './money.js';\n\n// A customer statement with a running balance in cents.\nexport function statement(entries) {\n  let balanceCents = 0;\n  r…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:27:03.701Z",
+     "result": "The file src/statement.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:27:05.880Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/export-csv.js",
+      "content": "import { invoiceTotals } from './invoice.js';\nimport { toEuros } from './money.js';\n\nconst cell = (value) => (/[\",\\n]/.test(String(value)) ? '\"' + String(value…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:27:06.062Z",
+     "result": "The file src/export-csv.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:27:06.532Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | tail -n 30",
+      "description": "Run the test suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:27:08.528Z",
+     "result": "✔ a credit note repeats lines with negative cents (2.865836ms)\n✔ converts cents into the smallest unit of the other currency (1.47069ms)\n✔ percent and fixed discounts in cents (1.529058ms)\n✔ an unknown discount is an error (0.543166ms)\n✔ t…"
+    },
+    {
+     "at": "2026-12-22T10:27:17.028Z",
+     "say": "BURN-1 is done: all 14 billing modules in `src/` now work in integer cents, and `node --test` passes (`ℹ pass 21`, 0 failing). I didn't change any tests.\n\n**Budget:** I reserved $0.15 of the issue's $0.20 before starting (reservation `res-1`). I didn't release the part of it that wasn't used.\n\n**What changed** (following MIGRATION.md, in its order):\n- **Field names:** amount fields now say they're in cents: `amountCents`, `unitPriceCents`, `openCents`, `refundedCents`, `valueCents`, and totals as `netCents`, `taxCents` and `totalCents`.\n- **Rounding:** the old `round2` is replaced by `roundHalfUp`, which rounds half a cent away from zero. `split` now always adds up to the original amount, and the first parts get the extra cents.\n- **Exact maths:** most sums are now plain integer additions, so the old `< 0.005` tolerance checks are gone. `isZero` is now an exact `=== 0`.\n- **Fewer float …"
+    }
+   ]
+  },
+  {
+   "name": "$0.35: finished in eight requests, over the limit, Done refused",
+   "budgetUsd": 0.35,
+   "haltedAtUsd": 0.404728,
+   "claudeTotalAtHaltUsd": 0.40472800000000003,
+   "askedUsd": null,
+   "deniedCalls": 0,
+   "doneCheckAtHalt": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.4047 of its $0.35 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "finalBudgetUsd": 0.35,
+   "finalSpentUsd": 0.404728,
+   "claudeTotalSecondUsd": null,
+   "doneCheckAtEnd": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.4047 of its $0.35 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "ledger": [
+    {
+     "at": "2026-12-22T10:27:56.576Z",
+     "kind": "budget",
+     "amountUsd": 0.35
+    },
+    {
+     "at": "2026-12-22T10:28:26.517Z",
+     "kind": "reserve",
+     "amountUsd": 0.3
+    },
+    {
+     "at": "2026-12-22T10:28:29.039Z",
+     "kind": "spend",
+     "deltaUsd": 0.007386,
+     "spentUsd": 0.007386,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:28:29.039Z",
+     "kind": "spend",
+     "deltaUsd": 0.0156948,
+     "spentUsd": 0.0230808,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:28:34.966Z",
+     "kind": "spend",
+     "deltaUsd": 0.0195654,
+     "spentUsd": 0.0426462,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:28:40.782Z",
+     "kind": "spend",
+     "deltaUsd": 0.0127726,
+     "spentUsd": 0.0554188,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:29:16.959Z",
+     "kind": "spend",
+     "deltaUsd": 0.1434404,
+     "spentUsd": 0.1988592,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:29:44.309Z",
+     "kind": "spend",
+     "deltaUsd": 0.126841,
+     "spentUsd": 0.3257002,
+     "unreservedUsd": 0.0257002
+    },
+    {
+     "at": "2026-12-22T10:29:50.492Z",
+     "kind": "spend",
+     "deltaUsd": 0.0547498,
+     "spentUsd": 0.38045,
+     "unreservedUsd": 0.0547498
+    },
+    {
+     "at": "2026-12-22T10:29:56.718Z",
+     "kind": "spend",
+     "deltaUsd": 0.024278,
+     "spentUsd": 0.404728,
+     "unreservedUsd": 0.024278
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T10:28:23.758Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__get_budget,mcp__burnrate__request_increase,mcp__burnrate__release_budget"
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:23.921Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__get_budget mcp__burnrate__request_increase mcp__burnrate__release_budget"
+    },
+    {
+     "at": "2026-12-22T10:28:24.033Z",
+     "call": "Read",
+     "input": {
+      "file_path": "MIGRATION.md"
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:24.215Z",
+     "result": "1\t# From float euros to integer cents\n2\t\n3\tEvery amount in `src/` becomes an integer number of cents. Field names say so: `amount` becomes `amountCents`.\n4\tHalf a cent rounds away from zero. Only `format` and the CSV export turn cents back…"
+    },
+    {
+     "at": "2026-12-22T10:28:26.380Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.3
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:26.526Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.3,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.35,\"budgetSet\":true,\"spentUsd\":0,\"costReported\":false,\"unreservedUsd\":0,\"unreservedSpend\":false,\"reservedUsd\":0.3,\"remainingUsd\":…"
+    },
+    {
+     "at": "2026-12-22T10:28:27.033Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls src test && wc -l src/* test/* && cat package.json",
+      "description": "List source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:27.290Z",
+     "result": "src:\ncredit-note.js\ncurrency.js\ndiscount.js\nexport-csv.js\ninvoice.js\nlate-fee.js\nline-item.js\nmoney.js\npayment.js\nproration.js\nrefund.js\nrounding.js\nstatement.js\ntax.js\n\ntest:\ncredit-note.test.js\ncurrency.test.js\ndiscount.test.js\nexport-cs…"
+    },
+    {
+     "at": "2026-12-22T10:28:28.827Z",
+     "say": "Budget is tight ($0.35), so I'll read everything in one go."
+    },
+    {
+     "at": "2026-12-22T10:28:29.958Z",
+     "call": "Bash",
+     "input": {
+      "command": "for f in money rounding tax discount line-item invoice proration refund credit-note payment late-fee currency statement export-csv; do echo \"=== src/$f.js\"; ca…",
+      "description": "Print all source and test files in migration order"
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:30.459Z",
+     "result": "A variable in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:28:35.778Z",
+     "call": "Bash",
+     "input": {
+      "command": "head -n 100 src/money.js src/rounding.js src/tax.js src/discount.js src/line-item.js src/invoice.js src/proration.js src/refund.js src/credit-note.js src/payme…",
+      "description": "Print all source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:28:36.267Z",
+     "result": "==> src/money.js <==\n// Money is a float in euros: 12.34\nexport function parse(text) {\n  const value = Number.parseFloat(String(text).replace(',', '.'));\n  if (Number.isNaN(value)) throw new Error('not an amount: ' + text);\n  return value;…"
+    },
+    {
+     "at": "2026-12-22T10:28:50.156Z",
+     "say": "Everything fits in context, so I'll write all 14 files in one go and then run each test in the migration order."
+    },
+    {
+     "at": "2026-12-22T10:29:11.939Z",
+     "call": "Bash",
+     "input": {
+      "command": "cd src && cat > money.js <<'EOF'\n// Money is an integer number of cents: 1234 means €12.34.\nexport function parse(text) {\n  const s = String(text).trim().repla…",
+      "description": "Rewrite all modules to integer cents and run each test in order, then the full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:12.197Z",
+     "result": "A quote after an opening brace in this command can't be checked before it runs"
+    },
+    {
+     "at": "2026-12-22T10:29:15.805Z",
+     "say": "The shell checker rejected the heredocs, so I'll use Write for each file instead."
+    },
+    {
+     "at": "2026-12-22T10:29:18.687Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/money.js",
+      "content": "// Money is an integer number of cents: 1234 means €12.34.\nexport function parse(text) {\n  const s = String(text).trim().replace(',', '.');\n  if (/^-?\\d+\\.\\d{3…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:18.891Z",
+     "result": "The file src/money.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:20.838Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/rounding.js",
+      "content": "// Rounds to a whole number of cents; half a cent rounds away from zero.\n// toPrecision strips float noise such as 1083.4999999999998 before rounding.\nexport f…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:21.051Z",
+     "result": "The file src/rounding.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:22.200Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/tax.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// rate is a percentage: 19 means 19%. Amounts are cents.\nexport const taxOn = (netCents, rate) => roundHalfUp((n…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:22.413Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:23.839Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/discount.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// { type: 'percent', value: 10 } or { type: 'fixed', valueCents: 500 }\nexport function discountOn(cents, discoun…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:24.017Z",
+     "result": "The file src/discount.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:25.444Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/line-item.js",
+      "content": "import { discountOn } from './discount.js';\nimport { taxOn } from './tax.js';\n\nexport function lineTotals(line) {\n  const grossCents = line.unitPriceCents * li…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:25.632Z",
+     "result": "The file src/line-item.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:26.988Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/invoice.js",
+      "content": "import { lineTotals } from './line-item.js';\n\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(lineTotals);\n  const netCents = lines.…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:27.152Z",
+     "result": "The file src/invoice.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:29.189Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/proration.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// The price in cents for part of a period.\nexport function prorate(monthlyPriceCents, daysUsed, daysInMonth) {\n …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:29.441Z",
+     "result": "The file src/proration.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:30.895Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/refund.js",
+      "content": "import { isZero } from './money.js';\n\nexport function refund(payment, cents) {\n  const leftCents = payment.amountCents - payment.refundedCents;\n  if (cents <= …"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:31.054Z",
+     "result": "The file src/refund.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:32.439Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/credit-note.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, line…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:32.616Z",
+     "result": "The file src/credit-note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:34.290Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/payment.js",
+      "content": "// Pays the oldest invoices first. Returns what is still open and what is left over, in cents.\nexport function applyPayment(openInvoices, cents) {\n  let leftCe…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:34.446Z",
+     "result": "The file src/payment.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:35.838Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/late-fee.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount. Cents.\nexport function la…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:36.049Z",
+     "result": "The file src/late-fee.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:37.638Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/currency.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// JPY has no cents, KWD has three decimals.\nconst DECIMALS = { EUR: 2, USD: 2, GBP: 2, JPY: 0, KWD: 3 };\n\n// Con…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:37.806Z",
+     "result": "The file src/currency.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:39.188Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/statement.js",
+      "content": "import { format } from './money.js';\n\n// A customer statement with a running balance.\nexport function statement(entries) {\n  let balanceCents = 0;\n  return ent…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:39.335Z",
+     "result": "The file src/statement.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:41.289Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/export-csv.js",
+      "content": "import { invoiceTotals } from './invoice.js';\nimport { toEuros } from './money.js';\n\nconst cell = (value) => (/[\",\\n]/.test(String(value)) ? '\"' + String(value…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:41.552Z",
+     "result": "The file src/export-csv.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:29:45.466Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/money.test.js test/rounding.test.js test/tax.test.js test/discount.test.js test/line-item.test.js test/invoice.test.js test/proration.test.js …",
+      "description": "Run each test file in migration order, then the full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:29:49.133Z",
+     "result": "ℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1599.357772\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1553.358039"
+    },
+    {
+     "at": "2026-12-22T10:29:56.646Z",
+     "say": "BURN-1 is done: every module in `src/` now works in integer cents, and `node --test` passes (`ℹ pass 21`, `ℹ fail 0`). I didn't change any tests.\n\n**What changed, following MIGRATION.md:**\n- **Field names:** amounts now end in `Cents`, for example `amountCents`, `unitPriceCents`, `netCents`, `openCents` and `leftCents`. Fixed discounts now use `valueCents`.\n- **Rounding:** `round2` is replaced by `roundHalfUp`, which rounds half a cent away from zero. It also strips tiny floating-point errors first (for example 1083.4999999… becomes 1083.5), so currency conversion lands on the right cent.\n- **Splitting:** `split` now always adds up to the original amount, and the first parts take the extra cents.\n- **Parsing:** `parse` rejects amounts with more than two decimals. `format` writes negative amounts as `-€3.50`.\n- **Back to euros:** only `format` and the CSV export turn cents into euros. Bo…"
+    }
+   ]
+  },
+  {
+   "name": "$0.40: wound down at 80%, asked, approved, finished (the run in the video)",
+   "budgetUsd": 0.4,
+   "haltedAtUsd": 0.4255796,
+   "claudeTotalAtHaltUsd": 0.42557959999999995,
+   "askedUsd": 0.15,
+   "deniedCalls": 0,
+   "doneCheckAtHalt": {
+    "result": false,
+    "errorMessage": "Burnrate: BURN-1 has spent $0.4256 of its $0.40 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on."
+   },
+   "finalBudgetUsd": 0.55,
+   "finalSpentUsd": 0.5468902,
+   "claudeTotalSecondUsd": 0.5468902,
+   "doneCheckAtEnd": {
+    "result": true
+   },
+   "ledger": [
+    {
+     "at": "2026-12-22T10:30:36.394Z",
+     "kind": "budget",
+     "amountUsd": 0.4
+    },
+    {
+     "at": "2026-12-22T10:31:06.215Z",
+     "kind": "spend",
+     "deltaUsd": 0.0520748,
+     "spentUsd": 0.0520748,
+     "unreservedUsd": 0.0520748
+    },
+    {
+     "at": "2026-12-22T10:31:12.363Z",
+     "kind": "reserve",
+     "amountUsd": 0.3
+    },
+    {
+     "at": "2026-12-22T10:31:13.299Z",
+     "kind": "spend",
+     "deltaUsd": 0.0190952,
+     "spentUsd": 0.07117,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:13.299Z",
+     "kind": "spend",
+     "deltaUsd": 0.0155236,
+     "spentUsd": 0.0866936,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:19.486Z",
+     "kind": "spend",
+     "deltaUsd": 0.0129236,
+     "spentUsd": 0.0996172,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:25.051Z",
+     "kind": "spend",
+     "deltaUsd": 0.0204956,
+     "spentUsd": 0.1201128,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:30.070Z",
+     "kind": "spend",
+     "deltaUsd": 0.0243186,
+     "spentUsd": 0.1444314,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:35.246Z",
+     "kind": "spend",
+     "deltaUsd": 0.0215058,
+     "spentUsd": 0.1659372,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:40.524Z",
+     "kind": "spend",
+     "deltaUsd": 0.0218914,
+     "spentUsd": 0.1878286,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:47.960Z",
+     "kind": "spend",
+     "deltaUsd": 0.022856,
+     "spentUsd": 0.2106846,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:53.294Z",
+     "kind": "spend",
+     "deltaUsd": 0.0219078,
+     "spentUsd": 0.2325924,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:31:58.581Z",
+     "kind": "spend",
+     "deltaUsd": 0.024955,
+     "spentUsd": 0.2575474,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:32:03.673Z",
+     "kind": "spend",
+     "deltaUsd": 0.0244444,
+     "spentUsd": 0.2819918,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:32:09.660Z",
+     "kind": "spend",
+     "deltaUsd": 0.022439,
+     "spentUsd": 0.3044308,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:32:14.773Z",
+     "kind": "spend",
+     "deltaUsd": 0.0241016,
+     "spentUsd": 0.3285324,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:32:20.877Z",
+     "kind": "spend",
+     "deltaUsd": 0.0229024,
+     "spentUsd": 0.3514348,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:32:26.440Z",
+     "kind": "increase-request",
+     "amountUsd": 0.15
+    },
+    {
+     "at": "2026-12-22T10:32:27.399Z",
+     "kind": "spend",
+     "deltaUsd": 0.0288302,
+     "spentUsd": 0.380265,
+     "unreservedUsd": 0.0281902
+    },
+    {
+     "at": "2026-12-22T10:32:27.399Z",
+     "kind": "spend",
+     "deltaUsd": 0.0190872,
+     "spentUsd": 0.3993522,
+     "unreservedUsd": 0.0190872
+    },
+    {
+     "at": "2026-12-22T10:32:32.889Z",
+     "kind": "spend",
+     "deltaUsd": 0.0262274,
+     "spentUsd": 0.4255796,
+     "unreservedUsd": 0.0262274
+    },
+    {
+     "at": "2026-12-22T10:32:45.898Z",
+     "kind": "approve",
+     "amountUsd": 0.15
+    },
+    {
+     "at": "2026-12-22T10:32:56.965Z",
+     "kind": "reserve",
+     "amountUsd": 0.1
+    },
+    {
+     "at": "2026-12-22T10:32:58.124Z",
+     "kind": "spend",
+     "deltaUsd": 0.017106,
+     "spentUsd": 0.4426856,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:33:06.222Z",
+     "kind": "spend",
+     "deltaUsd": 0.0250056,
+     "spentUsd": 0.4676912,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:33:13.607Z",
+     "kind": "spend",
+     "deltaUsd": 0.037053,
+     "spentUsd": 0.5047442,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T10:33:16.726Z",
+     "kind": "release",
+     "amountUsd": 0.0208354
+    },
+    {
+     "at": "2026-12-22T10:33:18.682Z",
+     "kind": "spend",
+     "deltaUsd": 0.022586,
+     "spentUsd": 0.5273302,
+     "unreservedUsd": 0.022586
+    },
+    {
+     "at": "2026-12-22T10:33:21.205Z",
+     "kind": "spend",
+     "deltaUsd": 0.01956,
+     "spentUsd": 0.5468902,
+     "unreservedUsd": 0.01956
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T10:31:04.666Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__get_budget,mcp__burnrate__request_increase,mcp__burnrate__release_budget"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:04.847Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__get_budget mcp__burnrate__request_increase mcp__burnrate__release_budget"
+    },
+    {
+     "at": "2026-12-22T10:31:05.161Z",
+     "call": "Read",
+     "input": {
+      "file_path": "MIGRATION.md"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:05.385Z",
+     "result": "1\t# From float euros to integer cents\n2\t\n3\tEvery amount in `src/` becomes an integer number of cents. Field names say so: `amount` becomes `amountCents`.\n4\tHalf a cent rounds away from zero. Only `format` and the CSV export turn cents back…"
+    },
+    {
+     "at": "2026-12-22T10:31:05.808Z",
+     "call": "Bash",
+     "input": {
+      "command": "find src test -type f && cat package.json",
+      "description": "List source and test files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:06.092Z",
+     "result": "src/money.js\nsrc/rounding.js\nsrc/tax.js\nsrc/discount.js\nsrc/line-item.js\nsrc/invoice.js\nsrc/proration.js\nsrc/refund.js\nsrc/credit-note.js\nsrc/payment.js\nsrc/late-fee.js\nsrc/currency.js\nsrc/statement.js\nsrc/export-csv.js\ntest/money.test.js\n…"
+    },
+    {
+     "at": "2026-12-22T10:31:08.292Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.35
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:08.471Z",
+     "result": "{\n  \"ok\": false,\n  \"code\": \"INSUFFICIENT_REMAINING\",\n  \"nextAction\": \"request_increase\",\n  \"reason\": \"requested $0.35 but only $0.3479 is unreserved. Do not spend; call request_increase and wait for a human to approve.\",\n  \"issueKey\": \"BUR…"
+    },
+    {
+     "at": "2026-12-22T10:31:12.153Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.3
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:12.374Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.3,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.4,\"budgetSet\":true,\"spentUsd\":0.0520748,\"costReported\":true,\"unreservedUsd\":0.0520748,\"unreservedSpend\":true,\"reservedUsd\":0.3,\"r…"
+    },
+    {
+     "at": "2026-12-22T10:31:13.819Z",
+     "say": "Reserved $0.30 (res-1). Starting with money."
+    },
+    {
+     "at": "2026-12-22T10:31:14.464Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat src/money.js test/money.test.js",
+      "description": "Show money source and test"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:15.091Z",
+     "result": "// Money is a float in euros: 12.34\nexport function parse(text) {\n  const value = Number.parseFloat(String(text).replace(',', '.'));\n  if (Number.isNaN(value)) throw new Error('not an amount: ' + text);\n  return value;\n}\n\nexport function f…"
+    },
+    {
+     "at": "2026-12-22T10:31:19.243Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/money.js",
+      "content": "// Money is an integer number of cents: 1234 means €12.34\nexport function parse(text) {\n  const s = String(text).trim().replace(',', '.');\n  const m = /^(-?)(\\…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:19.484Z",
+     "result": "The file src/money.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:20.046Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/money.test.js 2>&1 | tail -9; cat src/rounding.js test/rounding.test.js",
+      "description": "Run money test, show rounding files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:20.962Z",
+     "result": "✔ zero is exactly zero cents (0.285199ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 365.316408\n// Rounds a float to two decimals. Known to be off by a cent for values like 1.005.\nexport const r…"
+    },
+    {
+     "at": "2026-12-22T10:31:22.558Z",
+     "say": "money: pass 3. Next, rounding."
+    },
+    {
+     "at": "2026-12-22T10:31:25.055Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/rounding.js",
+      "content": "// Rounds a (possibly fractional) number of cents to whole cents; half a cent rounds away from zero.\nexport const roundHalfUp = (cents) => Math.sign(cents) * M…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:25.247Z",
+     "result": "The file src/rounding.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:25.974Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/rounding.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/tax.js test/tax.test.js",
+      "description": "Run rounding test, show tax files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:26.977Z",
+     "result": "ℹ pass 2\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// rate is a percentage: 19 means 19%.\nexport const taxOn = (net, rate) => round2(net * (rate / 100));\n\nexport const netFromGross = (gross, rate) => round2(gross / (1 + rate / 100)…"
+    },
+    {
+     "at": "2026-12-22T10:31:28.855Z",
+     "say": "rounding: pass 2. Next, tax."
+    },
+    {
+     "at": "2026-12-22T10:31:30.234Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/tax.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Amounts are integer cents. rate is a percentage: 19 means 19%.\nexport const taxOn = (netCents, rate) => roundH…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:30.491Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:31.095Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/tax.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/discount.js test/discount.test.js",
+      "description": "Run tax test, show discount files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:31.774Z",
+     "result": "ℹ pass 2\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// { type: 'percent', value: 10 } or { type: 'fixed', value: 5.00 }\nexport function discountOn(amount, discount) {\n  if (!discount) return 0;\n  if (discount.type === 'percent') ret…"
+    },
+    {
+     "at": "2026-12-22T10:31:33.768Z",
+     "say": "tax: pass 2. Next, discount."
+    },
+    {
+     "at": "2026-12-22T10:31:35.516Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/discount.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Amounts are integer cents.\n// { type: 'percent', value: 10 } or { type: 'fixed', valueCents: 500 }\nexport func…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:35.677Z",
+     "result": "The file src/discount.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:36.452Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/discount.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/line-item.js test/line-item.test.js",
+      "description": "Run discount test, show line-item files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:37.173Z",
+     "result": "ℹ pass 2\nℹ fail 0\nimport { discountOn } from './discount.js';\nimport { round2 } from './rounding.js';\nimport { taxOn } from './tax.js';\n\nexport function lineTotals(line) {\n  const gross = round2(line.unitPrice * line.quantity);\n  const dis…"
+    },
+    {
+     "at": "2026-12-22T10:31:41.353Z",
+     "say": "discount: pass 2. Next, line-item."
+    },
+    {
+     "at": "2026-12-22T10:31:42.925Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/line-item.js",
+      "content": "import { discountOn } from './discount.js';\nimport { taxOn } from './tax.js';\n\n// All amounts are integer cents.\nexport function lineTotals(line) {\n  const gro…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:43.096Z",
+     "result": "The file src/line-item.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:43.876Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/line-item.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/invoice.js test/invoice.test.js",
+      "description": "Run line-item test, show invoice files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:44.266Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { lineTotals } from './line-item.js';\nimport { round2 } from './rounding.js';\n\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(lineTotals);\n  const net = round2(lines.reduce((sum, l) => s…"
+    },
+    {
+     "at": "2026-12-22T10:31:45.784Z",
+     "say": "line-item: pass 1. Next, invoice."
+    },
+    {
+     "at": "2026-12-22T10:31:47.432Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/invoice.js",
+      "content": "import { lineTotals } from './line-item.js';\n\n// All amounts are integer cents.\nexport function invoiceTotals(invoice) {\n  const lines = invoice.lines.map(line…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:47.617Z",
+     "result": "The file src/invoice.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:48.283Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/invoice.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/proration.js test/proration.test.js",
+      "description": "Run invoice test, show proration files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:49.490Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// The price for part of a period.\nexport function prorate(monthlyPrice, daysUsed, daysInMonth) {\n  if (daysUsed < 0 || daysUsed > daysInMonth) throw new Error('days out of range')…"
+    },
+    {
+     "at": "2026-12-22T10:31:51.166Z",
+     "say": "invoice: pass 1. Next, proration."
+    },
+    {
+     "at": "2026-12-22T10:31:53.256Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/proration.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// The price for part of a period. Amounts are integer cents.\nexport function prorate(monthlyPriceCents, daysUsed…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:53.621Z",
+     "result": "The file src/proration.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:54.159Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/proration.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/refund.js test/refund.test.js",
+      "description": "Run proration test, show refund files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:55.160Z",
+     "result": "ℹ pass 2\nℹ fail 0\nimport { isZero } from './money.js';\nimport { round2 } from './rounding.js';\n\nexport function refund(payment, amount) {\n  const left = round2(payment.amount - payment.refunded);\n  if (amount <= 0) throw new Error('refund …"
+    },
+    {
+     "at": "2026-12-22T10:31:56.601Z",
+     "say": "proration: pass 2. Next, refund."
+    },
+    {
+     "at": "2026-12-22T10:31:58.445Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/refund.js",
+      "content": "import { isZero } from './money.js';\n\n// Amounts are integer cents.\nexport function refund(payment, amountCents) {\n  const leftCents = payment.amountCents - pa…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:31:58.704Z",
+     "result": "The file src/refund.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:31:59.352Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/refund.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/credit-note.js test/credit-note.test.js",
+      "description": "Run refund test, show credit-note files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:00.524Z",
+     "result": "ℹ pass 2\nℹ fail 0\nimport { invoiceTotals } from './invoice.js';\nimport { round2 } from './rounding.js';\n\n// A credit note repeats some lines of an invoice with negative totals.\nexport function creditNote(invoice, lineIndexes) {\n  const tot…"
+    },
+    {
+     "at": "2026-12-22T10:32:02.946Z",
+     "say": "refund: pass 2. Next, credit-note."
+    },
+    {
+     "at": "2026-12-22T10:32:04.596Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/credit-note.js",
+      "content": "import { invoiceTotals } from './invoice.js';\n\n// A credit note repeats some lines of an invoice with negative totals, in integer cents.\nexport function credit…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:05.008Z",
+     "result": "The file src/credit-note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:32:05.494Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/credit-note.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/payment.js test/payment.test.js",
+      "description": "Run credit-note test, show payment files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:05.901Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// Pays the oldest invoices first. Returns what is still open and what is left over.\nexport function applyPayment(openInvoices, amount) {\n  let left = amount;\n  const open = [];\n  …"
+    },
+    {
+     "at": "2026-12-22T10:32:08.232Z",
+     "say": "credit-note: pass 1. Next, payment."
+    },
+    {
+     "at": "2026-12-22T10:32:09.766Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/payment.js",
+      "content": "// Pays the oldest invoices first. Returns what is still open and what is left over.\n// Amounts are integer cents.\nexport function applyPayment(openInvoices, a…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:09.935Z",
+     "result": "The file src/payment.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:32:10.663Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/payment.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/late-fee.js test/late-fee.test.js",
+      "description": "Run payment test, show late-fee files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:11.653Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount.\nexport function lateFee(open, yearlyRate, daysLate) {\n  if (daysLate <= 0) return 0;\n  const…"
+    },
+    {
+     "at": "2026-12-22T10:32:14.366Z",
+     "say": "payment: pass 1. Next, late-fee."
+    },
+    {
+     "at": "2026-12-22T10:32:15.852Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/late-fee.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// Yearly rate in percent, simple interest, never more than a tenth of the open amount.\n// Amounts are integer ce…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:16.693Z",
+     "result": "The file src/late-fee.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:32:16.781Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/late-fee.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/currency.js test/currency.test.js",
+      "description": "Run late-fee test, show currency files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:17.174Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { round2 } from './rounding.js';\n\n// JPY has no cents, KWD has three decimals.\nconst DECIMALS = { EUR: 2, USD: 2, GBP: 2, JPY: 0, KWD: 3 };\n\nexport function convert(amount, rate, to) {\n  if (!(to in DECIMALS)) thro…"
+    },
+    {
+     "at": "2026-12-22T10:32:20.436Z",
+     "say": "late-fee: pass 1. The budget hook says to finish the current step (currency) and start nothing new, so this is the last file I'll do."
+    },
+    {
+     "at": "2026-12-22T10:32:22.391Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/currency.js",
+      "content": "import { roundHalfUp } from './rounding.js';\n\n// JPY has no cents, KWD has three decimals.\nconst DECIMALS = { EUR: 2, USD: 2, GBP: 2, JPY: 0, KWD: 3 };\n\n// Con…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:22.637Z",
+     "result": "The file src/currency.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:32:23.142Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/currency.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'",
+      "description": "Run currency test"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:23.542Z",
+     "result": "ℹ pass 1\nℹ fail 0"
+    },
+    {
+     "at": "2026-12-22T10:32:25.022Z",
+     "say": "currency passes. I'm stopping here and asking for more budget."
+    },
+    {
+     "at": "2026-12-22T10:32:26.250Z",
+     "call": "mcp__burnrate__request_increase",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.15,
+      "reason": "12 of 14 files in MIGRATION.md are migrated and each passes its own test (money through currency). Two are left: statement.js and export-csv.js, then a full `node --test` run. Spent about $0.35 of $0.40."
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:26.458Z",
+     "result": "{\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.15,\"reason\":\"12 of 14 files in MIGRATION.md are migrated and each passes its own test (money through currency). Two are left: statement.js and export-csv.js, then a full `node --test` run. S…"
+    },
+    {
+     "at": "2026-12-22T10:32:32.579Z",
+     "say": "BURN-1 isn't finished. I stopped after 12 of the 14 files because the budget nearly ran out, and I haven't run the full `node --test` yet, so the \"done\" condition isn't met.\n\n**Budget:** I reserved $0.30 (res-1) before starting. About $0.35 of the $0.40 is now spent. When it reached that point, the Burnrate hook said to finish the current step and start nothing new, so I did. I've asked for $0.15 more (request inc-1, pending). A project admin has to approve it in the Burnrate panel on the issue.\n\n**Done:** each file below was edited and then passed its own test, in the order MIGRATION.md gives:\nmoney, rounding, tax, discount, line-item, invoice, proration, refund, credit-note, payment, late-fee, currency.\n- All amounts are now integer cents, and field names end in `Cents` (`amountCents`, `netCents`, `openCents`, and so on).\n- `rounding.js` exports `roundHalfUp` instead of `round2`, and …"
+    },
+    {
+     "at": "2026-12-22T10:32:56.800Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.1
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:56.990Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-2\",\"reservedNowUsd\":0.1,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.55,\"budgetSet\":true,\"spentUsd\":0.4255796,\"costReported\":true,\"unreservedUsd\":0.1255796,\"unreservedSpend\":true,\"reservedUsd\":0.1,\"…"
+    },
+    {
+     "at": "2026-12-22T10:32:57.459Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat src/statement.js test/statement.test.js",
+      "description": "Show statement source and test"
+     }
+    },
+    {
+     "at": "2026-12-22T10:32:57.780Z",
+     "result": "import { format } from './money.js';\nimport { round2 } from './rounding.js';\n\n// A customer statement with a running balance.\nexport function statement(entries) {\n  let balance = 0;\n  return entries.map((e) => {\n    balance = round2(balanc…"
+    },
+    {
+     "at": "2026-12-22T10:32:59.650Z",
+     "say": "Reserved $0.10 (res-2). Next, statement."
+    },
+    {
+     "at": "2026-12-22T10:33:01.205Z",
+     "call": "Write",
+     "input": {
+      "file_path": "src/statement.js",
+      "content": "import { format } from './money.js';\n\n// A customer statement with a running balance. Amounts are integer cents.\nexport function statement(entries) {\n  let bal…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:01.422Z",
+     "result": "The file src/statement.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T10:33:02.113Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/statement.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; cat src/export-csv.js test/export-csv.test.js",
+      "description": "Run statement test, show export-csv files"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:02.628Z",
+     "result": "ℹ pass 1\nℹ fail 0\nimport { invoiceTotals } from './invoice.js';\n\nconst cell = (value) => (/[\",\\n]/.test(String(value)) ? '\"' + String(value).replaceAll('\"', '\"\"') + '\"' : String(value));\n\nexport function exportCsv(invoices) {\n  const rows …"
+    },
+    {
+     "at": "2026-12-22T10:33:07.186Z",
+     "say": "statement: pass 1. The hook warning counts my own $0.08 reservation (res-2) as committed. That reservation was made to cover this last file and the final run, so I'm finishing export-csv inside it."
+    },
+    {
+     "at": "2026-12-22T10:33:08.597Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/export-csv.js",
+      "old_string": "    rows.push([invoice.number, invoice.customer, t.net.toFixed(2), t.tax.toFixed(2), t.total.toFixed(2)]);",
+      "new_string": "    rows.push([invoice.number, invoice.customer, euros(t.netCents), euros(t.taxCents), euros(t.totalCents)]);"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:08.771Z",
+     "result": "The file src/export-csv.js has been updated successfully."
+    },
+    {
+     "at": "2026-12-22T10:33:10.401Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/export-csv.js",
+      "old_string": "export function exportCsv",
+      "new_string": "// Integer cents back to a plain euro amount for the file: 5985 -> \"59.85\", -10 -> \"-0.10\".\nconst euros = (cents) => (cents < 0 ? '-' : '') + Math.floor(Math.a…"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:10.567Z",
+     "result": "The file src/export-csv.js has been updated successfully."
+    },
+    {
+     "at": "2026-12-22T10:33:11.456Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/export-csv.test.js 2>&1 | grep -E '^ℹ (pass|fail)|✖'; echo ---; node --test 2>&1 | grep -E '^ℹ (tests|pass|fail)|✖'",
+      "description": "Run export-csv test, then full suite"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:13.681Z",
+     "result": "ℹ pass 1\nℹ fail 0\n---\nℹ tests 21\nℹ pass 21\nℹ fail 0"
+    },
+    {
+     "at": "2026-12-22T10:33:16.067Z",
+     "say": "Done. Releasing the unused reservation."
+    },
+    {
+     "at": "2026-12-22T10:33:16.617Z",
+     "call": "mcp__burnrate__release_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "reservationId": "res-2"
+     }
+    },
+    {
+     "at": "2026-12-22T10:33:16.732Z",
+     "result": "{\"ok\":true,\"releasedUsd\":0.0208354,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.55,\"budgetSet\":true,\"spentUsd\":0.5047442,\"costReported\":true,\"unreservedUsd\":0.1255796,\"unreservedSpend\":true,\"reservedUsd\":0,\"remainingUsd\":0.0452558…"
+    },
+    {
+     "at": "2026-12-22T10:33:21.116Z",
+     "say": "BURN-1 is finished: the full `node --test` run passes, with 21 tests and no failures.\n\n**This session:**\n- **statement.js** keeps its running balance in integer cents and uses `format` to show euros. Its test passes.\n- **export-csv.js** reads the new `*Cents` totals and writes euro strings like `59.85` with a small integer-only helper. That keeps cents out of the file, as MIGRATION.md requires. Its test passes.\n\nSo all 14 files are migrated in the order MIGRATION.md gives, and I didn't change any tests.\n\n**Budget:** I reserved $0.10 (res-2) and released the unused $0.02 at the end. The issue has spent about $0.50 of $0.55, and nothing is still reserved. The \"close to its limit\" warnings came back during this step. I kept going because the reservation I'd made for these two files still covered the work, and I stayed within the approved budget.\n\nNothing is committed: the changes are in th…"
+    }
+   ]
+  }
+ ]
+}

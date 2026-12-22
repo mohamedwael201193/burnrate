@@ -13,7 +13,7 @@ Burnrate+
 ## Tagline (elevator pitch, 200 characters at most)
 
 ```
-Forge app for Jira that stops an AI agent before its next tool call once its ticket is over budget. It reserves via rovo:mcp, real cost lands on the issue, and only a human can approve more.
+Forge app for Jira that stops an AI agent before its next tool call once its ticket is over budget. It can reserve via rovo:mcp, real cost lands on the issue, and only a human can approve more.
 ```
 
 ## Category
@@ -44,8 +44,8 @@ Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-bu
 
 ```
 Burnrate+ is a Forge app for Jira. It gives an issue an AI budget, and stops the agent working on that issue when the money is gone.
-The agent reserves through rovo:mcp, its real cost lands on the ticket, Done is refused while over budget, and only a person can approve more.
-Try it with no account: https://burnrate-mirror.vercel.app (the app's own screens and rules, sample data). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
+Agents can reserve through rovo:mcp, their real cost lands on the ticket, Done is refused while over budget, and only a person can approve more.
+Try it with no account: https://burnrate-mirror.vercel.app (the app's own screens, rules and hook, sample data, a scripted agent). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
 Bonus claimed: Best app with Atlassian MCP. No Teamwork Graph claim and no Rovo agent claim.
 
 ## The problem
@@ -56,7 +56,7 @@ A cap at the AI provider or a gateway covers a key, a team or a month. It cannot
 ## What happens on a ticket
 
 1. A person sets the budget in the Burnrate panel on the issue.
-2. Before expensive work, the agent reserves through Atlassian MCP. Asking for more than is left is refused.
+2. Before expensive work, the agent can reserve money through Atlassian MCP. Asking for more than is left is refused.
 3. Claude Code reports the price of each request over OpenTelemetry, and it lands on the issue once. Money nobody reserved is flagged.
 4. From 80% the agent is told to finish and ask, and may not start subagents. At 100% a Claude Code hook denies its next tool call.
 5. Jira refuses to move the issue to Done while it is over budget.
@@ -66,19 +66,19 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens cannot disagree. 197 tests.
+One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens cannot disagree. 198 tests.
 
 ## What ran live
 
 On the production install: Jira refused Done at $2.37 of $2.00 (sample data), and JQL found the over-budget issue.
 On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
-On a local stand-in for Jira, in the video: a real agent on a real bug fix reserved, was denied an edit at its limit, asked, was approved with a scripted click, and finished with all tests passing.
+On a local stand-in for Jira, in the video: a real agent on a 14-file refactor with a $0.40 budget reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved with a scripted click, and finished with all 21 tests passing. On a $0.35 budget its next command was denied. These sessions used our backup endpoint, not Atlassian MCP.
 Not yet on production: the MCP sign-in and an agent's own cost.
 
 ## Challenges, and what we learned
 
-The stop is late by design. Cost arrives after a request, so an agent can pass its budget before the next check. We measured it instead of hiding it: recorded sessions halted at 1.38 to 3.05 times budgets of less than one cent, each over by less than $0.003.
-A real run found a flaw no test had. Our hook also blocked the lookup Claude Code needs before it can call a new tool, so a stopped agent could not ask for more. We fixed it and ran the session again.
+The stop is late by design. Cost arrives after a request, so an agent can pass its budget before the next check. We measured it instead of hiding it: on budgets of $0.20 to $0.40 the refactor ended $0.03 to $0.13 over. Twice the agent finished in a few large requests before the hook could see the cost; Done was still refused.
+Real runs found flaws no test had. Our hook also blocked the lookup Claude Code needs before it can call a new tool, so a stopped agent could not ask for more. And a stopped agent asked for too little, because its last requests were still being billed; now it is told so.
 
 ## Limits
 

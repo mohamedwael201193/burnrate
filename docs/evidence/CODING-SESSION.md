@@ -12,7 +12,7 @@
 
 The task was a small invoice project with one bug in each of three files and a test for each.
 
-## The run in the video
+## The main run
 
 | Time (UTC) | What happened | On the ledger |
 |---|---|---|

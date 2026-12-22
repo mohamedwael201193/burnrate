@@ -410,7 +410,7 @@ a { color: inherit; }
         <div>
           <span class="beat-n">2</span>
           <h3>The agent holds money first</h3>
-          <p>Before expensive work it reserves through Atlassian MCP. Ask for more than what is left and the reservation is refused.</p>
+          <p>Before expensive work it can reserve through Atlassian MCP. Ask for more than what is left and the reservation is refused.</p>
         </div>
         <div class="read num">
           <div class="read-top"><p class="big" data-money>$0.00</p><p class="of">spent, <b>$0.50</b> held</p></div>
@@ -437,7 +437,7 @@ a { color: inherit; }
           <span class="beat-n">4</span>
           <h3>Past the limit, the agent stops</h3>
           <p>One more request costs $0.44. The hook denies the next tool call, and the Burnrate validator refuses Done.</p>
-          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit: our recorded runs, on budgets under one cent, halted at 1.4 to 3 times theirs.</p>
+          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit: on budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over.</p>
         </div>
         <div class="read num">
           <div class="read-top"><p class="big" data-money>$2.37</p><p class="of">of <b>$2.00</b> budget, <b>119%</b></p></div>
@@ -512,7 +512,7 @@ a { color: inherit; }
     <div class="tour">
       <div class="shot panel rv">
         <h3>Issue panel</h3>
-        <div class="device"><div class="crop"><img src="assets/panel-over.webp" width="840" height="1640" decoding="sync" alt="Issue panel on sample data: BURN-1 is over budget at $2.37 of $2.00. Hook denies the next tool call, Done is refused, and +$1.00 is waiting for approval."></div></div>
+        <div class="device"><div class="crop"><img src="assets/panel-over.webp" width="840" height="1640" decoding="sync" alt="Issue panel on sample data: BURN-1 is over budget at $2.37 of $2.00. The hook denies the next tool call, Done is refused, and +$1.00 is waiting for approval."></div></div>
       </div>
       <div class="shot rv" style="--n:1">
         <div class="shot-h">
@@ -562,13 +562,13 @@ a { color: inherit; }
     <ul class="rows">
       <li><span class="st">Live, development</span><b>The hook denies the next tool call over budget</b><p>Real Claude Code sessions, 22 December 2026. Two were denied at a budget of $0.0055, and each stop was recorded on its ticket.</p></li>
       <li><span class="st">Live, production</span><b>Jira refuses Done over budget</b><p>22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused. An admin attaches the validator to Done once.</p></li>
-      <li><span class="st">Live, development</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
+      <li><span class="st">Live, development</span><b>The budget tools answer through Atlassian MCP</b><p>Signed in over OAuth, 21 December 2026: read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
       <li><span class="st">Live, development</span><b>Real Claude Code cost lands on the issue</b><p>Three sessions, equal to Claude Code's own total to 8 decimals.</p></li>
       <li><span class="st">Live, production</span><b>JQL search on the budget property</b><p>22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
       <li><span class="st">Live, development</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent reserving, stopped, approved and finishing a bug fix, on a local stand-in for Jira: <a href="proof.html#coding-session">the coding session</a>. Backend tests: 197 of 197 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets</a>. Backend tests: 198 of 198 pass.</p>
   </div>
 </section>
 
