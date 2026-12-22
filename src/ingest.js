@@ -1,10 +1,13 @@
 // Pure webtrigger request handlers (OTLP ingest + MCP) — Forge request shape in, {statusCode, headers, body} out.
 import { secretMatches } from './secret.js';
 import { parseOtlp } from './otel.js';
-import { applyPoints, recordStop, summary, verdict } from './budget.js';
+import { applyPoints, recordStop, refusal, summary, verdict } from './budget.js';
+import { redeemTicket, sessionTag } from './ticket.js';
 import { handleMcpBody, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
 
 export const SECRET_HEADER = 'x-burnrate-secret';
+export const TICKET_HEADER = 'x-burnrate-ticket';
+export const ACTOR_HEADER = 'x-burnrate-actor';
 
 export const reply = (statusCode, obj) => ({
   statusCode,
@@ -61,10 +64,30 @@ export async function handleIngest(request, deps, secret) {
     if (!byIssue.has(k)) byIssue.set(k, []);
     byIssue.get(k).push(p);
   }
+  // Read before anything is written: without the policy, cost cannot be sorted into spent and held.
+  let ticketsRequired = false;
+  try { if (typeof deps.getSettings === 'function') ticketsRequired = (await deps.getSettings())?.ticketsRequired === true; }
+  catch (e) { return reply(503, { error: `settings unavailable, retry (${String(e?.message || e)})` }); }
+  const ticket = String(header(request, TICKET_HEADER) || '').trim();
+  const actor = String(header(request, ACTOR_HEADER) || '').trim();
   const results = [];
   try {
     for (const [issueKey, pts] of byIssue) {
-      const run = async (ledger) => { const applied = applyPoints(ledger, pts); return { value: { ...applied, ...summary(ledger) } }; };
+      for (const p of pts) p.sessionTag = p.sessionId && p.sessionId !== 'unknown' ? sessionTag(p.sessionId) : null;
+      const run = async (ledger) => {
+        const at = new Date().toISOString();
+        let refusedCode = null;
+        if (ticket) {
+          // One ticket binds one session: the first in the payload. Any other is reusing it.
+          const first = pts.find((p) => p.sessionTag);
+          const redeemed = redeemTicket(ledger, { ticket, sessionId: first?.sessionId, actor }, at);
+          if (!redeemed.ok) refusedCode = redeemed.code;
+          else if (pts.some((p) => p.sessionTag !== first.sessionTag)) refusedCode = 'TICKET_REUSED';
+        }
+        const applied = applyPoints(ledger, pts, at, { ticketsRequired, refusedCode });
+        // heldUsd here is what this payload added, like deltaUsd; the rows in `held` are the issue's total.
+        return { value: { ...applied, ...summary(ledger), heldUsd: applied.heldUsd } };
+      };
       results.push(deps.transact ? await deps.transact(issueKey, run)
         : await (async () => { const l = await deps.load(issueKey); const v = await run(l); await deps.save(l); return v.value; })());
     }
@@ -74,7 +97,33 @@ export async function handleIngest(request, deps, secret) {
     // issue in this payload was already applied.
     return reply(503, { error: `ledger unavailable, retry (${String(e?.message || e)})` });
   }
+  // 403 (which OTLP exporters do not retry) only when nothing at all got in and something was turned away.
+  const code = results.flatMap((r) => r.refused)[0]?.code;
+  if (code && !results.some((r) => r.accepted > 0)) {
+    return reply(403, { error: `reported cost was held, not counted as spend: ${code}`, code, results });
+  }
   return reply(200, { ok: true, results });
+}
+
+// Ticket redemption on its own, before any cost is reported: POST {issueKey, ticket, sessionId, actor?} to
+// <mcp webtrigger URL>/burnrate/ticket, with the same shared secret as the stop record.
+export const TICKET_PATH = 'burnrate/ticket';
+export async function handleTicket(request, deps, secret) {
+  const auth = await checkSecret(request, secret);
+  if (!auth.ok) return reply(auth.status, { error: auth.reason });
+  if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {issueKey, ticket, sessionId} here' });
+  let payload;
+  try { payload = JSON.parse(request.body || '{}'); } catch { return reply(400, { error: 'body is not JSON' }); }
+  const issueKey = payload?.issueKey;
+  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return reply(400, { ...refusal('INVALID_ISSUE_KEY', 'issueKey must look like BURN-1') });
+  const run = async (l) => ({ value: redeemTicket(l, { ticket: payload.ticket, sessionId: payload.sessionId, actor: payload.actor }) });
+  try {
+    const value = deps.transact ? await deps.transact(issueKey, run)
+      : await (async () => { const l = await deps.load(issueKey); const r = await run(l); await deps.save(l); return r.value; })();
+    return reply(value.ok ? 200 : 403, value);
+  } catch (e) {
+    return reply(503, { error: `ledger unavailable, retry (${String(e?.message || e)})` });
+  }
 }
 
 // Hook stop record: POST {issueKey, tool} to <mcp webtrigger URL>/burnrate/stop
@@ -116,6 +165,7 @@ export async function handleMcpRequest(request, deps, secret) {
   // burnrate/stop userPath on the same webtrigger: the hook's denial record.
   const userPath = String(request.userPath || '').replace(/^\/+|\/+$/g, '');
   if (userPath === STOP_PATH) return handleStop(request, deps, secret);
+  if (userPath === TICKET_PATH) return handleTicket(request, deps, secret);
   const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
   if (request.method === 'GET' || request.method === 'DELETE') return { statusCode: 405, headers: { Allow: ['POST'], 'Content-Type': ['application/json'] }, body: JSON.stringify({ error: 'stateless server: POST JSON-RPC only' }) };

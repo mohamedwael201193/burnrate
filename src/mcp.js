@@ -1,6 +1,7 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample, refusal } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample, refusal, heldPhrase, MAX_IDEMPOTENCY_KEY } from './budget.js';
+import { mintTicket } from './ticket.js';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -24,8 +25,8 @@ export const TOOLS = [
     name: 'reserve_budget',
     title: 'Reserve AI budget',
     annotations: ADD,
-    description: 'Reserve part of the issue AI budget BEFORE spending it. Refused when the amount exceeds the unreserved remainder, or when no human has set a budget for the issue yet; real spend (OpenTelemetry) then consumes the reservation.',
-    inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, amountUsd: { type: 'number', description: 'USD to reserve' } }, required: ['issueKey', 'amountUsd'] },
+    description: 'Reserve part of the issue AI budget BEFORE spending it. Refused when the amount exceeds the unreserved remainder, or when no human has set a budget for the issue yet; real spend (OpenTelemetry) then consumes the reservation. Through the Atlassian MCP server the reply carries a one-time ticket that binds the reservation to the session that presents it. Send an idempotencyKey so that a retry returns the same reservation instead of holding the money twice.',
+    inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, amountUsd: { type: 'number', description: 'USD to reserve' }, idempotencyKey: { type: 'string', maxLength: MAX_IDEMPOTENCY_KEY, description: 'Optional. A value unique to this reservation; repeat it when retrying the same call.' } }, required: ['issueKey', 'amountUsd'] },
   },
   {
     name: 'release_budget',
@@ -94,11 +95,18 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   const issueKey = args.issueKey;
   if (!TOOLS.some((t) => t.name === name)) return null;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text(refusal('INVALID_ISSUE_KEY', 'issueKey must look like BURN-1'), true);
+  // ticketsRequired travels with the replies an agent reads before spending. Unreadable settings leave it out; ingest,
+  // which enforces the rule, refuses to write without them.
+  let extra = {};
+  if (typeof deps.getSettings === 'function' && (READONLY.has(name) || name === 'reserve_budget')) {
+    try { extra = { ticketsRequired: (await deps.getSettings())?.ticketsRequired === true }; } catch { /* left out */ }
+  }
+  const run = (l, project) => dispatch(name, args, l, who, opts, project, extra);
   let out;
   if (READONLY.has(name)) {
     const l = await deps.load(issueKey);
     const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
-    out = error ? capCheckFailed(error) : dispatch(name, args, l, who, opts, project);
+    out = error ? capCheckFailed(error) : run(l, project);
   } else if (deps.transact) {
     // Cap snapshot taken inside the per-issue transaction so it is as fresh as
     // this issue's ledger. (Other issues' concurrent reserves are bounded by
@@ -106,14 +114,14 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
     out = await deps.transact(issueKey, async (l) => {
       const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
       if (error && name === 'reserve_budget') return { value: capCheckFailed(error) };
-      return { value: dispatch(name, args, l, who, opts, project) };
+      return { value: run(l, project) };
     });
   } else {
     const l = await deps.load(issueKey);
     const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
     if (error && name === 'reserve_budget') return capCheckFailed(error);
     const before = JSON.stringify(l);
-    out = dispatch(name, args, l, who, opts, project);
+    out = run(l, project);
     if (JSON.stringify(l) !== before) await deps.save(l); // also persists expiry on a refused op
   }
   if (name === 'request_increase' && typeof deps.jira?.comment === 'function') {
@@ -123,7 +131,7 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
         await deps.jira.comment(issueKey,
           `Burnrate: an agent requested a ${fmtUsd(r.request.amountUsd)} AI budget increase for ${issueKey}` +
           `${r.request.reason ? ` — ${r.request.reason}` : ''}. ` +
-          `Spent ${fmtUsd(r.spentUsd)} of ${fmtUsd(r.budgetUsd)}. A human can approve, partially approve, or reject it in the Burnrate panel/dashboard.`);
+          `Spent ${fmtUsd(r.spentUsd)} of ${fmtUsd(r.budgetUsd)}${r.heldUsd > 0 ? `, and another ${fmtUsd(r.heldUsd)} was reported ${heldPhrase(r)}` : ''}. A human can approve, partially approve, or reject it in the Burnrate panel/dashboard.`);
       }
     } catch { /* comment is best-effort */ }
   }
@@ -131,15 +139,16 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
 }
 
 // Pure mutation/read on an already-loaded ledger. Never saves: the caller owns persistence.
-function dispatch(name, args, l, who, opts = {}, project = null) {
+function dispatch(name, args, l, who, opts = {}, project = null, extra = {}) {
   switch (name) {
     case 'get_budget':
-      return text(summary(l, project));
+      return text({ ...summary(l, project), ...extra });
     case 'spend_report':
-      return text({ ...summary(l, project), forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
+      return text({ ...summary(l, project), ...extra, forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
     case 'reserve_budget': {
-      const out = reserve(l, args.amountUsd, who, { project, via: opts.via });
-      return text(out, !out.ok);
+      const out = reserve(l, args.amountUsd, who, { project, via: opts.via, idempotencyKey: args.idempotencyKey });
+      if (out.ok && opts.via === 'atlassian') issueTicket(l, out, project);
+      return text({ ...out, ...extra }, !out.ok);
     }
     case 'release_budget': {
       const out = release(l, args.reservationId, who, { project });
@@ -152,6 +161,17 @@ function dispatch(name, args, l, who, opts = {}, project = null) {
     default:
       return null;
   }
+}
+
+// Only the Atlassian path gets a ticket. A retried reserve gets a fresh one (the first answer may have been lost) unless
+// a session already holds the reservation.
+function issueTicket(l, out, project) {
+  const r = (l.reservations || []).find((x) => x.id === out.reservationId);
+  if (r?.via !== 'atlassian') return;
+  if (r.session) { out.ticketRedeemed = true; return; }
+  if (out.deduped && !r.ticketHash) return;
+  Object.assign(out, mintTicket(l, r));
+  out.openReservations = summary(l, project).openReservations;
 }
 
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });

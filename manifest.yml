@@ -122,7 +122,10 @@ modules:
       actionVerb: CREATE
       description: Reserve part of an issue AI budget before spending it. Refused when
         the amount exceeds the unreserved remainder, or when no human has set a
-        budget for the issue yet. Reservations expire after 2 hours.
+        budget for the issue yet. Reservations expire after 2 hours. The reply
+        carries a one-time ticket that binds the reservation to the session that
+        presents it. A retry with the same idempotencyKey returns the same
+        reservation instead of holding the money twice.
       inputs:
         issueKey:
           title: Issue key
@@ -134,6 +137,12 @@ modules:
           type: number
           required: true
           description: Amount in USD to reserve
+        idempotencyKey:
+          title: Idempotency key
+          type: string
+          required: false
+          description: A value unique to this reservation, at most 128 characters.
+            Repeat it when retrying the same call.
     - key: release-budget
       name: Release AI budget reservation
       function: releaseBudget

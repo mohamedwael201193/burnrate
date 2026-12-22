@@ -80,7 +80,9 @@ test('F-07: the 101st reserve refuses instead of evicting an open reservation', 
   assert.match(refused.reason, /never evicted/);
   assert.equal(summary(l).reservedUsd, 100); // nothing silently freed
   assert.equal(release(l, 'res-1').ok, true); // the oldest is still releasable
-  assert.equal(reserve(l, 1).ok, true); // closed row pruned to make room
+  assert.equal(reserve(l, 1).ok, false); // released, but no cost reported for it yet: still not evicted
+  l.reservations[0].reportedAt = new Date().toISOString();
+  assert.equal(reserve(l, 1).ok, true); // closed and reported row pruned to make room
 });
 
 test('F-07: pending increase requests are capped and never evicted; identical asks dedupe', () => {

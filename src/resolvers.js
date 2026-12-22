@@ -19,9 +19,12 @@
 //   jira.canSiteAdmin?() -> boolean          caller has the global ADMINISTER permission (secret reveal/rotate)
 //   jira.listRecentIssues?(limit) -> [{key}] issues the caller can browse, newest first (sample seed targets)
 //   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
+//   getSettings?() -> {ticketsRequired, doneOnError, explicit}   site settings (src/settings.js); throws when unreadable
+//   setSettings?(record)                                          stores {tickets, doneOnError, updatedAt, updatedBy}
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase } from './budget.js';
+import { TICKET_MODES, DONE_ON_ERROR } from './settings.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
@@ -109,10 +112,12 @@ export async function notifyOverBudget(deps, ledger) {
     try { claimed = (await deps.claimOverComment(ledger.issueKey, ledger.overBudgetAt)) === true; } catch { return false; }
     if (!claimed) return false;
   }
+  const held = heldUsd(ledger);
+  const unticketed = held > 0 ? `, and another ${fmtUsd(held)} was reported ${heldPhrase(ledger)}` : '';
   const ok = await notify(deps, ledger.issueKey,
-    (ledger.budgetUsd === 0 && ledger.budgetSet && !(ledger.spentUsd > 0)
+    (ledger.budgetUsd === 0 && ledger.budgetSet && !(ledger.spentUsd > 0) && !(held > 0)
       ? `Burnrate: the AI budget on ${ledger.issueKey} is ${fmtUsd(0)}, so an agent may not spend on it. `
-      : `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}. `) +
+      : `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}${unticketed}. `) +
     'A human must approve a budget increase in the Burnrate panel before this issue can move to Done.');
   if (ok && typeof deps.claimOverComment !== 'function') ledger.overBudgetCommentedAt = new Date().toISOString();
   return ok;
@@ -262,8 +267,17 @@ export async function releaseReservation({ payload, context }, deps) {
   return mutate(deps, issueKey, (l) => release(l, payload?.reservationId, who(context), { privileged: true }));
 }
 
-// Webtrigger URLs + the Forge MCP endpoint. NEVER the shared secret.
-export async function getConnectInfo(_req, deps) {
+// Current settings for a payload, without who changed them. Absent when not wired; null when unreadable.
+async function settingsFor(deps) {
+  if (typeof deps.getSettings !== 'function') return {};
+  try {
+    const { ticketsRequired, doneOnError, explicit } = await deps.getSettings();
+    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, explicit: explicit === true } };
+  } catch { return { settings: null }; }
+}
+
+// Webtrigger URLs + the Forge MCP endpoint. NEVER the shared secret. accountId is the caller's own, for Setup to print.
+export async function getConnectInfo(req, deps) {
   const url = async (k) => { try { return (await deps.connect.webTriggerUrl(k)) || null; } catch { return null; } };
   let appId = null;
   try { appId = deps.connect.appId() || null; } catch { /* not in Forge */ }
@@ -271,6 +285,8 @@ export async function getConnectInfo(_req, deps) {
     ingestUrl: await url('otel-ingest'),
     mcpUrl: await url('mcp-endpoint'),
     rovoMcpUrl: appId ? `https://mcp.atlassian.com/forge/${appId}` : null,
+    ...(await settingsFor(deps)),
+    ...(verifiedActor(req?.context) ? { accountId: verifiedActor(req.context) } : {}),
   };
 }
 
@@ -332,6 +348,7 @@ export async function getDashboard(req, deps) {
     csv: exportCsv(ledgerRows),
     connect: await getConnectInfo(req, deps),
     secret: await secretStatusFor(deps, req?.context),
+    ...(await settingsFor(deps)),
     sample: {
       // Scenario order (over-budget issue first), so a reset puts each role back where it was.
       seededIssueKeys: rows.filter((l) => l.sampleSeed).sort((a, b) => (a.sampleSeed.planIndex ?? 0) - (b.sampleSeed.planIndex ?? 0)).map((l) => l.issueKey),
@@ -390,6 +407,49 @@ export async function revealInstallSecret({ context }, deps) {
   }
   return { ok: true, secret: value, ...(await secretStatusFor(deps, context)) };
 }
+// --- Site settings -----------------------------------------------------------
+const SETTINGS_ADMIN_DENIED = { ok: false, reason: 'Only a site admin can see or change Burnrate site settings.' };
+const NO_SETTINGS = { ok: false, reason: 'Site settings are not available on this installation.' };
+export async function getSiteSettings({ context }, deps) {
+  if (!verifiedActor(context)) return NO_ACTOR;
+  if (!(await isSiteAdmin(deps))) return SETTINGS_ADMIN_DENIED;
+  const { settings } = await settingsFor(deps);
+  if (settings === undefined) return NO_SETTINGS;
+  return settings ? { ok: true, settings } : { ok: false, reason: 'Could not read the site settings. Retry.' };
+}
+export async function setSiteSettings({ payload, context }, deps) {
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  if (!(await isSiteAdmin(deps))) return SETTINGS_ADMIN_DENIED;
+  if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return NO_SETTINGS;
+  const given = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+  const keys = Object.keys(given).filter((k) => given[k] !== undefined);
+  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR };
+  if (!keys.length || !keys.every((k) => Object.hasOwn(allowed, k) && allowed[k].includes(given[k]))) {
+    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}) and/or doneOnError (${DONE_ON_ERROR.join(' or ')}), nothing else` };
+  }
+  try {
+    // A setting left out keeps its value, so the current record has to be readable.
+    const current = await deps.getSettings();
+    await deps.setSettings({
+      tickets: given.tickets ?? (current.ticketsRequired ? 'required' : 'optional'),
+      doneOnError: given.doneOnError ?? current.doneOnError,
+      updatedAt: new Date().toISOString(), updatedBy: actor,
+    });
+  } catch (e) { return { ok: false, reason: `Could not store the settings: ${String(e?.message || e)}` }; }
+  return { ok: true, ...(await settingsFor(deps)) };
+}
+
+// A new install starts strict. New means: no in-app secret before, none from a Forge variable, and no settings record.
+// Anything unreadable is not proof of that, so nothing is written then.
+async function startStrict(deps, actor) {
+  if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return;
+  try {
+    if ((await deps.getSettings()).explicit) return;
+    await deps.setSettings({ tickets: 'required', doneOnError: 'allow', updatedAt: new Date().toISOString(), updatedBy: actor });
+  } catch (e) { console.log('Burnrate could not set the new-install settings', String(e)); }
+}
+
 // Generate (first time) or rotate: the old in-app secret stops working the
 // moment the new hash lands. The new value is returned once to the admin UI.
 export async function rotateInstallSecret({ context }, deps) {
@@ -399,11 +459,14 @@ export async function rotateInstallSecret({ context }, deps) {
   const store = deps.secretStore;
   if (!store || typeof store.put !== 'function') return { ok: false, reason: 'Install-secret storage is not available on this installation.' };
   let previous = null;
-  try { previous = await store.getRecord(); } catch { previous = null; }
+  let readable = true;
+  try { previous = await store.getRecord(); } catch { previous = null; readable = false; }
   const secret = generateInstallSecret();
   const record = secretRecord(secret, actor, new Date().toISOString(), previous?.hash ? previous : null);
   try { await store.put(secret, record); }
   catch (e) { return { ok: false, reason: `Could not store the new secret: ${String(e?.message || e)}` }; }
+  const envConfigured = typeof store.envConfigured === 'function' ? Boolean(store.envConfigured()) : Boolean(store.envConfigured);
+  if (readable && !previous?.hash && !envConfigured) await startStrict(deps, actor);
   return {
     ok: true, secret, rotated: Boolean(previous?.hash),
     note: previous?.hash
@@ -496,7 +559,7 @@ export async function trySampleRefusal({ payload, context }, deps) {
       ok: true, kind, issueKey, dryRun: true, refused: denied, denied, verdict: s.verdict,
       tool: TRY_HOOK_TOOL, spentUsd: s.spentUsd, budgetUsd: s.budgetUsd,
       reason: denied
-        ? `Agent stopped before ${TRY_HOOK_TOOL} — ${fmtUsd(s.spentUsd)} of ${fmtUsd(s.budgetUsd)} spent. The hook denies the next tool call while ${s.verdict === 'unconfigured' ? 'no budget is set' : projectOver && s.verdict !== 'over' ? 'the project cap is exhausted' : 'the issue is over budget'}; a real denial records this stop on the issue.`
+        ? `Agent stopped before ${TRY_HOOK_TOOL} — ${fmtUsd(s.spentUsd)} of ${fmtUsd(s.budgetUsd)} spent${s.heldUsd > 0 ? `, and another ${fmtUsd(s.heldUsd)} reported ${heldPhrase(s)}` : ''}. The hook denies the next tool call while ${s.verdict === 'unconfigured' ? 'no budget is set' : projectOver && s.verdict !== 'over' ? 'the project cap is exhausted' : 'the issue is over budget'}; a real denial records this stop on the issue.`
         : `Agent allowed before ${TRY_HOOK_TOOL} — ${fmtUsd(s.spentUsd)} of ${fmtUsd(s.budgetUsd)} spent, so the hook lets the tool call through (normal permission prompts still apply).`,
       note: 'Dry run: the hook rule on a copy of the ledger. Nothing was written; a real denial also POSTs the stop record to burnrate/stop so the panel and dashboard show it.',
     };
@@ -521,7 +584,7 @@ export async function trySampleRefusal({ payload, context }, deps) {
   };
 }
 
-export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal };
+export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
 
 // --- Workflow validator: refuse the transition while the issue is over budget.
 // Fail-open ONLY when the budget state is unknown (load/lock failure): a Burnrate outage
@@ -534,9 +597,10 @@ export const resolverFns = { getLedger, setBudget, approve, reject, approveForIs
 const sampleTail = (seen) => (seen.sampleSpendUsd > 0
   ? ` This includes ${fmtUsd(seen.sampleSpendUsd)} of SAMPLE data: clear the sample in the Burnrate panel to remove it.` : '');
 const overMessage = (issueKey, seen) => `${overReason(issueKey, seen)}${sampleTail(seen)}`;
+const heldNote = (seen) => (heldUsd(seen) > 0 ? `, and another ${fmtUsd(heldUsd(seen))} was reported ${heldPhrase(seen)}` : '');
 const overReason = (issueKey, seen) => (seen.budgetSet === false
-  ? `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} with no AI budget set. A human must set a budget in the Burnrate panel before this can move on.`
-  : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.`);
+  ? `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} with no AI budget set${heldNote(seen)}. A human must set a budget in the Burnrate panel before this can move on.`
+  : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget${heldNote(seen)}. A human must approve a budget increase in the Burnrate panel before this can move on.`);
 
 // The Done rule itself, no writes: shared by the workflow validator and the dry run,
 // so what the panel shows is what Jira would be told.
@@ -544,6 +608,7 @@ export function doneDecision(l) {
   const seen = {
     issueKey: l.issueKey, verdict: verdict(l), spentUsd: l.spentUsd,
     budgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, budgetSet: isBudgetSet(l), sampleSpendUsd: l.sampleSpendUsd || 0,
+    held: (l.held || []).map((h) => ({ code: h.code, usd: h.usd })),
   };
   const refused = seen.verdict === 'over';
   return { ...seen, refused, message: refused ? overMessage(l.issueKey, seen) : null };

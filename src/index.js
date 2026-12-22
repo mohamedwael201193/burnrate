@@ -9,6 +9,7 @@ import { resolverFns, runAction, budgetAdmin, validate as validateTransition, no
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
 import { createReader } from './storage.js';
 import { runPrivacyCycle } from './privacy.js';
+import { SETTINGS_KEY, normalizeSettings } from './settings.js';
 
 const { read } = createReader(kvs); // null when the key does not exist, never a 404
 
@@ -84,6 +85,9 @@ const deps = {
   getProjectCap,
   jira: { comment: jiraComment }, // request_increase (MCP/Rovo) + validator over-budget comments
   claimOverComment,
+  // read() throws on a real failure, so an unreadable record is never taken for "no record".
+  getSettings: async () => normalizeSettings(await read(SETTINGS_KEY)),
+  setSettings: (record) => kvs.set(SETTINGS_KEY, record),
   // Non-transactional save (fallback paths only): durable write + mirror.
   async save(ledger) { await saveLedger(ledger); await mirror(ledger); },
   transact: createTransact({
@@ -216,7 +220,8 @@ export async function privacyCycle() {
     async records() {
       const caps = Object.entries(await resolverDeps.listProjectCaps()).map(([k, value]) => ({ key: projectCapKey(k), value }));
       const secretRecord = await read(INSTALL_SECRET_HASH_KEY);
-      return secretRecord ? [...caps, { key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : caps;
+      const settings = await read(SETTINGS_KEY);
+      return [...caps, ...(secretRecord ? [{ key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : []), ...(settings ? [{ key: SETTINGS_KEY, value: settings }] : [])];
     },
     saveRecord: (k, value) => kvs.set(k, value),
     report: (accounts) => privacy.reportPersonalData(accounts),
