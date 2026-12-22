@@ -31,7 +31,7 @@ Apps for Software Teams
 Best app with Atlassian MCP
 ```
 
-We claim the MCP bonus through the Forge `rovo:mcp` module only. The webtrigger MCP endpoint in this repo is a fallback for local/hook use and is **not** claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.17.0 manifest; not yet exercised live).
+We claim the MCP bonus through the Forge `rovo:mcp` module only. The webtrigger MCP endpoint in this repo is a fallback for local/hook use and is **not** claimed as the bonus. We make no Teamwork Graph claim and no Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.18.0 manifest; not yet exercised live).
 
 ## What it does (paste into "What it does" / description)
 
@@ -66,7 +66,7 @@ Burnrate+ is an Atlassian Forge app for Jira, built to satisfy the Codegeist tec
 
 Forge app: manifest.yml declares a Forge app (app id ari:cloud:ecosystem::app/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) with Forge modules only: jira:issuePanel (Burnrate panel), jira:globalPage (Burnrate+ dashboard, Custom UI in static/), jira:entityProperty (the burnrate issue property, with JQL search aliases), jira:workflowValidator (Burnrate budget validator), two webtriggers (otel-ingest for OpenTelemetry cost, mcp-endpoint as a fallback), and the rovo:mcp module below. Ledger state lives in Forge KVS (storage:app). Scopes are minimal and each is used: storage:app, read:jira-work, write:jira-work. The manifest declares no permissions.external, so the app makes no outbound requests. The repo manifest also declares a rovo:agent and a rovo:skill: Rovo agent included, production proof pending; no bonus is claimed for it.
 
-At least one Atlassian product: Jira. The app is Jira-only on purpose — no Confluence modules (Jira+Confluence rovo:mcp installs hit open forum bugs, and Jira-only keeps install simple). It is installed and live-verified on a Jira site, burnrate.atlassian.net (production v2.17.0 deployed 2026-12-22; see honest limits).
+At least one Atlassian product: Jira. The app is Jira-only on purpose — no Confluence modules (Jira+Confluence rovo:mcp installs hit open forum bugs, and Jira-only keeps install simple). It is installed and live-verified on a Jira site, burnrate.atlassian.net (production v2.18.0 deployed 2026-12-22; see honest limits).
 
 Atlassian MCP (the bonus): manifest.yml declares a rovo:mcp module (key burnrate-mcp, name "Burnrate MCP") with five action-backed tools: get-budget (GET), reserve-budget (CREATE), release-budget (UPDATE), request-increase (CREATE), spend-report (GET). External MCP clients connect through Atlassian's Forge MCP gateway (https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c) with OAuth; an admin enables the external MCP tools per site (off by default; enabled on burnrate.atlassian.net 2026-12-21). rovo:mcp calls check Jira permissions: reads need Browse, writes need Edit Issues, and a refusal reveals nothing about the issue. Verified live 2026-12-21T22:28Z with development-suffixed tool names: tools/list, get-budget, reserve $0.50 (res-2), reserve $5 refused, request-increase $0.25 (inc-1), release. There is deliberately no approve tool.
 
@@ -91,7 +91,7 @@ Repo: https://github.com/mohamedwael201193/burnrate
 
 1. Install on your Jira site with the link above, then open the "Burnrate+" global page and follow the Setup tab top to bottom.
 2. Setup step 1: a site admin clicks "Generate install secret" in-app (reveal/rotate there; plaintext only in Forge KVS secret storage, hash checked by the webtriggers). No Forge variable or terminal needed.
-3. Enable external MCP (needed for the rovo:mcp bonus path; off by default): Atlassian Administration -> Apps -> Sites -> your site -> Connected apps -> Burnrate -> enable the tools.
+3. Enable external MCP (needed for the rovo:mcp bonus path; off by default): Atlassian Administration -> Apps -> Sites -> your site -> Connected apps -> Burnrate+ -> Details -> Enable tools. Until then the sign-in page has no site to pick.
 4. Connect Claude Code to the MCP tools: claude mcp add --transport http burnrate https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c — then run /mcp in Claude Code, authenticate, pick the site. Expect tools get-budget, reserve-budget, release-budget, request-increase, spend-report, and no approve tool. (Development installs show environment-suffixed tool names, e.g. request-increase_development.)
 5. In Setup, seed the labelled sample data in one click (up to three recent issues that have no Burnrate budget or spend; no Jira comment: $2.00 budget / $2.37 spent / +$1.00 pending, plus two within-budget issues; clear/reset any time), then open that issue's Burnrate panel: the agent stop, a $0.50 reservation and the Done gate run by themselves and refuse. Approve the +$1.00 request and they run again: all allowed. They are dry runs of the real rules on a copy of the ledger. Faster still: open any new issue, open the Burnrate panel and click "Load sample" for the same steps on one screen, then "Clear sample".
 6. Attach the validator to Done (manual workflow-editor step, Setup step 5): Project settings -> Workflows -> edit the workflow -> select the transition into Done -> Rules -> Validators -> "Burnrate budget validator" -> Publish. Then try moving the over-budget sample issue to Done: Jira refuses it. Approve +$1.00 in the Burnrate panel (needs Edit Issues; the seeded sample request is unverified, so the approver must be a project admin), and Done succeeds.
@@ -129,7 +129,7 @@ Honest limits, stated plainly:
 - Validator attach is manual (workflow editor; no REST attach is documented). The validator checks the issue budget only, not the project cap, and fails open if Burnrate itself errors.
 - rovo:mcp is Preview. External MCP tools are off by default until a site admin enables them.
 - Jira only. Jira+Confluence rovo:mcp installs hit open forum bugs; keep the install Jira-only.
-- Environment, plainly: production v2.17.0 deployed 2026-12-22 (commit 6f66454); sharing link installs production.
+- Environment, plainly: production v2.18.0 deployed 2026-12-22 (commit b306026); sharing link installs production.
 - JQL search on the burnrate property (burnrateVerdict, burnrateSpentUsd, ...) was verified live in production on 2026-12-22. No production issue is over budget, so burnrateVerdict = "over" correctly returns nothing there.
 - The stop is late by design, and we measured it once: in the one whole session recorded (local harness, real Claude Code cost, a deliberately tiny $0.0012 budget) the budget was crossed at request 3 and the agent halted at 3.05x the budget, because taking the denial, asking for more and signing off cost five more requests. The multiple is not representative of a normal budget.
 - Dashboard screens in the repo/video are the local recording harness (labelled on screen; Jira is faked there, spend is recorded real Claude Code cost at fractions of a cent from short test sessions). Panel budget set/raise, Done refusal/raise/pass, hook deny (hand-run payload), and rovo:mcp OAuth were verified live in Jira on 2026-12-21, on the development install. The $2.00 / $2.37 / +$1.00 figures are one labelled sample scenario, not real spend.
@@ -152,7 +152,7 @@ Burnrate+ was built with Claude Code. Agents wrote and reviewed parts of the cod
 
 ## Pre-submit sweep (delete nothing above; check every box)
 
-- [x] Production redeployed from the current code (v2.17.0, commit 6f66454; fresh reinstall was verified on v2.11.0).
+- [x] Production redeployed from the current code (v2.18.0, commit b306026; fresh reinstall was verified on v2.11.0).
 - [ ] Sharing link click-tested signed out on a fresh Jira site; Load sample, both checks, approve, clear all work there.
 - [ ] Video recut (scenes 1 and 9 current), uploaded **public** on YouTube, runtime < 5:00, URL pasted above and opened in a logged-out browser.
 - [ ] AI tools disclosure completed by owner; no brackets left anywhere in the form.

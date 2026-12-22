@@ -182,10 +182,13 @@ export function ConnectBlocks({ issueKey, info }) {
       </section>
       <section className="step">
         <h3>Budget tools for the agent: Forge MCP (recommended)</h3>
+        <p className="note">
+          <b>First, once per install, an admin turns the tools on:</b> Atlassian Administration, Apps, Sites, this site, Connected apps,
+          Burnrate+, Details, <b>Enable tools</b>. They are off by default, and until then the sign-in page has no site to pick.
+        </p>
         <CopyBlock title="Shell" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
         <p className="note">
           Then run <span className="mono">/mcp</span> in Claude Code and sign in with Atlassian (OAuth); no secret goes in this command.
-          An admin enables the app&apos;s tools once in Atlassian Administration, under the site&apos;s connected apps.
           Tools run with the signed-in user&apos;s permissions.
           {noRovo && ' The app id was not available here, so replace <APP_ID> with the id from the app manifest.'}
         </p>
