@@ -31,17 +31,7 @@ export default function Ask({ request: r, issueKey, busy, refused, onApprove, on
           {long && <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Read all'}</button>}
         </div>
       )}
-      {r.identityVerified === false && <p className="ask-tip">Requester identity not verified: only a project admin can approve.</p>}
-      {unblock?.needed && unblock.requestedWouldUnblock === false && (
-        <p className="ask-tip">Even the full +{fmtUsd(r.amountUsd)} leaves this over budget: unblocking Done needs <b>+{fmtUsd(unblock.grantUsd)}</b>.</p>
-      )}
-      {cheaper && (
-        <p className="ask-tip">
-          Cheapest unblock: <b>+{fmtUsd(unblock.grantUsd)}</b> leaves {fmtUsd(unblock.headroomUsd)} and keeps {fmtUsd(unblock.savingVsRequestedUsd)} ungranted.
-          Done passes; the agent gets almost no room to keep working.
-          {unblock.coverHoldsUsd ? ` Covering open holds too needs +${fmtUsd(unblock.coverHoldsUsd)}.` : ''}
-        </p>
-      )}
+      {/* keys first, the arithmetic behind them after: the decision never sits below the fold */}
       {part == null ? (
         <div className="ask-keys">
           <button type="button" className="btn primary big wide" disabled={busy} onClick={() => onApprove()}>{busy ? 'Approving' : `Approve +${fmtUsd(r.amountUsd)}`}</button>
@@ -70,6 +60,17 @@ export default function Ask({ request: r, issueKey, busy, refused, onApprove, on
         </div>
       )}
       {(bad || refused) && <p className="ask-no" role="alert">{bad || refused}</p>}
+      {r.identityVerified === false && <p className="ask-tip">Requester identity not verified: only a project admin can approve.</p>}
+      {unblock?.needed && unblock.requestedWouldUnblock === false && (
+        <p className="ask-tip">Even the full +{fmtUsd(r.amountUsd)} leaves this over budget: unblocking Done needs <b>+{fmtUsd(unblock.grantUsd)}</b>.</p>
+      )}
+      {cheaper && (
+        <p className="ask-tip">
+          Cheapest unblock: <b>+{fmtUsd(unblock.grantUsd)}</b> leaves {fmtUsd(unblock.headroomUsd)} and keeps {fmtUsd(unblock.savingVsRequestedUsd)} ungranted.
+          Done passes; the agent gets almost no room to keep working.
+          {unblock.coverHoldsUsd ? ` Covering open holds too needs +${fmtUsd(unblock.coverHoldsUsd)}.` : ''}
+        </p>
+      )}
       {more}
     </div>
   );

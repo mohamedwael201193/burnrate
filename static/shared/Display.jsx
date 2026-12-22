@@ -33,7 +33,8 @@ export function Reading({ x, usd }) {
 
 // What is allowed right now. "Refused" on Done is only claimed when the validator has run here;
 // the agent stop needs the hook on the developer's machine, so it says so.
-export function Lamps({ x, usd }) {
+// brief: only the two gates, for the panel while a decision is waiting. Money held is never left out.
+export function Lamps({ x, usd, brief = false }) {
   const over = x.verdict === 'over';
   const none = x.verdict === 'unconfigured';
   const attached = x.doneGate === 'attached';
@@ -41,8 +42,8 @@ export function Lamps({ x, usd }) {
     <div className="lamps">
       <p className={`lamp ${over ? 'stop' : none ? '' : 'go'}`}><span>Next tool call</span><b>{over ? 'Hook denies it' : none ? 'No budget to check' : 'Allowed'}</b></p>
       <p className={`lamp ${!attached ? '' : over ? 'stop' : 'go'}`}><span>Move to Done</span><b>{!attached ? 'Gate not seen yet' : over ? 'Refused' : 'Open'}</b></p>
-      <p className={`lamp ${x.reservedUsd > 0 ? 'hold' : ''}`}><span>Held by the agent</span><b className="num">{usd(x.reservedUsd || 0)}</b></p>
-      <p className={`lamp ${x.remainingUsd < 0 ? 'stop' : x.remainingUsd > 0 ? 'go' : ''}`}><span>Left to spend</span><b className="num">{usd(x.remainingUsd)}</b></p>
+      {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.reservedUsd > 0 ? 'hold' : ''}`}><span>Held by the agent</span><b className="num">{usd(x.reservedUsd || 0)}</b></p>}
+      {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.remainingUsd < 0 ? 'stop' : x.remainingUsd > 0 ? 'go' : ''}`}><span>Left to spend</span><b className="num">{usd(x.remainingUsd)}</b></p>}
     </div>
   );
 }

@@ -7,6 +7,9 @@ body { font-size: 15px; overflow-x: clip; }
 h3 { font-size: 17px; }
 .display { padding: 22px; gap: 18px; }
 .dp-big { font-size: clamp(44px, 12vw, 60px); }
+.display.brief { gap: 14px; }
+.display.brief .mt-lg { --h: 48px; }
+.panel > .dp-foot { padding: 0 4px; }
 .dp-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; color: var(--muted); font-size: 14px; }
 .dp-foot > span:first-child { flex: 1 1 260px; }
 .say { padding: 12px 14px; border-radius: var(--r-s); background: var(--go-soft); }
@@ -25,6 +28,9 @@ h3 { font-size: 17px; }
 .ev .gl { margin-top: 3px; color: var(--muted); }
 .ev-top { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .meta { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+
+/* three gates never leave a hole: one column until all three fit */
+@media (max-width: 639px) { .try-row { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 
 @media (max-width: 420px) {
   .card, .display { padding: 18px 16px; }

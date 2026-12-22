@@ -3,707 +3,549 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="description" content="Burnrate+ stops the agent by hook before its next tool call when its Jira issue is over its AI budget. Sample: $2.00 budget, $2.37 spent, a person approves +$1.00 in the panel and work resumes. Hook deny and Done refusal verified live 2026-12-21; rovo:mcp OAuth verified live 2026-12-21.">
-<title>Burnrate+ · The hook stops the agent before its next tool call</title>
-<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFCB1F">
+<meta name="description" content="Burnrate+ puts an AI budget on a Jira issue. When real Claude Code spend passes it, a hook stops the agent before its next tool call, Done is refused, and only a person can approve more. Sample: $2.00 budget, $2.37 spent, +$1.00 approved.">
+<title>Burnrate+ · Put the agent on a meter. At the limit, it stops.</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFCB1F'/%3E%3Cg fill='%2314161B'%3E%3Crect x='5' y='14' width='2.6' height='11'/%3E%3Crect x='9.2' y='14' width='2.6' height='11'/%3E%3Crect x='13.4' y='14' width='2.6' height='11'/%3E%3Crect x='17.6' y='7' width='3.6' height='18'/%3E%3Cpath d='M25.100 7h2v2.700h2.700v2h-2.700v2.700h-2v-2.700h-2.700v-2h2.700z'/%3E%3C/g%3E%3C/svg%3E">
 <script>document.documentElement.classList.add('js');</script>
 <style>
-/*
-  Burnrate+ landing. One file + coal.webp, works from file://. Display only.
-  Same tokens as static/shared/theme.css. One figure everywhere: a fuse burning
-  toward a gate. Budget = fuse length, spend = burnt cord, ember = spend now,
-  gate = 100% of budget, Done sits behind it.
-*/
+/* Burnrate+ landing. One HTML file and assets/, works from file://. Display only.
+   Identity: the Meter. Same tokens, keys, ticks and printer as static/shared/theme.css.
+   Cab yellow = the money running and the one action to take. Ink = the device. Red = stopped.
+   Green = open. Blue = held, not spent. Nothing else is coloured. */
+@font-face { font-family: "Archivo"; src: url("assets/archivo.woff2") format("woff2"); font-weight: 400 800; font-stretch: 100% 118%; font-display: swap; }
+@font-face { font-family: "Spline Sans Mono"; src: url("assets/spline-mono.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
-  --ground: #0B0B0C; --surface: #1C1C1F; --raised: #26262A;
-  --hair: #2C2C31; --hair-strong: #5E5F68;
-  --text: #F4F4F5; --muted: #A9AAB2; --ash: #6A6A72;
-  --ember: #F96808; --ember-hot: #FFB37A;
-  --ok: #45D483; --warn: #FFC043; --bad: #FF5A4F; --info: #7AB8FF;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --ease: cubic-bezier(.16,1,.3,1);
+  --cab: #FFCB1F; --cab-hi: #FFDC63; --cab-lo: #B98A00;
+  --ink: #14161B; --ink-2: #1E2128; --ink-3: #2B2F39;
+  --ground: #EFEFEA; --card: #FFFFFF; --line: #DBDBD2; --text: #14161B; --muted: #555860;
+  --stop: #C4201C; --stop-d: #FF6B5E; --go: #0A7340; --go-d: #45DB91; --hold-d: #82B8FF; --warn: #7F4B00;
+  --on-ink: #F4F4F0; --on-ink-2: #A9ADB8;
+  --sans: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --limit: 76.923%;   /* 100% of budget on a 0 to 130% linear scale, as in the product */
+  --gut: clamp(20px, 4vw, 56px);
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
-html { background: var(--ground); color-scheme: dark; font-variant-numeric: tabular-nums; }
-html, body { margin: 0; }
-body { position: relative; min-height: 100vh; color: var(--text); font: 400 16px/1.55 var(--sans); overflow-x: hidden; }
-h1, h2, h3, b, strong { font-weight: 600; }
-h1 { margin: 0; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.06; letter-spacing: -0.025em; }
-h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; }
-h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.35; }
-p { margin: 0; }
-a { color: var(--text); }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
-code, pre, .mono { font-family: var(--mono); }
-.muted { color: var(--muted); }
+html { background: var(--ground); -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; overflow-x: clip; color: var(--text); background: var(--ground); font: 400 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 700; font-stretch: 114%; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
+h1 { font-size: clamp(44px, min(5.1vw, 9.4vh), 88px); line-height: .98; letter-spacing: -.045em; }
+h1 span, h2 span { display: block; }
+h2 { font-size: clamp(34px, 4.6vw, 64px); }
+h3 { font-size: clamp(24px, 2.4vw, 34px); }
+b, strong { font-weight: 650; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
 .num { font-variant-numeric: tabular-nums; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; min-width: 0; }
-section { scroll-margin-top: 16px; min-width: 0; }
-.sec { padding-block: 72px; border-top: 1px solid var(--hair); }
+.mono { font-family: var(--mono); }
+:focus-visible { outline: 3px solid #1D5BCB; outline-offset: 4px; border-radius: 6px; }
+.on-ink :focus-visible, .foot :focus-visible { outline-color: var(--hold-d); }
+.wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding-inline: var(--gut); }
+section { scroll-margin-top: 72px; }
+.sec { padding-block: clamp(88px, 11vw, 168px); }
+.lead { max-width: 56ch; margin-top: 22px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.5; color: var(--muted); }
+.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 1.5px dashed currentColor; border-radius: 7px; font: 600 13px/1 var(--mono); white-space: nowrap; }
 
-/* coal texture: hero only, dark enough for 4.5:1 text over it */
-.hero-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(13,13,14,.82) 0%, rgba(13,13,14,.94) 70%, var(--ground) 100%),
-              url("coal.webp") center 30% / cover no-repeat, var(--ground); }
-.page { position: relative; z-index: 1; }
+/* ---------- keys: the same physical key as in the product. It has an edge and it goes down ---------- */
+.btn { --edge: #BDBDB2; --wipe: #F0F0EA; position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px;
+  border: 1px solid #CFCFC5; border-radius: 14px; background: #FFFFFF; color: var(--ink); font: 650 17px/1.2 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 5px 0 var(--edge); transition: transform .18s var(--ease), box-shadow .18s var(--ease); }
+.btn::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 13px; background: var(--wipe); clip-path: inset(100% 0 0 0 round 13px); transition: clip-path .42s var(--ease); }
+.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 7px 0 var(--edge), 0 18px 24px -14px rgb(20 22 27 / .5); }
+.btn:hover:not(:disabled)::before { clip-path: inset(0 0 0 0 round 13px); }
+.btn:active:not(:disabled), .btn.down { transform: translateY(5px); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22), 0 0 0 var(--edge); transition-duration: 60ms; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.ink { --edge: #000; --wipe: var(--ink-3); border-color: #000; background: var(--ink); color: #FFFFFF; }
+.btn.cab { --edge: var(--cab-lo); --wipe: var(--cab-hi); border-color: #D9A400; background: var(--cab); }
+.btn.small { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 4px 0 var(--edge); }
+.btn svg { flex: none; transition: transform .2s var(--ease); }
+.btn:hover:not(:disabled) .arr { transform: translateX(4px); }
+.btn:hover:not(:disabled) .arr-d { transform: translateY(3px); }
 
-/* top bar */
-.top { position: relative; z-index: 2; border-bottom: 1px solid var(--hair); }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
-.wordmark svg { display: block; }
-.top a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 2px; }
-.top a:hover { color: var(--text); text-decoration: underline; }
+/* ---------- top bar ---------- */
+.top { position: sticky; top: 0; z-index: 30; background: var(--cab); transition: background .35s, color .35s; }
+.top .wrap { display: flex; align-items: center; gap: 32px; min-height: 76px; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 700; font-stretch: 112%; letter-spacing: -.02em; text-decoration: none; }
+.brand .bg { fill: var(--ink); transition: fill .35s; } .brand .fg { fill: var(--cab); transition: fill .35s; }
+.top nav { display: flex; gap: 28px; margin-left: auto; }
+.top nav a { padding: 8px 0; font-size: 16px; font-weight: 600; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .35s var(--ease); }
+.top nav a:hover { background-size: 100% 2px; }
+.top.ink-bar { background: var(--ink); color: var(--on-ink); }
+.top.ink-bar .bg { fill: var(--cab); } .top.ink-bar .fg { fill: var(--ink); }
+/* reading progress is a meter too */
+.run { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 7px); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); opacity: .9; }
+.top.ink-bar .run { color: var(--cab); }
 
-/* hero */
-.hero { position: relative; }
-.hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-  gap: 48px; align-items: center; padding-top: 56px; padding-bottom: 64px; }
-.lede { margin-top: 20px; max-width: 34em; color: var(--muted); font-size: 18px; line-height: 1.5; }
-.ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 8px;
-  font: 600 16px/1 var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--hair-strong);
-  background: transparent; color: var(--text); transition: background-color .15s, border-color .15s, box-shadow .2s, transform .12s; }
-.btn.primary { border: 0; background: var(--ember); color: #160B02; box-shadow: 0 0 22px rgba(249,104,8,.45); }
-.btn.primary:hover { box-shadow: 0 0 34px rgba(249,104,8,.65); }
-.btn.primary:active, .btn.outline:active { transform: translateY(1px); }
-.btn.outline:hover { border-color: var(--muted); }
-.btn.small { min-height: 36px; padding: 8px 14px; font-size: 14px; background: var(--raised); }
-.btn.small:hover { border-color: var(--muted); }
-.draft { margin-top: 24px; max-width: 38em; color: var(--muted); font-size: 14px; }
-.hero-fig { min-width: 0; }
-.hero-fig svg { display: block; width: 100%; height: auto; }
-/* isometric hero drawing; outlines keep their width at every size */
-.iso .fa path, .iso .rim, .iso .metal, .iso .tk, .iso .tk-l, .iso .tk-back, .iso .smoke { vector-effect: non-scaling-stroke; }
-.iso path { stroke-linejoin: round; }
-.iso .fa path { stroke: #55555C; stroke-width: 1; }
-.iso .a { fill: #0F0F11; } .iso .b { fill: #141416; } .iso .c { fill: #18181B; } .iso .d { fill: #1D1D21; }
-.iso .rim { fill: none; stroke: #9A9BA3; stroke-width: 1.25; }
-.iso .hatch { fill: none; stroke: #36363C; stroke-width: 1; stroke-linecap: round; }
-.iso .cr-d { fill: none; stroke: #050506; stroke-width: 3; }
-.iso .cr-l { fill: none; stroke: #62626A; stroke-width: 1; }
-.iso .cr-h { fill: none; stroke: var(--ember); stroke-width: 1.5; stroke-linecap: round; }
-.iso .metal { fill: #1C1617; stroke: var(--bad); stroke-width: 1.25; }
-.iso .metal.side { fill: #120E0F; } .iso .metal.up { fill: #2A1C1D; }
-.iso .bar-o { fill: none; stroke: var(--bad); stroke-width: 6.5; }
-.iso .bar-i { fill: none; stroke: #1C1012; stroke-width: 3; }
-.iso > .hatch { display: none; }
-.iso > .fa:first-of-type { display: none; }
-.iso .rivet { fill: var(--bad); }
-.iso .tk { fill: #232327; stroke: #C9CAD0; stroke-width: 1.25; }
-.iso .tk-back { fill: #121214; stroke: #7C7D86; stroke-width: 1; }
-.iso .tk-l { fill: none; stroke: #8C8D96; stroke-width: 1.5; stroke-linecap: round; }
-.iso .smoke { fill: none; stroke: #8C8D96; stroke-width: 1; stroke-linecap: round; opacity: .3; }
-.fig-legend { margin-top: 8px; color: var(--muted); font: 400 12px/1.5 var(--mono); }
-.verify { margin-top: 8px; max-width: 38em; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.verify summary { cursor: pointer; }
+/* ---------- hero ---------- */
+.hero { position: relative; overflow: clip; background: var(--cab); }
+.hero-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr); gap: clamp(32px, 4.4vw, 72px); align-items: center; padding-block: clamp(20px, 3.4vh, 56px) clamp(48px, 7vh, 84px); }
+.hero .lead { max-width: 36ch; color: #35321F; font-size: clamp(18px, 1.55vw, 22px); }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 34px; }
+/* the device: the real dashboard, on a slab with a visible edge, like every key */
+.device { position: relative; border-radius: 22px; padding: 12px 12px 14px; background: linear-gradient(180deg, #3A3F4B, #20232B 60px, var(--ink)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 14px 0 #08090B, 0 50px 60px -30px rgb(84 60 0 / .65); }
+.device img { width: 100%; border-radius: 11px; }
+.device-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 8px 11px; color: #D5D8DF; font: 600 14px/1.2 var(--sans); }
+.device-top i { width: 9px; height: 9px; border-radius: 50%; background: var(--stop-d); box-shadow: 0 0 0 4px rgb(255 107 94 / .2); }
+.hero .device { transform-origin: 60% 100%; transform: perspective(1500px) rotateX(calc((1 - var(--flat, 1)) * 9deg)) rotateY(calc((1 - var(--flat, 1)) * -9deg)) translateY(calc((1 - var(--flat, 1)) * 12px)); will-change: transform; }
 
-/* ---- the fuse, drawn in CSS: spent solid, remaining hollow, the gate at 78% on every lane ---- */
-.fuse { position: relative; height: 56px;
-  /* twisted strands and a rounded section, laid over the flat fill */
-  --cord: repeating-linear-gradient(115deg, rgba(42,14,0,.34) 0 2px, transparent 2px 10px), linear-gradient(180deg, rgba(255,255,255,.28), transparent 35% 55%, rgba(0,0,0,.38)); }
-.fuse .cord { position: absolute; top: 21px; height: 14px; border: 1.5px solid #85868F; }
-.fuse .ashline { position: absolute; left: 0; top: 21px; height: 14px; background: var(--cord), linear-gradient(90deg, #8F3A08, var(--ember) 72%, #FF8F33); transform-origin: left center; }
-.fuse .past { position: absolute; top: 21px; height: 14px; background: var(--cord), var(--bad); }
-.fuse .gate { position: absolute; top: 0; bottom: 0; width: 16px; margin-left: -8px; border-left: 2px solid #A9AAB2; border-right: 2px solid #A9AAB2; }
-.fuse .gate::before { content: ""; position: absolute; left: -3px; right: -3px; top: 13px; height: 2px; background: #A9AAB2; }
-.fuse .gate::after { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 6px;
-  background: linear-gradient(90deg, transparent 22%, var(--ok) 22% 36%, transparent 36% 64%, var(--ok) 64% 78%, transparent 78%); }
-.fuse .gate.shut { border-color: var(--bad); }
-.fuse .gate.shut::before { background: var(--bad); }
-.fuse .gate.shut::after { height: 26px; background: linear-gradient(90deg, transparent 22%, var(--bad) 22% 36%, transparent 36% 64%, var(--bad) 64% 78%, transparent 78%); }
-.fuse .ember { position: absolute; top: 21px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 6px rgba(249,104,8,.22);
-  background: radial-gradient(circle, var(--ember-hot) 0 45%, var(--ember) 46% 100%); }
-.fuse .ember.over { box-shadow: 0 0 0 6px rgba(255,90,79,.25); background: radial-gradient(circle, #FFD0CB 0 45%, var(--bad) 46% 100%); }
-.fuse.focal { height: 112px; }
-.fuse.focal .cord, .fuse.focal .ashline, .fuse.focal .past { top: 45px; height: 22px; }
-.fuse.focal .gate { width: 28px; margin-left: -14px; }
-.fuse.focal .gate::before { top: 35px; }
-.fuse.focal .gate::after { top: 37px; height: 36px; }
-.fuse.focal .ember { top: 45px; width: 22px; height: 22px; margin-left: -11px; }
-.fuse.focal .ember::before { content: ""; position: absolute; left: 10px; top: -8px; width: 2px; height: 2px; border-radius: 50%; background: var(--ember-hot);
-  box-shadow: -10px -3px var(--ember-hot), 7px -6px var(--ember-hot), 13px 3px var(--ember-hot), -3px -10px var(--ember-hot); }
-.board-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.board-head h2 { margin: 0; }
-.tag { padding: 3px 8px; border: 1px solid var(--hair-strong); border-radius: 8px; color: var(--muted); font: 600 12px/1.4 var(--mono); text-transform: uppercase; }
-.board { margin-top: 24px; }
-.ruler { position: relative; height: 20px; color: var(--muted); font: 400 12px/16px var(--mono); border-bottom: 1px solid var(--hair); }
-.ruler span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.ruler span:first-child { transform: none; }
-.ruler span:last-child { transform: translateX(-100%); }
-.ruler .g { color: var(--text); font-weight: 600; }
-@media (max-width: 479px) { .ruler .t80 { display: none; } }
-.of { margin-top: 4px; color: var(--muted); }
+/* the band: a full-width meter that stops past its post */
+.band { position: relative; padding: 0 0 26px; }
+.ticks { position: relative; display: flex; align-items: flex-end; height: clamp(64px, 11vh, 124px); }
+.ticks > i { flex: 1; height: 100%; margin-right: 6px; background: rgb(20 22 27 / .2); transform-origin: bottom; }
+.ticks > i.on { background: var(--ink); } .ticks > i.past { background: rgb(196 32 28 / .24); } .ticks > i.past.on { background: var(--stop); }
+.ticks:empty { background: linear-gradient(90deg, var(--ink) 0 var(--limit), var(--stop) var(--limit) 91.15%, rgb(196 32 28 / .24) 91.15%); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 12px); }
+.js .ticks.arm > i { background: rgb(20 22 27 / .2); }
+.ticks > i { transition: background .12s linear calc(var(--i) * 9ms), transform .35s var(--ease); }
+.ticks > b { position: absolute; left: var(--limit); bottom: -6px; top: -16px; width: 6px; margin-left: -6px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 5px var(--cab); }
+.band-l { position: relative; height: 24px; margin-top: 14px; font: 600 14px/24px var(--mono); }
+.band-l span { position: absolute; white-space: nowrap; }
+.band-l em { font-style: normal; white-space: pre; } .band-l .a { left: var(--gut); } .band-l .b { left: var(--limit); translate: -100% 0; padding-right: 16px; } .band-l .c { left: var(--limit); padding-left: 14px; color: #A01411; }
 
-/* the receipt: warm paper, ink, one stamp */
-.receipt-sec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
-.slip { width: min(320px, 100%); margin: 0 auto; filter: drop-shadow(0 10px 18px rgba(0,0,0,.5)); }
-.slip .clip { overflow: hidden; margin: -4px 8px 0; }
-.slip .slot { position: relative; z-index: 1; height: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--ground); }
-.slip .paper { padding: 20px 16px 28px; color: #2A1C10; font: 400 12px/1.7 var(--mono);
-  background: linear-gradient(180deg, rgba(60,30,8,.3), transparent 16px), radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(120,72,24,.2)),
-    repeating-linear-gradient(0deg, rgba(94,74,53,.05) 0 1px, transparent 1px 3px), #EBDDC0;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), 97% 100%, 94% calc(100% - 6px), 90% calc(100% - 2px), 87% calc(100% - 8px), 84% calc(100% - 1px), 80% calc(100% - 5px), 77% 100%, 73% calc(100% - 7px), 70% calc(100% - 2px), 66% calc(100% - 4px), 63% 100%, 59% calc(100% - 6px), 56% calc(100% - 3px), 52% calc(100% - 8px), 49% calc(100% - 1px), 45% calc(100% - 5px), 42% 100%, 38% calc(100% - 7px), 35% calc(100% - 2px), 31% calc(100% - 4px), 28% 100%, 24% calc(100% - 6px), 20% calc(100% - 1px), 17% calc(100% - 8px), 13% calc(100% - 3px), 10% calc(100% - 5px), 6% 100%, 3% calc(100% - 6px), 0 calc(100% - 2px)); }
-.slip dt { color: #5E4A35; }
-.slip-h { padding-bottom: 8px; border-bottom: 1px dashed #5E4A35; font-size: 14px; font-weight: 600; }
-.slip dl { margin: 8px 0 0; }
-.slip dl > div { display: flex; justify-content: space-between; gap: 16px; }
-.slip dd { margin: 0; }
-.stamp { display: block; width: max-content; margin: 14px auto 0; padding: 4px 12px; border: 4px double #17593A; color: #17593A; font: 600 14px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; transform: rotate(-6deg); }
+/* ---------- the deck: one ticket, four readings, stacked as you scroll ---------- */
+.deck-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; margin-bottom: clamp(40px, 5vw, 72px); }
+.deck-h .lead { margin: 0; }
+.deck-h .tag { margin-bottom: 20px; color: var(--warn); }
+.deck { display: grid; gap: 28px; }
+.beat { position: relative; display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.3fr); gap: clamp(28px, 5vw, 88px); align-items: center; min-height: 500px; padding: clamp(24px, 4vw, 60px); border-radius: 28px; color: var(--on-ink);
+  background: linear-gradient(180deg, #292D36, var(--ink) 140px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .05), 0 10px 0 #08090B, 0 40px 50px -34px rgb(20 22 27 / .7); }
+.beat-n { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-bottom: 26px; border-radius: 12px; background: var(--cab); color: var(--ink); box-shadow: 0 4px 0 var(--cab-lo); font: 700 19px/1 var(--mono); }
+.beat.stop .beat-n { background: var(--stop-d); box-shadow: 0 4px 0 #A8362C; }
+.beat p { margin-top: 16px; max-width: 40ch; color: #C9CCD4; }
+.beat .fine { font-size: 15px; color: var(--on-ink-2); }
+.read { display: grid; gap: 24px; min-width: 0; }
+.read p { margin: 0; max-width: none; }
+.read-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 20px; }
+.big { font-size: clamp(60px, 8.4vw, 124px) !important; line-height: .88; font-weight: 700; font-stretch: 114%; letter-spacing: -.05em; color: var(--cab) !important; font-variant-numeric: tabular-nums; }
+.beat.stop .big { color: var(--stop-d) !important; }
+.beat.stop.arm .big { color: var(--cab) !important; }
+.of { padding-bottom: 4px; font-size: 18px; color: var(--on-ink-2) !important; } .of b { color: var(--on-ink); }
+.mt { position: relative; display: block; height: clamp(68px, 8vw, 112px); }
+.mt i { position: absolute; inset: 0; -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 11px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 11px); }
+.mt .off { background: linear-gradient(90deg, #3A3F4B 0 var(--limit), rgb(255 107 94 / .34) var(--limit)); }
+.mt .on { background: linear-gradient(90deg, var(--cab) 0 var(--limit), var(--stop-d) var(--limit)); clip-path: inset(0 calc(100% - var(--at, 0%)) 0 0); transition: clip-path .5s var(--ease); }
+.mt .held { background: var(--hold-d); clip-path: inset(50% calc(100% - var(--to, 0%)) 0 var(--at, 0%)); transition: clip-path 1s var(--ease); }
+.mt .post { left: var(--limit); right: auto; top: -9px; bottom: -9px; width: 6px; margin-left: -4px; border-radius: 3px; background: #FFFFFF; box-shadow: 0 0 0 4px var(--ink); -webkit-mask: none; mask: none; transition: transform .6s var(--ease), background .3s; }
+.beat.stop .post { background: var(--stop-d); } .beat.stop.arm .post { background: #FFFFFF; }
+.arm .post.drops { transform: translateY(-120px); }
+.arm .held { --to: 0% !important; }
+.scale { position: relative; height: 20px; margin-top: 14px; color: var(--on-ink-2); font: 500 14px/20px var(--mono); }
+.scale span { position: absolute; } .scale span + span { left: var(--limit); translate: -50% 0; color: var(--on-ink); font-weight: 650; white-space: nowrap; }
+.lamps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lamp { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding: 16px 18px; border-radius: 14px; background: rgb(255 255 255 / .07); transition: background .3s; }
+.lamp::before { content: ""; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%; background: var(--go-d); box-shadow: 0 0 0 4px rgb(69 219 145 / .16); transition: background .3s, box-shadow .3s; }
+.lamp.hold::before { background: var(--hold-d); box-shadow: 0 0 0 4px rgb(130 184 255 / .18); }
+.beat.stop:not(.arm) .lamp::before { border-radius: 3px; background: var(--stop-d); box-shadow: 0 0 0 4px rgb(255 107 94 / .2); }
+.lamp span { color: var(--on-ink-2); font-size: 15px; } .lamp b { grid-column: 2; font-size: 19px; line-height: 1.25; }
+.reqs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.reqs li { padding: 12px 6px; border-radius: 10px; background: rgb(255 255 255 / .07); color: var(--on-ink); font: 600 15px/1.2 var(--mono); text-align: center; transition: transform .4s var(--ease), background .3s, color .3s; }
+.arm .reqs li:not(.in) { transform: translateY(10px); background: rgb(255 255 255 / .03); color: transparent; }
+.deny { padding: 16px 18px; border-radius: 14px; background: #331A1A; color: #FFD9D5; font: 500 15px/1.55 var(--mono); overflow-wrap: anywhere; }
 
-
-/* playable fuse: drag spend past the gate, approve, gate opens (sample) */
-.play-figs { display:flex; flex-wrap:wrap; gap:10px 28px; margin:18px 0 4px; }
-.play-figs dt { color:var(--muted); font-size:14px; }
-.play-figs dd { margin:0; font-size:22px; font-weight:600; }
-.play input[type="range"] { width:100%; min-height:44px; accent-color:var(--ember); cursor:pointer; }
-.play-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; }
-.play-actions .btn:disabled { opacity:.45; cursor:default; }
-.play-status { margin-top:16px; max-width:46em; }
-.play-status .msg { margin-top:10px; }
-
-/* sample scenario: the burn board, no card */
-.demo-sub { margin-top: 6px; max-width: 46em; color: var(--muted); }
-.issue { padding: 20px 0 24px; border-top: 1px solid var(--hair); min-width: 0; }
-.issue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
-.key { font-size: 14px; font-weight: 600; flex: none; }
-.sum { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
-.pct { font-size: 20px; font-weight: 600; flex: none; }
-.pct.bad { color: var(--bad); }
-.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; }
-.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.chip.over { color: var(--bad); }
-.chip.within { color: var(--ok); }
-.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; margin: 14px 0 0; max-width: 640px; }
-.figs div { min-width: 0; }
-.figs dt { font-size: 14px; color: var(--muted); }
-.figs dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.figs dd.bad { color: var(--bad); }
-.figs dd.ok { color: var(--ok); }
-.req { margin: 14px 0 0; max-width: 46em; color: var(--muted); }
-.req b { color: var(--text); }
-.msg-label { margin: 16px 0 8px; font-size: 14px; color: var(--muted); }
-pre.msg { margin: 0; padding: 14px 16px; max-width: 760px; background: var(--surface); border-left: 2px solid var(--bad);
-  font: 400 14px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; margin: 0; padding: 20px 0 0;
-  border-top: 1px solid var(--hair); max-width: 640px; }
-.totals dt { font-size: 14px; color: var(--muted); }
-.totals dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.totals dd.bad { color: var(--bad); }
-.strip-note { margin-top: 14px; font-size: 14px; color: var(--muted); }
-
-/* five steps: sticky figure, scroll-driven state */
-.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
-.story-fig { position: sticky; top: 72px; min-width: 0; }
-.story-fig svg { display: block; width: 100%; height: auto; }
-.story-cap { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 22px; }
-.steps { list-style: none; margin: 0; padding: 0; }
-.step { padding: 20px 0 20px 20px; border-left: 1px solid var(--hair); position: relative; min-width: 0; }
-.step::before { content: ""; position: absolute; left: -5px; top: 28px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--ground); border: 1.5px solid var(--hair-strong); transition: border-color .3s, background-color .3s; }
-.step.on::before { border-color: var(--ember); background: var(--ember); }
-.step .n { color: var(--muted); font-size: 14px; }
-.step h3 { font-size: 20px; margin-top: 2px; transition: color .3s; }
-.js .step:not(.on) h3 { color: var(--muted); }
-.step p { margin-top: 6px; color: var(--muted); max-width: 34em; }
-/* figure states, keyed by data-step on the svg wrapper; default (no JS) is the final state */
-.sf .only { opacity: 0; transition: opacity .45s var(--ease), transform .45s var(--ease); }
-.sf[data-step="1"] .s1, .sf[data-step="2"] .s2, .sf[data-step="3"] .s3,
-.sf[data-step="4"] .s4, .sf[data-step="5"] .s5 { opacity: 1; }
-/* one dollar scale: x = 16 + 120 per $1. $2.00 = 256, $2.37 = 300.4, $3.00 = 376 */
-.sf .ember-g { transform: translate(300.4px, 219px); transition: transform .8s var(--ease), opacity .4s; }
-.sf[data-step="1"] .ember-g, .sf[data-step="2"] .ember-g { transform: translate(16px, 219px); opacity: 0; }
-.sf .em-a { fill: var(--ember); }
-.sf .em-b { fill: var(--ember-hot); }
-.sf[data-step="3"] .em-a, .sf[data-step="4"] .em-a { fill: var(--bad); }
-.sf[data-step="3"] .em-b, .sf[data-step="4"] .em-b { fill: #FFD0CB; }
-.sf .gate-g { transform: translateX(256px); transition: transform .6s var(--ease); }
-.sf[data-step="5"] .gate-g { transform: translateX(376px); }
-.sf .post { stroke: var(--muted); transition: stroke .4s; }
-.sf .grille { stroke: var(--ok); transform: translateY(-78px); transition: transform .5s var(--ease), stroke .4s; }
-.sf[data-step="3"] .grille, .sf[data-step="4"] .grille { transform: none; stroke: var(--bad); }
-.sf[data-step="3"] .post, .sf[data-step="4"] .post { stroke: var(--bad); }
-
-/* how it works: one small figure per row, no card grid */
-.rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.rows li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 32px; align-items: center;
-  padding: 24px 0; border-bottom: 1px solid var(--hair); min-width: 0; }
-.rows figure { margin: 0; }
-.rows svg { display: block; width: 120px; height: auto; }
-.rows p { font-size: 16px; max-width: 52em; }
-.rows .n { color: var(--muted); font-size: 14px; display: block; margin-bottom: 4px; }
-
-/* connect */
-.snip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; max-width: 820px; }
-.snip-head span { color: var(--muted); font-size: 14px; }
-pre.snippet { margin: 0; padding: 16px; max-width: 820px; background: var(--surface); border: 1px solid var(--hair); border-radius: 10px;
-  font: 400 14px/1.65 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; }
-.connect-note { margin-top: 14px; max-width: 52em; color: var(--muted); font-size: 14px; }
-
-/* status, grouped */
-.status-intro { max-width: 52em; color: var(--muted); }
-.status-group { margin-top: 36px; }
-.status-group h3 { font-size: 20px; margin-bottom: 4px; }
-.status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--hair); }
-.status-grid > div { padding: 12px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
-.status-grid .item { padding-right: 24px; }
-.status-grid .st.tested { color: var(--ok); }
-.status-grid .st.open { color: var(--muted); }
-
-.foot { border-top: 1px solid var(--hair); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
-.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; align-items: center; }
-.foot a { color: var(--muted); }
-.foot a:hover { color: var(--text); }
-.foot .closing { color: var(--text); font-size: 16px; font-weight: 600; }
-
-/* hero: art bleeds off the right edge, copy sits bottom left */
-.hero { overflow: hidden; }
-@media (min-width: 901px) {
-  .hero .wrap { min-height: clamp(680px, calc(100svh - 57px), 860px); grid-template-columns: minmax(0, 1fr); align-content: end; }
-  .hero .wrap > div { position: relative; z-index: 2; max-width: 520px; }
-  .hero-fig { position: absolute; right: -4%; top: 16px; width: 62%; }
-  h1 { font-size: 72px; line-height: 1.05; letter-spacing: -.035em; }
-  /* compact steps; the figure rides level with the step that is on (the middle of the screen) */
-  .step { min-height: 148px; }
-  .story-fig { top: max(24px, calc(50vh - 150px)); padding: 24px; border: 1px solid var(--hair); border-radius: 12px; background: #101012; }
+/* ---------- the printer ---------- */
+.print { background: var(--cab); overflow: clip; }
+.print-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); gap: clamp(48px, 7vw, 120px); align-items: start; }
+.print .lead { color: #35321F; max-width: 40ch; }
+.ask { max-width: 480px; margin-top: 40px; padding: 28px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 8px 0 var(--cab-lo); }
+.ask-amt { font-size: 60px; font-weight: 700; font-stretch: 114%; letter-spacing: -.045em; line-height: 1; }
+.ask-who { margin: 10px 0 24px; color: var(--muted); }
+.ask .btn { width: 100%; }
+.ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.ask-note { margin-top: 22px; color: var(--muted); font-size: 15px; }
+.pr { width: 100%; max-width: 500px; min-height: 760px; margin: 0 auto; }
+.pr-body { position: relative; z-index: 2; padding: 18px 18px 36px; border-radius: 30px; color: var(--on-ink); background: linear-gradient(180deg, #474D5B, #262A33 32%, #15171C); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -3px 0 rgb(0 0 0 / .5), 0 14px 0 #08090B, 0 44px 50px -24px rgb(84 60 0 / .7); }
+.pr-head { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 8px 12px; font-size: 16px; font-weight: 650; }
+.pr-led { width: 12px; height: 12px; border-radius: 50%; background: var(--go-d); box-shadow: 0 0 0 5px rgb(69 219 145 / .16); }
+.pr[data-s="wait"] .pr-led { background: var(--stop-d); box-shadow: 0 0 0 5px rgb(255 107 94 / .2); }
+.pr[data-s="feed"] .pr-led { background: var(--cab); box-shadow: 0 0 0 5px rgb(255 203 31 / .2); animation: blink .22s linear infinite; }
+.pr-win { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 20px 22px; border-radius: 16px; background: #0B0C0F; box-shadow: inset 0 3px 12px #000, inset 0 0 0 1px rgb(255 255 255 / .06); color: var(--cab); font: 600 18px/1.2 var(--mono); }
+.pr-win b { font-size: 30px; line-height: 1; }
+.pr[data-s="wait"] .pr-win { color: var(--stop-d); }
+.pr-slot { position: absolute; left: 34px; right: 34px; bottom: 13px; height: 10px; border-radius: 5px; background: #050608; box-shadow: inset 0 3px 4px #000, 0 1px 0 rgb(255 255 255 / .16); }
+.pr-out { position: relative; z-index: 3; margin: -19px 0 0; padding: 0 60px 56px; overflow: hidden; }
+.pr-out::before { content: ""; position: absolute; z-index: 2; left: 60px; right: 60px; top: 0; height: 20px; background: linear-gradient(180deg, rgb(10 11 14 / .55), transparent); pointer-events: none; }
+.pr-paper { padding: 42px 28px 44px; background: repeating-linear-gradient(0deg, rgb(20 22 27 / .022) 0 1px, transparent 1px 3px), linear-gradient(180deg, #F0F0EB, #FFFFFF 80px); color: var(--ink); font: 500 15px/1.6 var(--mono);
+  --z: 11px; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z) + 1px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--z) * 2) var(--z) repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z) + 1px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--z) * 2) var(--z) repeat-x; }
+.pr-drop { filter: drop-shadow(0 16px 18px rgb(84 60 0 / .32)) drop-shadow(0 1px 1px rgb(20 22 27 / .25)); }
+.pr[data-s="wait"] .pr-drop { transform: translateY(-101%); }
+.pr[data-s="feed"] .pr-drop { animation: feed 2.6s linear both; }
+.pr[data-s="tear"] .pr-drop { animation: tear .55s cubic-bezier(.5, 0, .9, .4) both; }
+/* a thermal head feeds a line, stops, feeds a line. Travel and rests are uneven on purpose */
+@keyframes feed {
+  0% { transform: translateY(-101%); } 7% { transform: translateY(-91%); } 11% { transform: translateY(-91%); }
+  18% { transform: translateY(-80%); } 22% { transform: translateY(-80%); } 29% { transform: translateY(-68%); } 32% { transform: translateY(-68%); }
+  40% { transform: translateY(-54%); } 44% { transform: translateY(-54%); } 52% { transform: translateY(-40%); } 55% { transform: translateY(-40%); }
+  63% { transform: translateY(-27%); } 67% { transform: translateY(-27%); } 75% { transform: translateY(-15%); } 79% { transform: translateY(-15%); }
+  87% { transform: translateY(-6%); } 91% { transform: translateY(-6%); } 100% { transform: none; }
 }
-.status-group summary { cursor: pointer; }
-.status-group summary h3 { display: inline; }
+@keyframes tear { 18% { transform: translate(3px, 8px) rotate(1.2deg); opacity: 1; } to { transform: translate(60px, 130px) rotate(11deg); opacity: 0; } }
+@keyframes blink { 50% { opacity: .3; } }
+.pr-h { font-size: 19px; font-weight: 700; text-align: center; } .pr-sub { color: var(--muted); text-align: center; }
+.pr-rule { margin: 18px 0; border-top: 2px dashed #A4A69F; }
+.pr-paper dl { display: grid; gap: 7px; } .pr-paper dl > div, .pr-total { display: flex; justify-content: space-between; gap: 16px; }
+.pr-paper dt { color: var(--muted); } .pr-paper dd { font-weight: 600; text-align: right; }
+.pr-total { font-size: 22px; font-weight: 700; }
+.pr-stamp { display: block; width: max-content; margin: 26px auto 4px; padding: 8px 22px; border: 4px solid var(--go); border-radius: 8px; color: var(--go); font: 700 27px/1.2 var(--sans); font-stretch: 116%; transform: rotate(-7deg); mix-blend-mode: multiply; }
+.pr[data-s="done"] .pr-stamp { animation: stamp .36s var(--ease) both; }
+.pr[data-s="feed"] .pr-stamp { visibility: hidden; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-16deg) scale(1.9); } }
+.pr-bars { display: block; width: 100%; height: 48px; margin-top: 26px; }
 
-/* motion: reveals and fuse travel; final state immediately under reduced motion */
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-  .js .rv:not(.in) { opacity: 0; transform: translateY(14px); }
-  .rv { transition: opacity .6s ease, transform .6s var(--ease); }
-  .js .issue:not(.in) .ashline { transform: scaleX(0); }
-  .js .issue:not(.in) .ember { opacity: 0; }
-  .ashline { transition: transform .9s var(--ease); }
-  .fuse .ember { transition: opacity .3s ease .55s; }
-  .slip.print .paper { animation: print 1.2s steps(12, end) .35s both; }
-  .slip.print .stamp { animation: stamp .32s var(--ease) 1.65s both; }
-  @keyframes print { from { transform: translateY(-100%); } to { transform: none; } }
-  @keyframes stamp { from { opacity: 0; transform: rotate(-6deg) scale(1.6); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
-  .hero-fig .ember-pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .45; transform: scale(1.25); } }
+/* ---------- inside Jira ---------- */
+.tour-h { max-width: 860px; margin-bottom: clamp(40px, 5vw, 72px); }
+.tour { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.55fr); gap: clamp(24px, 3vw, 44px); align-items: stretch; }
+.shot { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; min-width: 0; }
+.shot h3 { display: flex; align-items: center; min-height: 48px; font-size: 22px; }
+.shot .device { box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 10px 0 #08090B, 0 40px 44px -30px rgb(20 22 27 / .7); }
+.shot .crop { overflow: hidden; border-radius: 11px; } .shot .crop img { border-radius: 0; }
+.shot.panel .crop { position: relative; height: 100%; min-height: 420px; background: #FFFFFF; } .shot.panel .crop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.shot-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.tabs { position: relative; display: grid; grid-template-columns: repeat(4, 104px); padding: 5px; border-radius: 14px; background: var(--ink); }
+.tabs button { position: relative; z-index: 1; min-height: 42px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: #C9CCD4; font: 650 15px/1 var(--sans); cursor: pointer; transition: color .15s; }
+.tabs button:hover { color: #FFFFFF; } .tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs::before { content: ""; position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 4); border-radius: 10px; background: var(--cab); transform: translateX(calc(var(--t, 0) * 100%)); transition: transform .32s var(--ease); }
+.pane { display: grid; } .pane img { grid-area: 1 / 1; visibility: hidden; } .pane img.on { visibility: visible; }
+
+/* ---------- the keypad with a missing key ---------- */
+.on-ink { background: var(--ink); color: var(--on-ink); }
+.pad-in { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(48px, 7vw, 112px); align-items: center; }
+.pad-in h2 { font-size: clamp(34px, 3.8vw, 56px); }
+.on-ink .lead { color: #C9CCD4; }
+.on-ink .fine { margin-top: 24px; max-width: 52ch; color: var(--on-ink-2); font-size: 15px; }
+.pad { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 26px; border-radius: 30px; background: #0B0C0F; box-shadow: inset 0 3px 14px #000, 0 0 0 1px #2C2F38; }
+.key { display: grid; align-content: space-between; gap: 18px; min-height: 142px; padding: 18px 20px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF, #ECECE6); color: var(--ink); box-shadow: inset 0 1px 0 #FFF, 0 8px 0 #A9A99E; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.key:hover { transform: translateY(6px); box-shadow: inset 0 2px 5px rgb(0 0 0 / .14), 0 2px 0 #A9A99E; }
+.key b { font: 650 clamp(15px, 1.35vw, 18px)/1.2 var(--mono); } .key span { font-size: 16px; line-height: 1.35; color: var(--muted); }
+.key.none { background: #050608; color: #D5D8DF; box-shadow: inset 0 8px 18px #000, inset 0 0 0 2px #2C2F38; transform: none; }
+.key.none b { color: var(--stop-d); } .key.none span { color: var(--on-ink-2); }
+
+/* ---------- proof ---------- */
+.proof-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; margin-bottom: 64px; }
+.proof-h .lead { margin: 0; }
+.rows { border-top: 3px solid var(--ink); }
+.rows li { display: grid; grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid #CDCDC3; }
+.rows b { font-size: 19px; line-height: 1.35; } .rows p { color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.st { display: inline-flex; align-items: center; gap: 10px; font: 650 15px/1.4 var(--sans); white-space: nowrap; }
+.st::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--go); }
+.st.local::before { background: var(--ink); } .st.wait { color: var(--warn); } .st.wait::before { background: none; box-shadow: inset 0 0 0 3px var(--warn); }
+.more { margin-top: 32px; font-size: 16px; color: var(--muted); } .more a { color: var(--text); font-weight: 650; text-decoration-color: var(--cab-lo); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* ---------- setup ---------- */
+.setup { background: #FFFFFF; }
+.setup-in { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(48px, 6vw, 96px); align-items: start; }
+.steps { display: grid; gap: 26px; margin: 44px 0 40px; }
+.steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; }
+.steps i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 2.5px solid var(--ink); font: 700 18px/1 var(--mono); }
+.steps b { display: block; font-size: 19px; line-height: 1.35; } .steps span { color: var(--muted); font-size: 16px; }
+.code { border-radius: 22px; background: var(--ink); color: var(--on-ink); overflow: hidden; box-shadow: 0 10px 0 #08090B; }
+.code-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 18px 24px; border-bottom: 1px solid #2C2F38; color: var(--on-ink-2); font-size: 15px; }
+.code pre { padding: 26px 24px 30px; font: 500 14px/1.85 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- close ---------- */
+.foot { background: var(--ink); color: var(--on-ink); padding-block: clamp(88px, 11vw, 160px) 40px; overflow: clip; }
+.foot h2 { font-size: clamp(44px, 7.4vw, 108px); line-height: .96; }
+.foot .hero-cta { margin-top: 44px; }
+.foot-t { height: 72px; margin: clamp(64px, 8vw, 112px) 0 28px; background: linear-gradient(90deg, var(--cab) 0 var(--limit), #3A3F4B var(--limit)); -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 12px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 12px); }
+.foot-b { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; color: var(--on-ink-2); font-size: 15px; }
+.foot-b a { font-weight: 600; text-underline-offset: 4px; }
+
+/* ---------- scroll choreography. Content is never hidden: blocks only travel, so a still page is a complete page ---------- */
+.js .rv { transform: translateY(var(--d, 40px)); transition: transform .95s var(--ease) calc(var(--n, 0) * 70ms); }
+.js .rv.in { transform: none; }
+.js .key.rv { --d: -16px; }
+.js .key.rv.in { transition: transform .2s var(--ease), box-shadow .2s var(--ease); animation: seat .5s var(--ease) calc(var(--n, 0) * 90ms) backwards; }
+.js .key.rv.in:hover { transform: translateY(6px); }
+@keyframes seat { from { transform: translateY(-34px); } 55% { transform: translateY(6px); } }
+
+@media (min-width: 1000px) and (min-height: 700px) {
+  .deck { gap: 40px; padding-bottom: 60px; }
+  .beat { position: sticky; top: calc(100px + var(--k) * 14px); }
+  .beat > * { transition: opacity .3s; }
 }
-@media (max-width: 900px) {
-  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 40px; padding-bottom: 48px; }
-  .hero-fig { max-width: 520px; }
-  .story { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .story-fig { top: 0; z-index: 2; background: var(--ground); padding: 12px 0 4px; }
-  .story-fig svg { max-height: 240px; }
-  .rows li { grid-template-columns: 84px minmax(0, 1fr); gap: 20px; }
-  .rows svg { width: 84px; }
+@media (min-width: 1000px) { h1 span { white-space: nowrap; } }
+@media (min-width: 1600px) { .wrap { max-width: 1560px; } }
+@media (max-width: 1120px) { .top nav { gap: 20px; } .tabs { grid-template-columns: repeat(4, minmax(76px, 1fr)); } }
+@media (max-width: 999px) {
+  .hero-in, .deck-h, .beat, .print-in, .pad-in, .proof-h, .setup-in { grid-template-columns: minmax(0, 1fr); }
+  .hero .lead { max-width: 48ch; }
+  .hero-in { padding-top: 36px; gap: 48px; }
+  .tour { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+  .shot.panel .crop { height: auto; } .shot.panel .crop img { position: static; height: auto; } .shot.panel { max-width: 460px; }
+  .beat { min-height: 0; gap: 36px; } .beat-n { margin-bottom: 20px; }
+  .rows li { grid-template-columns: minmax(0, 1fr); padding: 20px 0; }
+  .top nav a:not(.keep) { display: none; }
+  .pr { min-height: 0; }
 }
-@media (max-width: 640px) {
-  .wrap { padding: 0 16px; }
-  .sec { padding-block: 48px; }
-  /* phone hero: headline, lede, buttons, figure, then the status note */
-  .hero .wrap { gap: 0; padding-top: 20px; }
-  .hero .wrap > div { display: contents; }
-  .hero-fig { order: 1; justify-self: center; width: 100%; margin-top: 16px !important; }
-  .hero-fig svg { max-width: 320px; margin: 0 auto; }
-  .draft { order: 2; min-width: 0; }
-  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -.035em; }
-  .verify { order: 3; }
-  .receipt-sec { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .lede { margin-top: 14px; font-size: 16px; }
-  .ctas { margin-top: 20px; }
-  .figs, .totals { gap: 12px; }
-  .figs dd, .totals dd { font-size: 16px; }
-  .gate-head { position: static; text-align: left; margin-top: 4px; }
-  .status-grid { grid-template-columns: minmax(0, 1fr); }
-  .status-grid .item { padding-right: 0; padding-bottom: 0; border-bottom: 0; }
-  .status-grid .st { padding-bottom: 12px; }
+@media (max-width: 599px) {
+  body { font-size: 16px; }
+  .top .wrap { min-height: 66px; gap: 16px; } .brand { font-size: 18px; }
+  .hero-cta .btn { flex: 1 1 100%; }
+  .device { padding: 8px 8px 10px; border-radius: 18px; } .device-top { padding: 4px 8px 10px; }
+  .beat { padding: 26px 20px 28px; border-radius: 22px; }
+  .lamp { padding: 13px 14px; gap: 2px 10px; } .lamp b { font-size: 17px; } .lamp span { font-size: 14px; }
+  .reqs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .reqs li { padding: 10px 2px; font-size: 13px; }
+  .ask { padding: 22px 20px; }
+  .pr-out { padding-inline: 34px; } .pr-out::before { left: 34px; right: 34px; } .pr-paper { padding-inline: 18px; font-size: 14px; }
+  .pad { gap: 14px; padding: 16px; border-radius: 24px; } .key { min-height: 132px; padding: 14px; } .key b { font-size: 14px; } .key span { font-size: 15px; }
+  .tabs { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); } .tabs button { font-size: 14px; }
+  .ticks > i { margin-right: 5px; } .band-l em { display: none; }
+  .code-h { align-items: center; padding-left: 18px; } .code pre { padding: 20px 18px 24px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; transition-delay: 0s !important; }
+  .js .rv { transform: none; }
+  .beat { position: relative; top: 0; }
 }
-
-/* User reference pass: PayOnce/Payung/PRECOG tactile controls, spotlight cards,
-   editorial mosaic background, sticky glass nav and scroll progress. */
-.scroll-progress{position:fixed;inset:0 auto auto 0;height:3px;width:100%;z-index:50;transform-origin:left;transform:scaleX(var(--scroll,0));background:linear-gradient(90deg,#cc2000,#f96808,#ffb37a);box-shadow:0 0 18px rgb(249 104 8/.65)}
-.top{position:sticky;top:0;background:rgb(11 11 12/.72);backdrop-filter:blur(14px) saturate(1.25)}
-.top a{position:relative}.top a::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;background:var(--ember);transform:scaleX(0);transform-origin:left;transition:transform .28s var(--ease)}.top a:hover::after{transform:scaleX(1)}
-.hero-bg{background:radial-gradient(720px 420px at var(--mx,72%) var(--my,28%),rgb(249 104 8/.22),transparent 68%),linear-gradient(115deg,transparent 0 58%,rgb(204 32 0/.18) 58% 66%,rgb(249 104 8/.13) 66% 74%,transparent 74%),repeating-linear-gradient(90deg,rgb(255 255 255/.025) 0 1px,transparent 1px 72px),repeating-linear-gradient(0deg,rgb(255 255 255/.02) 0 1px,transparent 1px 72px),linear-gradient(180deg,rgb(13 13 14/.78),rgb(13 13 14/.96) 72%,var(--ground)),url("coal.webp") center 30%/cover no-repeat,var(--ground);transition:background-position .2s}
-.btn{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:linear-gradient(180deg,#2e2e34,#1e1e22);box-shadow:inset 0 1px 0 rgb(255 255 255/.16),inset 0 -2px 5px rgb(0 0 0/.45),0 8px 22px -12px rgb(0 0 0/.8);transition:transform .18s var(--ease),box-shadow .22s,border-color .18s,filter .18s}
-.btn::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 28%,rgb(255 255 255/.42) 50%,transparent 72%);transform:translateX(-75%);transition:transform .55s var(--ease)}
-.btn:hover{transform:translateY(-2px);border-color:var(--ember);box-shadow:inset 0 1px 0 rgb(255 255 255/.2),0 14px 30px -12px rgb(249 104 8/.65)}.btn:hover::before{transform:translateX(75%)}.btn:active{transform:translateY(1px) scale(.985,.96);box-shadow:inset 0 2px 7px rgb(0 0 0/.5)}
-.btn.primary{border-color:#c24e00;background:linear-gradient(180deg,#ffb37a,#f96808 48%,#e85a00);box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 -2px 5px rgb(138 20 4/.42),0 12px 28px -8px rgb(249 104 8/.65)}
-.issue,.card,article{transition:transform .28s var(--ease),border-color .28s,box-shadow .28s}
-.issue{position:relative;overflow:hidden}.issue::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(420px 220px at var(--mx,50%) var(--my,50%),rgb(249 104 8/.16),transparent 70%);transition:opacity .25s}.issue:hover{transform:translateY(-3px);border-color:rgb(249 104 8/.55);box-shadow:0 18px 42px -24px rgb(249 104 8/.55)}.issue:hover::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.btn,.issue,.top a::after{transition:none}}
 </style>
 </head>
-<body><div class="scroll-progress" aria-hidden="true"></div>
-<div class="page">
+<body>
 
-<header class="top">
+<header class="top" id="top">
   <div class="wrap">
-    <span class="wordmark">
-      <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M1 15h13" stroke="#6A6A72" stroke-width="2" stroke-dasharray="4 2"/><circle cx="15" cy="15" r="3" fill="#F96808"/><circle cx="15" cy="15" r="1.3" fill="#FFB37A"/><path d="M20 18V3h5v15" fill="none" stroke="#B0B1B8" stroke-width="1.5"/></svg>
+    <a class="brand" href="#top" aria-label="Burnrate+, back to top">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect class="bg" width="32" height="32" rx="8"/><g class="fg"><rect x="5" y="14" width="2.600" height="11" rx=".6"/><rect x="9.200" y="14" width="2.600" height="11" rx=".6"/><rect x="13.400" y="14" width="2.600" height="11" rx=".6"/><rect x="17.600" y="7" width="3.600" height="18" rx=".8"/><path d="M25.100 7h2v2.700h2.700v2h-2.700v2.700h-2v-2.700h-2.700v-2h2.700z"/></g></svg>
       Burnrate+
-    </span>
-    <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
+    </a>
+    <nav aria-label="Page">
+      <a href="#demo">Demo</a>
+      <a href="#receipt">Receipt</a>
+      <a href="#jira">In Jira</a>
+      <a href="#status">Proof</a>
+      <a class="keep" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+    </nav>
   </div>
+  <i class="run" aria-hidden="true"></i>
 </header>
 
 <main>
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="hero-bg" aria-hidden="true"></div>
-  <div class="wrap">
+  <div class="wrap hero-in">
     <div>
-      <p class="tag">The fuse burns. The gate decides.</p>
-      <h1 id="hero-title">The agent is stopped by a hook before its next tool call.</h1>
-      <p class="lede">Burnrate+ puts an AI budget on a Jira issue. When spend passes it, a hook stops Claude Code before the next tool call and Done is refused until a person approves more.</p>
-      <div class="ctas">
-        <a class="btn primary" href="#play">Try the gate</a>
-        <a class="btn outline" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+      <h1 id="hero-title"><span>Put the agent</span> <span>on a meter.</span> <span>At the limit,</span> <span>it stops.</span></h1>
+      <p class="lead">Burnrate+ gives a Jira issue an AI budget. When real spend passes it, a hook stops Claude Code before its next tool call, Done is refused, and only a person can approve more.</p>
+      <div class="hero-cta">
+        <a class="btn ink" href="#demo">See the demo <svg class="arr-d" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4.500 11 10 16.500 15.500 11"/></svg></a>
+        <a class="btn" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
       </div>
-      <p class="draft">Hook deny and the rovo:mcp OAuth call verified live 2026-12-21. <a href="#status">Status</a></p>
-      <details class="verify"><summary>Full verification note and install link</summary><p>Live on burnrate.atlassian.net: deploy, install, OTel ingest, issue property, fallback MCP, Done refusal + human raise + Done pass, and hook deny (2026-12-21T20:33:20Z, BURN-1 $0.001 budget / $0.00449301 spent) verified live. External MCP enabled; rovo:mcp OAuth verified live 2026-12-21. <a href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install link</a> obtained — click-through showed already-installed. See <a href="#status">Status</a>.</p></details>
     </div>
-    <figure class="hero-fig" style="margin:0">
-      <!--
-        Isometric scene, no JS. One projection for every point:
-          X = 22 + .866 (u + v)     Y = 440 + .5 (v - u) - z
-        u runs along the fuse (up and right), v across the slab (down and right), z up. As SVG matrices:
-          slab top = matrix(.866 -.5 .866 .5 22 440) in (u, v);  upright = matrix(.866 .5 0 1 X(u,0) Y(u,0)) in (v, -z)
-        Painted far to near: rubble, slab sides, top, cracks, ticket, cord behind the gate, gate, cord in front, ember.
-      -->
-      <svg class="iso" viewBox="18 8 640 562" role="img" aria-label="Illustration, not to scale: a fuse burning across a cracked slab of coal toward a shut gate. A ticket stands behind the gate.">
-        <defs>
-          <radialGradient id="iso-heat"><stop offset="0" stop-color="#F96808" stop-opacity=".42"/><stop offset=".45" stop-color="#F96808" stop-opacity=".12"/><stop offset="1" stop-color="#F96808" stop-opacity="0"/></radialGradient>
-          <clipPath id="iso-hole"><rect x="28" y="-128" width="118" height="128"/></clipPath>
-          <clipPath id="iso-top"><path d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252 612.600 219 553.700 193 515.600 163 429 205 371.900 246 280.100 289 191.700 348 101.700 394z"/></clipPath>
-        </defs>
-
-        <!-- rubble -->
-        <g class="fa">
-          <path class="d" d="M436 486 460 471 499 476 511 490 479 503 447 499z"/><path class="a" d="M436 486 447 499 449 518 438 505z"/><path class="b" d="M447 499 479 503 481 528 449 518z"/><path class="c" d="M479 503 511 490 508 511 481 528z"/>
-          <path class="d" d="M560 420 578 409 602 414 606 424 583 433z"/><path class="b" d="M560 420 583 433 584 449 563 437z"/><path class="c" d="M583 433 606 424 603 439 584 449z"/>
-          <path class="d" d="M372 545 386 538 402 543 389 552z"/><path class="a" d="M372 545 389 552 389 562 374 555z"/><path class="c" d="M389 552 402 543 401 554 389 562z"/>
-          <path class="d" d="M534 474 544 469 554 473 545 479z"/><path class="b" d="M534 474 545 479 545 487 535 482z"/><path class="c" d="M545 479 554 473 553 481 545 487z"/>
-        </g>
-        <path class="hatch" d="M462 480 471 496M484 480 472 496M578 412 584 429M456 505 458 516M466 506 468 520M490 503 491 517M590 435 590 443"/>
-
-        <!-- slab sides, left to right, then broken facets on them -->
-        <g class="fa">
-          <path class="a" d="M30.700 445 80.900 464 84 514 34 486z"/><path class="b" d="M80.900 464 112.100 492 116 540 84 514z"/>
-          <path class="a" d="M112.100 492 164 508 167 562 116 540z"/><path class="c" d="M164 508 214.300 499 216 551 167 562z"/>
-          <path class="b" d="M214.300 499 274.900 456 273 510 216 551z"/><path class="c" d="M274.900 456 349.300 425 346 476 273 510z"/>
-          <path class="b" d="M349.300 425 423.800 372 421 425 346 476z"/><path class="c" d="M423.800 372 496.600 342 494 392 421 425z"/>
-          <path class="b" d="M496.600 342 572.800 288 570 340 494 392z"/><path class="c" d="M572.800 288 645.500 252 640 296 570 340z"/>
-          <path class="b" d="M164 508 190 503 180 530 166 540z"/><path class="a" d="M214.300 499 240 481 232 508 215 526z"/>
-          <path class="b" d="M274.900 456 312 440 300 466 274 484z"/><path class="c" d="M349.300 425 386 399 374 430 348 452z"/>
-          <path class="b" d="M423.800 372 458 358 448 384 422 400z"/><path class="c" d="M496.600 342 534 315 524 344 495 368z"/>
-          <path class="b" d="M572.800 288 610 270 598 294 571 316z"/>
-        </g>
-        <path class="hatch" d="M42 456 44 484M52 460 54 488M62 464 64 495M72 467 74 500M90 480 93 513M100 489 103 522M124 503 127 536M136 507 139 543M148 511 151 550
-          M180 530 214 526M232 508 272 484M300 466 346 452M374 430 421 400M448 384 494 368M524 344 570 316M598 294 642 278
-          M196 512 197 546M206 510 207 544M246 486 245 526M258 478 257 517M324 446 322 482M334 442 332 477M400 398 398 436M410 391 408 429M470 360 468 398M480 356 478 394M548 314 546 351M558 307 556 344M618 276 615 306M630 270 626 299"/>
-
-        <!-- slab top: outline, then facets, scorch and cracks in plan coordinates -->
-        <g class="fa"><path class="c" d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252 612.600 219 553.700 193 515.600 163 429 205 371.900 246 280.100 289 191.700 348 101.700 394z"/></g>
-        <g clip-path="url(#iso-top)">
-          <g transform="matrix(.866 -.5 .866 .5 22 440)">
-            <path class="b" d="M0 104 60 84 120 106 140 164 52 170 14 150z"/>
-            <path class="d" d="M84 -4 66 40 72 60 60 84 120 106 186 94 200 70 192 48 160 14 170 -4z"/>
-            <path class="b" d="M210 -4 214 30 192 48 200 70 186 94 236 84 300 76 312 52 304 34 320 -4z"/>
-            <path class="d" d="M236 84 252 110 244 132 262 150 258 178 364 178 366 152 346 134 352 112 338 84 300 76z"/>
-            <path class="b" d="M452 40 470 62 462 90 486 112 480 140 500 166 498 180 570 180 570 40z"/>
-            <path class="hatch" d="M20 30 44 26M24 40 52 35M18 50 40 46M150 124 206 118M158 134 196 130M152 144 208 139M270 160 336 156M282 150 330 147M226 16 292 12M232 26 288 22M396 150 452 146M404 160 460 156M392 32 432 36M388 42 424 46M516 60 546 56M520 72 548 69M514 130 544 127"/>
-            <path d="M4 96C50 70 96 112 150 100S262 66 350 86" fill="none" stroke="#060607" stroke-width="34" stroke-opacity=".5"/>
-            <path d="M4 96C50 70 96 112 150 100S262 66 350 86" fill="none" stroke="#040405" stroke-width="19" stroke-opacity=".6"/>
-            <path class="cr-d" d="M60 84 72 60 66 40 84 22 80 -4M120 106 134 128 126 146 140 168M186 94 200 70 192 48 214 30 210 -4M192 48 170 36 160 10M236 84 252 110 244 132 262 150 258 172M244 132 222 142 214 176M300 76 312 52 304 34 320 -4M338 84 352 112 346 134 366 152 364 178M352 112 380 124 398 118M452 40 470 62 462 90 486 112 480 140 500 170M72 60 96 54 106 38M134 128 158 118"/>
-            <path class="cr-l" d="M62 85 74 61 68 41 86 23 82 -4M122 107 136 129 128 147 142 168M188 95 202 71 194 49 216 31 212 -4M194 49 172 37 162 10M238 85 254 111 246 133 264 151 260 172M246 133 224 143 216 176M302 77 314 53 306 35 322 -4M340 85 354 113 348 135 368 153 366 178M354 113 382 125 400 119M454 41 472 63 464 91 488 113 482 141 502 170M74 61 98 55 108 39M136 129 160 119"/>
-            <!-- cracks near the ember are still hot -->
-            <path class="cr-h" opacity=".95" d="M338 84 352 112 346 134M352 112 380 124M300 76 312 52"/>
-            <path class="cr-h" opacity=".5" d="M346 134 366 152 364 178M380 124 398 118M312 52 304 34 311 16M236 84 252 110"/>
-            <path class="cr-h" opacity=".22" d="M252 110 244 132 262 150M186 94 200 70"/>
-          </g>
-          <ellipse cx="399.600" cy="306" rx="118" ry="72" fill="url(#iso-heat)"/>
-        </g>
-        <path class="rim" d="M30.700 445 80.900 464 112.100 492 164 508 214.300 499 274.900 456 349.300 425 423.800 372 496.600 342 572.800 288 645.500 252"/>
-        <!-- the same cracks run on down the near face -->
-        <path class="cr-d" d="M285 452 281 470 289 484 285 503M391 395 386 412 394 424 390 445M488 346 483 362 491 376 487 394"/>
-        <path class="cr-l" d="M286.500 452 282.500 470 290.500 484 286.500 503M392.500 395 387.500 412 395.500 424 391.500 445"/>
-        <path class="cr-h" opacity=".45" d="M488 346 483 362 491 376"/>
-
-        <!-- ticket, upright at u = 508 -->
-        <path d="M470 196 594 264 612 254 488 187z" fill="#070708" opacity=".6"/>
-        <g transform="matrix(.866 .5 0 1 466.200 183.500)"><path class="tk-back" d="M26 -180H144a6 6 0 0 1 6 6V-66a7 7 0 0 0 0 14V0H20V-52a7 7 0 0 0 0-14V-174a6 6 0 0 1 6-6z"/></g>
-        <g transform="matrix(.866 .5 0 1 461.900 186)">
-          <path class="tk" d="M26 -180H144a6 6 0 0 1 6 6V-66a7 7 0 0 0 0 14V0H20V-52a7 7 0 0 0 0-14V-174a6 6 0 0 1 6-6z"/>
-          <path class="tk-l" d="M34 -164h12v12h-12zM37 -158l2.500 2.500 4.500-5M54 -158H92M34 -138H134M34 -126H126M34 -114H104M34 -96H62M34 -84H74M92 -96H134M92 -84H118"/>
-          <path class="tk-l" stroke-dasharray="3 4" d="M32 -59H138"/>
-          <circle class="tk-l" cx="112" cy="-30" r="14"/><path class="tk-l" d="M105.500 -30l4.500 4.500 9-9.500M34 -34H78M34 -22H64"/>
-        </g>
-
-        <!-- cord behind the gate, unburnt -->
-        <g transform="matrix(.866 -.5 .866 .5 22 435)" fill="none">
-          <path d="M424 86H506" stroke="#A2A3AB" stroke-width="10"/><path d="M424 86H506" stroke="#1A1A1D" stroke-width="7.400"/><path d="M424 86H506" stroke="#8C8D96" stroke-width="7.400" stroke-dasharray="1.300 4.200"/>
-        </g>
-
-        <!-- gate at u = 420, shut: solid feet, posts and lintel, with the grille down between them -->
-        <path class="metal up" d="M393.500 229.500 410.800 239.500 426.400 230.500 409.100 220.500z"/><path class="metal" d="M393.500 229.500 410.800 239.500V248.500L393.500 238.500z"/><path class="metal side" d="M410.800 239.500 426.400 230.500V239.500L410.800 248.500z"/>
-        <path class="metal up" d="M504.300 293.500 521.600 303.500 537.200 294.500 519.900 284.500z"/><path class="metal" d="M504.300 293.500 521.600 303.500V312.500L504.300 302.500z"/><path class="metal side" d="M521.600 303.500 537.200 294.500V303.500L521.600 312.500z"/>
-        <path class="metal" d="M401.300 111 409.900 116V235L401.300 230z"/><path class="metal side" d="M409.900 116 418.600 111V230L409.900 235z"/>
-        <g transform="matrix(.866 .5 0 1 390 227.500)" clip-path="url(#iso-hole)">
-          <path class="bar-o" d="M28 -98H146M28 -60H146M28 -24H146"/><path class="bar-i" d="M28 -98H146M28 -60H146M28 -24H146"/>
-          <path class="bar-o" d="M45 -132V-8M62 -132V-8M79 -132V-8M96 -132V-8M113 -132V-8M130 -132V-8"/><path class="bar-i" d="M45 -132V-8M62 -132V-8M79 -132V-8M96 -132V-8M113 -132V-8M130 -132V-8"/>
-          <path class="rivet" d="M41 -9h8l-4 9zM58 -9h8l-4 9zM75 -9h8l-4 9zM92 -9h8l-4 9zM109 -9h8l-4 9zM126 -9h8l-4 9z"/>
-          <!-- rivets where the bars cross: zero-length round dashes, one every 17 units -->
-          <path d="M45 -98H131M45 -60H131M45 -24H131" fill="none" stroke="#FF5A4F" stroke-width="3.400" stroke-linecap="round" stroke-dasharray="0 17"/>
-        </g>
-        <path class="metal" d="M512.100 175 520.800 180V299L512.100 294z"/><path class="metal side" d="M520.800 180 529.500 175V294L520.800 299z"/>
-        <path class="metal" d="M394.400 93 527.700 170V184L394.400 107z"/><path class="metal side" d="M527.700 170 536.400 165V179L527.700 184z"/><path class="metal up" d="M394.400 93 403.100 88 536.400 165 527.700 170z"/>
-        <g class="rivet"><circle cx="405.600" cy="106.500" r="1.800"/><circle cx="430" cy="120.600" r="1.800"/><circle cx="461" cy="138.500" r="1.800"/><circle cx="492" cy="156.400" r="1.800"/><circle cx="516.500" cy="170.600" r="1.800"/></g>
-
-        <!-- cord in front of the gate: broken ash up to the ember, twisted cord after it -->
-        <g transform="matrix(.866 -.5 .866 .5 22 438.500)" fill="none">
-          <path d="M4 96C50 70 96 112 150 100S262 66 350 86" stroke="#6A6A72" stroke-width="6" stroke-dasharray="17 3 5 4 26 5 8 3 11 6"/>
-          <path d="M5 100C51 74 97 116 151 104S263 70 351 90" stroke="#55555C" stroke-width="3" stroke-dasharray="6 7 19 4 10 9 4 5"/>
-          <path d="M4 94.500C50 68.500 96 110.500 150 98.500S262 64.500 350 84.500" stroke="#A2A3AB" stroke-width="1.300" stroke-dasharray="9 12 4 16 14 9 3 21"/>
-          <path d="M22 82l-5-8M58 84l7-9M97 104l-4 10M146 97l5-10M188 95l6 10M231 83l-6-9M268 78l7 8M304 78l5-8" stroke="#6A6A72" stroke-width="1.500"/>
-        </g>
-        <g transform="matrix(.866 -.5 .866 .5 22 435)" fill="none">
-          <path d="M350 86C372 91 398 86 420 86" stroke="#A2A3AB" stroke-width="10"/><path d="M350 86C372 91 398 86 420 86" stroke="#1A1A1D" stroke-width="7.400"/><path d="M350 86C372 91 398 86 420 86" stroke="#8C8D96" stroke-width="7.400" stroke-dasharray="1.300 4.200"/>
-        </g>
-
-        <!-- smoke drifts back from the ember -->
-        <path class="smoke" d="M394 286C376 264 390 242 368 218S346 172 356 142 332 92 312 70M388 290C366 272 372 250 350 232S322 196 328 168 306 126 290 112M380 296C358 286 356 268 336 258S306 230 306 210"/>
-
-        <!-- ember at u = 350, v = 86, z = 6 -->
-        <g transform="translate(399.600 302)">
-          <circle class="ember-pulse" r="25" fill="#F96808" opacity=".2"/><circle r="15" fill="#F96808" opacity=".28"/><circle r="9.500" fill="#F96808"/><circle r="4.800" fill="#FFB37A"/>
-          <g fill="#FFB37A"><circle cx="-13" cy="-22" r="1.600"/><circle cx="7" cy="-29" r="1.300"/><circle cx="20" cy="-15" r="1.700"/><circle cx="-23" cy="-9" r="1.200"/><circle cx="-6" cy="-40" r="1"/></g>
-          <path d="M-17 -15l-7-6M12 -20l5-9M22 -5l9-3" stroke="#F96808" stroke-width="1.250" stroke-linecap="round"/>
-        </g>
-      </svg>
-      <figcaption class="fig-legend">Fig. 1&nbsp; Fuse, gate, ticket. Illustration, not to scale.</figcaption>
+    <figure class="device" id="device">
+      <figcaption class="device-top"><span>Burnrate+ dashboard, sample data</span><i aria-hidden="true"></i></figcaption>
+      <picture>
+        <source media="(max-width: 599px)" srcset="assets/dashboard-phone.webp" width="780" height="1560">
+        <img src="assets/dashboard.webp" width="2080" height="1640" fetchpriority="high" alt="The Burnrate+ dashboard on sample data. BURN-1 has spent $2.37 of a $2.00 budget, 119%. The meter runs past its limit post into red. The hook denies the next tool call, Done is refused, and a person can approve +$1.00.">
+      </picture>
     </figure>
   </div>
-</section>
-
-<!-- Numbers in #demo are the one labelled SAMPLE scenario ($2.00 / $2.37 / +$1.00 on BURN-1, with BURN-2/BURN-3 in the same sample board), not recorded spend.
-     Recorded local-session amounts (5 short haiku sessions, docs/evidence/local-recording.json) were fractions of a cent and are labelled recorded in Status.
-     All three fuses share one scale (126.5% of budget), so every gate stands on the same line at 79.05% of the track. -->
-<section id="demo" class="sec wrap rv" aria-labelledby="demo-title">
-  <div class="board-head">
-    <h2 id="demo-title">Sample scenario</h2>
-    <span class="tag">Sample</span>
-  </div>
-  <p class="demo-sub">One sample scenario, labelled sample — not recorded spend. Recorded test sessions were short haiku runs costing fractions of a cent (see Status).</p>
-
-  <div class="board">
-    <div class="ruler" aria-hidden="true"><span style="left:0">0</span><span style="left:39%">50</span><span class="t80" style="left:62.4%">80</span><span class="g" style="left:78%">100 gate</span><span style="left:100%">200%</span></div>
-
-    <article class="issue rv" aria-labelledby="i1">
-      <div class="issue-head">
-        <span class="key mono">BURN-1</span>
-        <span class="sum" id="i1">Explain when verdict() in budget.js returns over</span>
-        <span class="pct bad num">119%</span>
-        <span class="chip over">Over budget</span>
-      </div>
-      <div class="fuse focal" role="img" aria-label="Sample: spent $2.37 of a $2.00 budget, 119%. The ember is past the gate at 100% of budget.">
-        <span class="ashline" style="width:78%"></span>
-        <span class="past" style="left:78%;width:4.07%"></span>
-        <span class="gate shut" style="left:78%"></span>
-        <span class="ember over" style="left:82.07%"></span>
-      </div>
-      <p class="of num">$2.37 spent of $2.00</p>
-      <p class="req">The hook blocks the next tool call. The agent asked for <b class="num">+$1.00</b> (sample). Pending, waiting for a person in the panel.</p>
-      <p class="msg-label">Sample Done-refusal message (validator wording, sample numbers):</p>
-      <pre class="msg">Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.</pre>
-    </article>
-
-    <article class="issue rv" aria-labelledby="i2">
-      <div class="issue-head">
-        <span class="key mono">BURN-2</span>
-        <span class="sum" id="i2">List the exported functions of ingest.js and budget.js</span>
-        <span class="pct num">37%</span>
-        <span class="chip within">Within budget</span>
-      </div>
-      <div class="fuse" role="img" aria-label="Sample: spent $1.84 of a $5.00 budget, 37%. The ember is before the gate at 100% of budget.">
-        <span class="cord" style="left:28.7%;width:49.3%"></span>
-        <span class="ashline" style="width:28.7%"></span>
-        <span class="gate" style="left:78%"></span>
-        <span class="ember" style="left:28.7%"></span>
-      </div>
-      <p class="of num">$1.84 spent of $5.00</p>
-    </article>
-
-    <article class="issue rv" aria-labelledby="i3">
-      <div class="issue-head">
-        <span class="key mono">BURN-3</span>
-        <span class="sum" id="i3">List the tools the MCP server in mcp.js exposes</span>
-        <span class="pct num">62%</span>
-        <span class="chip within">Within budget</span>
-      </div>
-      <div class="fuse" role="img" aria-label="Sample: spent $0.62 of a $1.00 budget, 62%. The ember is before the gate at 100% of budget.">
-        <span class="cord" style="left:48.36%;width:29.64%"></span>
-        <span class="ashline" style="width:48.36%"></span>
-        <span class="gate" style="left:78%"></span>
-        <span class="ember" style="left:48.36%"></span>
-      </div>
-      <p class="of num">$0.62 spent of $1.00</p>
-    </article>
-  </div>
-
-  <p class="strip-note">One wall: the gate stands at 100% of budget on every fuse. Past it, the scale is compressed (100% to 200%).</p>
-</section>
-
-
-<section id="play" class="sec wrap rv play" aria-labelledby="play-title">
-  <div class="board-head">
-    <h2 id="play-title">Try the gate</h2>
-    <span class="tag">Sample</span>
-  </div>
-  <p class="demo-sub">Drag the spend past the $2.00 gate. The hook stops the next tool call, the agent asks for +$1.00, and only a person approving opens the gate. Sample numbers, no login, nothing is sent anywhere.</p>
-  <dl class="play-figs num">
-    <div><dt>Budget (sample)</dt><dd id="play-budget">$2.00</dd></div>
-    <div><dt>Spent (sample)</dt><dd id="play-spent">$1.40</dd></div>
-    <div><dt>State</dt><dd><span class="chip within" id="play-chip">Within budget</span></dd></div>
-  </dl>
-  <div class="fuse focal" role="img" id="play-fuse" aria-label="Sample fuse: spent $1.40 of a $2.00 budget, before the gate.">
-    <span class="cord" id="play-cord" style="left:40%;width:17.14%"></span>
-    <span class="ashline" id="play-ash" style="width:40%"></span>
-    <span class="past" id="play-past" style="left:57.14%;width:0"></span>
-    <span class="gate" id="play-gate" style="left:57.14%"></span>
-    <span class="ember" id="play-ember" style="left:40%"></span>
-  </div>
-  <label for="play-range">Sample spend, $0 to $3.50</label>
-  <input type="range" id="play-range" min="0" max="3.5" step="0.01" value="1.4" aria-describedby="play-status">
-  <div class="play-actions">
-    <button type="button" class="btn primary" id="play-approve" disabled>Approve +$1.00</button>
-    <button type="button" class="btn outline" id="play-reset">Reset sample</button>
-  </div>
-  <div class="play-status" aria-live="polite">
-    <p id="play-status">Within budget. The next tool call is allowed.</p>
-    <pre class="msg" id="play-msg" hidden></pre>
+  <div class="band" role="img" aria-label="Sample meter: $2.37 spent against a $2.00 limit. The ticks run past the limit post.">
+    <div class="ticks" id="ticks"></div>
+    <div class="band-l num" aria-hidden="true"><span class="a">Sample</span><span class="b">Limit $2.00</span><span class="c">$2.37<em> spent</em></span></div>
   </div>
 </section>
 
-<section class="sec wrap" aria-labelledby="journey-title">
-  <h2 id="journey-title">The five steps</h2>
-  <div class="story">
-    <figure class="story-fig" style="margin:0">
-      <div class="sf" id="story-fig" data-step="5">
-        <svg viewBox="0 56 520 196" role="img" aria-label="Sample figure of BURN-1, to scale: a $2.00 budget, $0.50 reserved by the agent, $2.37 spent past the shut gate, hook stop, then a person approves +$1.00, the gate stands at $3.00 and is open with $2.37 spent.">
-          <defs>
-            <pattern id="sf-twist" x="16" y="213" width="10" height="12" patternUnits="userSpaceOnUse"><path d="M1 12L8 0" stroke="#7C7D86" stroke-width="1.2" fill="none"/></pattern>
-            <pattern id="sf-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="#7AB8FF" stroke-width="1.5"/></pattern>
-            <clipPath id="sf-hole"><rect x="0" y="128" width="26" height="110"/></clipPath>
-          </defs>
-          <!-- ground, with a tick every $0.50 -->
-          <path d="M16 238H504M16 238v7M76 238v4M136 238v7M196 238v4M256 238v7M316 238v4M376 238v7" stroke="#46464C" stroke-width="1"/>
-          <!-- ticket, always clear of the gate: the $3.00 gate ends at 402 -->
-          <g>
-            <rect x="420" y="126" width="84" height="112" rx="4" fill="#1F1F22" stroke="#B0B1B8" stroke-width="1.5"/>
-            <path d="M436 160h52M436 180h52M436 200h34" stroke="#6A6A72" stroke-width="2"/>
-            <circle cx="441" cy="143" r="5" fill="none" stroke="#B0B1B8" stroke-width="1.5"/>
-          </g>
-          <!-- gate: $2.00, then $3.00 after approval; shut at steps 3 and 4 -->
-          <g class="gate-g">
-            <g clip-path="url(#sf-hole)"><path class="grille" d="M8.700 40V234M17.300 40V234M0 168H26M0 204H26" fill="none" stroke-width="1.5"/></g>
-            <path class="post" d="M0 238V128H26V238M-5 128H31" fill="none" stroke-width="2" stroke-linecap="round"/>
-          </g>
-          <!-- steps 1-2: the whole $2.00 fuse is unburnt -->
-          <g class="only s1 s2">
-            <rect x="16" y="213" width="240" height="12" fill="url(#sf-twist)"/>
-            <path d="M16 213H256M16 225H256" stroke="#A2A3AB" stroke-width="1.5"/>
-          </g>
-          <!-- step 2: $0.50 reserved, a quarter of the fuse -->
-          <g class="only s2">
-            <rect x="16" y="212" width="60" height="14" fill="#0D0D0E" stroke="#7AB8FF" stroke-width="1.5"/>
-            <rect x="16" y="212" width="60" height="14" fill="url(#sf-hatch)"/>
-            <path d="M16 203v32M76 203v32" stroke="#7AB8FF" stroke-width="1.5" stroke-linecap="round"/>
-          </g>
-          <!-- steps 3-4: burnt to the gate, red past it to $2.37 -->
-          <g class="only s3 s4">
-            <path d="M16 217H256" stroke="#6A6A72" stroke-width="4" stroke-dasharray="17 4 5 4 26 6 9 4"/>
-            <path d="M20 222H256" stroke="#6A6A72" stroke-width="3" stroke-dasharray="6 6 21 4 11 8 4 6"/>
-            <path d="M256 219H300.400" stroke="#FF5A4F" stroke-width="4" stroke-dasharray="16 3 9 3"/>
-          </g>
-          <!-- step 5: burnt to $2.37, new cord on to $3.00 -->
-          <g class="only s5">
-            <path d="M16 217H300.400" stroke="#6A6A72" stroke-width="4" stroke-dasharray="17 4 5 4 26 6 9 4"/>
-            <path d="M20 222H300.400" stroke="#6A6A72" stroke-width="3" stroke-dasharray="6 6 21 4 11 8 4 6"/>
-            <rect x="300.400" y="213" width="75.600" height="12" fill="url(#sf-twist)"/>
-            <path d="M300.400 213H376M300.400 225H376" stroke="#A2A3AB" stroke-width="1.5"/>
-          </g>
-          <!-- step 4: the stop sign stands over the shut gate -->
-          <g class="only s4" fill="none" stroke="#FF5A4F" stroke-width="2" stroke-linecap="round">
-            <circle cx="269" cy="90" r="14"/><path d="M259.100 99.900l19.800-19.800M269 106v14"/>
-          </g>
-          <!-- step 5: approval -->
-          <g class="only s5" fill="none" stroke="#45D483" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="389" cy="90" r="16"/><path d="M381 91l6 6 11-13M389 108v12"/>
-          </g>
-          <g class="ember-g">
-            <circle class="em-a" r="16" opacity=".22"/><circle class="em-a" r="7"/><circle class="em-b" r="3.200"/>
-          </g>
-        </svg>
+<section id="demo" class="sec" aria-labelledby="demo-title">
+  <div class="wrap">
+    <div class="deck-h">
+      <div class="rv">
+        <span class="tag">Sample scenario</span>
+        <h2 id="demo-title">One ticket, from budget to stop</h2>
       </div>
-      <figcaption class="story-cap" id="story-cap">Sample: a person approved +$1.00. $2.37 of $3.00 is spent and the gate is open.</figcaption>
-    </figure>
-    <ol class="steps">
-      <li class="step" data-cap="Sample: BURN-1 gets a $2.00 budget. The gate stands at 100%.">
-        <span class="n">1</span>
-        <h3>Budget set</h3><p>A person sets a budget on the issue. Sample: BURN-1 got $2.00.</p>
-      </li>
-      <li class="step" data-cap="Sample: $0.50 of the fuse is reserved before expensive work.">
-        <span class="n">2</span>
-        <h3>Reserved by agent</h3><p>The agent reserves budget through MCP before expensive work; a reservation above the unreserved remainder is refused. Sample: $0.50 reserved.</p>
-      </li>
-      <li class="step" data-cap="Sample: $2.37 spent. The ember is past the gate.">
-        <span class="n">3</span>
-        <h3>Real spend</h3><p>Claude Code cost arrives over OpenTelemetry and lands on the issue. Sample: $2.37 spent. Spend in flight between telemetry exports can pass the budget before the ledger shows it. This is a checkpoint, not a guarantee.</p>
-      </li>
-      <li class="step" data-cap="Over budget: the hook stops the next tool call, and Done is refused.">
-        <span class="n">4</span>
-        <h3>Hook stop</h3><p>Over budget, the hook blocks the agent's next tool call. Done is refused too, once an admin has attached the Burnrate validator to Done. Hook deny verified live 2026-12-21.</p>
-      </li>
-      <li class="step" data-cap="Sample: a person approved +$1.00. $2.37 of $3.00 is spent and the gate is open.">
-        <span class="n">5</span>
-        <h3>Human approval</h3><p>Sample: the agent asked for +$1.00. A person approves it in the panel and work resumes.</p>
-      </li>
-    </ol>
+      <p class="lead rv" style="--n:1">BURN-1 has $2.00 for its agent. Keep scrolling and the meter runs. Every amount in this demo is sample data.</p>
+    </div>
+
+    <div class="deck" id="deck">
+      <article class="beat" style="--k:0" data-from="0" data-to="0">
+        <div>
+          <span class="beat-n">1</span>
+          <h3>A person sets the limit</h3>
+          <p>The budget goes on the issue itself, in the Burnrate panel. No budget, no reservations.</p>
+        </div>
+        <div class="read num">
+          <div class="read-top"><p class="big" data-money>$0.00</p><p class="of">of <b>$2.00</b> budget</p></div>
+          <div><div class="mt" style="--at:0%"><i class="off"></i><i class="on"></i><i class="post drops"></i></div><div class="scale"><span>0</span><span>Limit $2.00</span></div></div>
+          <div class="lamps"><p class="lamp"><span>Next tool call</span><b>Allowed</b></p><p class="lamp"><span>Move to Done</span><b>Open</b></p></div>
+        </div>
+      </article>
+
+      <article class="beat" style="--k:1" data-from="0" data-to="0">
+        <div>
+          <span class="beat-n">2</span>
+          <h3>The agent holds money first</h3>
+          <p>Before expensive work it reserves through Atlassian MCP. Ask for more than what is left and the reservation is refused.</p>
+        </div>
+        <div class="read num">
+          <div class="read-top"><p class="big" data-money>$0.00</p><p class="of">spent, <b>$0.50</b> held</p></div>
+          <div><div class="mt" style="--at:0%;--to:19.23%"><i class="off"></i><i class="held"></i><i class="on"></i><i class="post"></i></div><div class="scale"><span>0</span><span>Limit $2.00</span></div></div>
+          <div class="lamps"><p class="lamp hold"><span>Held by the agent</span><b>$0.50</b></p><p class="lamp"><span>Left to spend</span><b>$1.50</b></p></div>
+        </div>
+      </article>
+
+      <article class="beat" style="--k:2" data-from="0" data-to="1.93" data-steps="0.31,0.73,1.01,1.56,1.93">
+        <div>
+          <span class="beat-n">3</span>
+          <h3>Real cost lands on the ticket</h3>
+          <p>Claude Code reports the price of each request over OpenTelemetry. Burnrate+ adds it to the issue, once.</p>
+        </div>
+        <div class="read num">
+          <div class="read-top"><p class="big" data-money>$1.93</p><p class="of">of <b>$2.00</b> budget</p></div>
+          <div><div class="mt" style="--at:74.23%"><i class="off"></i><i class="on"></i><i class="post"></i></div><div class="scale"><span>0</span><span>Limit $2.00</span></div></div>
+          <ul class="reqs" aria-label="Sample requests"><li>$0.31</li><li>$0.42</li><li>$0.28</li><li>$0.55</li><li>$0.37</li></ul>
+        </div>
+      </article>
+
+      <article class="beat stop" style="--k:3" data-from="1.93" data-to="2.37" data-steps="2.37">
+        <div>
+          <span class="beat-n">4</span>
+          <h3>Past the limit, the agent stops</h3>
+          <p>One more request costs $0.44. The hook denies the next tool call, and the Burnrate validator refuses Done.</p>
+          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit.</p>
+        </div>
+        <div class="read num">
+          <div class="read-top"><p class="big" data-money>$2.37</p><p class="of">of <b>$2.00</b> budget, <b>119%</b></p></div>
+          <div><div class="mt" style="--at:91.15%"><i class="off"></i><i class="on"></i><i class="post"></i></div><div class="scale"><span>0</span><span>Limit $2.00</span></div></div>
+          <div class="lamps"><p class="lamp"><span>Next tool call</span><b>Hook denies it</b></p><p class="lamp"><span>Move to Done</span><b>Refused</b></p></div>
+        </div>
+      </article>
+    </div>
   </div>
 </section>
 
-<section class="sec wrap rv receipt-sec" aria-labelledby="receipt-title">
-  <div>
-    <h2 id="receipt-title">No agent tool can approve.</h2>
-    <p class="muted">A person approves an increase on the issue panel. Then work and Done can proceed. The receipt is printed only after that approval.</p>
+<section id="receipt" class="sec print" aria-labelledby="receipt-title">
+  <div class="wrap print-in">
+    <div>
+      <h2 id="receipt-title" class="rv">Only a person can make it print</h2>
+      <p class="lead rv" style="--n:1">The agent can ask for more. It has no tool to approve. When someone with permission approves in Jira, the limit moves, the agent continues, and the approval prints.</p>
+      <div class="ask rv" style="--n:2">
+        <p class="ask-amt num">+$1.00</p>
+        <p class="ask-who">Asked by sample-agent on BURN-1</p>
+        <button type="button" class="btn cab" id="approve">Approve +$1.00</button>
+        <div class="ask-row">
+          <button type="button" class="btn small" id="tear">Tear off</button>
+          <button type="button" class="btn small" id="again">Print again</button>
+        </div>
+        <p class="ask-note">Demo on sample data. Nothing is sent anywhere.</p>
+      </div>
+    </div>
+    <div class="pr" id="pr" data-s="done" role="group" aria-label="Sample receipt">
+      <div class="pr-body">
+        <p class="pr-head"><span>Burnrate+</span><i class="pr-led" aria-hidden="true"></i></p>
+        <p class="pr-win num"><span id="pr-say" aria-live="polite">Approved</span><b>+$1.00</b></p>
+        <i class="pr-slot" aria-hidden="true"></i>
+      </div>
+      <div class="pr-out">
+        <div class="pr-drop">
+          <div class="pr-paper num">
+            <p class="pr-h">Increase approved</p>
+            <p class="pr-sub">Sample receipt</p>
+            <div class="pr-rule"></div>
+            <dl>
+              <div><dt>Issue</dt><dd>BURN-1</dd></div>
+              <div><dt>Asked by</dt><dd>sample-agent</dd></div>
+              <div><dt>New budget</dt><dd>$3.00</dd></div>
+              <div><dt>Spent</dt><dd>$2.37</dd></div>
+              <div><dt>Remaining</dt><dd>$0.63</dd></div>
+            </dl>
+            <div class="pr-rule"></div>
+            <p class="pr-total"><span>Increase</span><span>+$1.00</span></p>
+            <span class="pr-stamp">Approved</span>
+            <svg class="pr-bars" id="bars" viewBox="0 0 260 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  <figure class="slip" aria-label="Sample receipt">
-    <div class="slot" aria-hidden="true"></div>
-    <div class="clip"><div class="paper">
-      <p class="slip-h">Sample receipt</p>
-      <dl>
-        <div><dt>Issue</dt><dd>BURN-1</dd></div>
-        <div><dt>Increase</dt><dd>+$1.00</dd></div>
-        <div><dt>New budget</dt><dd>$3.00</dd></div>
-        <div><dt>Spent</dt><dd>$2.37</dd></div>
-        <div><dt>Remaining</dt><dd>$0.63</dd></div>
-      </dl>
-      <span class="stamp">Approved</span>
-    </div></div>
-  </figure>
 </section>
 
-<section class="sec wrap rv" aria-labelledby="connect-title">
-  <h2 id="connect-title">Connect Claude Code</h2>
-  <div class="snip-head">
-    <span>Shell and MCP setup. Replace each angle-bracket placeholder.</span>
-    <button type="button" class="btn small" id="copy">Copy</button>
+<section id="jira" class="sec" aria-labelledby="jira-title">
+  <div class="wrap">
+    <div class="tour-h rv">
+      <h2 id="jira-title">It lives inside Jira</h2>
+      <p class="lead">A panel on every issue for the person who decides, and one dashboard for the whole site. These are screenshots of the real app on sample data, taken on a local test harness.</p>
+    </div>
+    <div class="tour">
+      <div class="shot panel rv">
+        <h3>Issue panel</h3>
+        <div class="device"><div class="crop"><img src="assets/panel-over.webp" width="840" height="1640" decoding="sync" alt="Issue panel on sample data: BURN-1 is over budget at $2.37 of $2.00. Hook denies the next tool call, Done is refused, and +$1.00 is waiting for approval."></div></div>
+      </div>
+      <div class="shot rv" style="--n:1">
+        <div class="shot-h">
+          <h3>Dashboard</h3>
+          <div class="tabs" role="tablist" aria-label="Dashboard screens" id="tabs">
+            <button type="button" role="tab" id="t0" aria-controls="pane" aria-selected="true">Overview</button>
+            <button type="button" role="tab" id="t1" aria-controls="pane" aria-selected="false" tabindex="-1">Issues</button>
+            <button type="button" role="tab" id="t2" aria-controls="pane" aria-selected="false" tabindex="-1">Activity</button>
+            <button type="button" role="tab" id="t3" aria-controls="pane" aria-selected="false" tabindex="-1">Setup</button>
+          </div>
+        </div>
+        <div class="device"><div class="crop pane" id="pane" role="tabpanel" aria-labelledby="t0">
+          <img class="on" src="assets/dashboard.webp" width="2080" height="1640" decoding="async" alt="Overview tab: the meter for BURN-1 past its limit, next to the decision.">
+          <img src="assets/tab-issues.webp" width="2080" height="1640" decoding="async" alt="Issues tab: every ticket with its own meter, and the detail of the selected one.">
+          <img src="assets/tab-activity.webp" width="2080" height="1640" decoding="async" alt="Activity tab: every reservation, cost, stop and approval in order.">
+          <img src="assets/tab-setup.webp" width="2080" height="1640" decoding="async" alt="Setup tab: the numbered steps that connect Claude Code.">
+        </div></div>
+      </div>
+    </div>
   </div>
-  <pre class="snippet" id="snippet">export CLAUDE_CODE_ENABLE_TELEMETRY=1
+</section>
+
+<section class="sec on-ink" aria-labelledby="mcp-title">
+  <div class="wrap pad-in">
+    <div class="rv">
+      <h2 id="mcp-title"><span>Five keys for the agent.</span> <span>No approve key.</span></h2>
+      <p class="lead">These are all the tools the agent gets through Atlassian MCP. It can read, hold, release, ask and report. Approval exists only as a click in Jira, checked against that person's permissions.</p>
+      <p class="fine">Forge <span class="mono">rovo:mcp</span> module, called live over OAuth on 21 December 2026, including one reservation it refused.</p>
+    </div>
+    <ul class="pad" aria-label="Agent tools">
+      <li class="key rv" style="--n:0"><b>get-budget</b><span>Read the meter</span></li>
+      <li class="key rv" style="--n:1"><b>reserve-budget</b><span>Hold money before work</span></li>
+      <li class="key rv" style="--n:2"><b>release-budget</b><span>Give back what it did not use</span></li>
+      <li class="key rv" style="--n:3"><b>request-increase</b><span>Ask a person for more</span></li>
+      <li class="key rv" style="--n:4"><b>spend-report</b><span>Show where it went</span></li>
+      <li class="key none"><b>approve</b><span>This key does not exist</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="status" class="sec" aria-labelledby="status-title">
+  <div class="wrap">
+    <div class="proof-h">
+      <h2 id="status-title" class="rv">What is proven, and what is not yet</h2>
+      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. The live checks below ran a day earlier, on the development install.</p>
+    </div>
+    <ul class="rows">
+      <li><span class="st">Verified live</span><b>The hook denies the next tool call over budget</b><p>BURN-1, $0.001 budget, $0.00449301 spent. A hand-run PreToolUse payload came back <span class="mono">permissionDecision: deny</span>.</p></li>
+      <li><span class="st">Verified live</span><b>Done is refused, a person raises the budget, Done passes</b><p>Needs an admin to attach the Burnrate validator to the Done transition once.</p></li>
+      <li><span class="st">Verified live</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
+      <li><span class="st">Verified live</span><b>Real Claude Code cost lands on the issue</b><p>OpenTelemetry in, issue property <span class="mono">burnrate</span> out.</p></li>
+      <li><span class="st local">Tested locally</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code cost, production code, local harness. Backend tests: 158 of 158 pass.</p></li>
+      <li><span class="st wait">Pending</span><b>The same whole session on live Forge</b><p>The live deny above was a hand-run payload, not a full session.</p></li>
+      <li><span class="st wait">Pending</span><b>JQL search on the budget property</b><p>Declared in the manifest. No live query has been run.</p></li>
+    </ul>
+    <p class="more">Captures and dates: <a href="https://github.com/mohamedwael201193/burnrate/blob/main/docs/evidence/README.md">evidence index</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span></p>
+  </div>
+</section>
+
+<section class="sec setup" aria-labelledby="setup-title">
+  <div class="wrap setup-in">
+    <div class="rv">
+      <h2 id="setup-title">Connect Claude Code</h2>
+      <ol class="steps">
+        <li><i>1</i><div><b>Install in Jira</b><span>Jira only. Then open Burnrate, Setup, and generate the install secret.</span></div></li>
+        <li><i>2</i><div><b>Attach the validator to Done</b><span>Workflow editor, Done transition, Validators, Burnrate budget validator.</span></div></li>
+        <li><i>3</i><div><b>Turn on external MCP tools</b><span>Atlassian Administration, Connected apps, Burnrate. Off by default.</span></div></li>
+        <li><i>4</i><div><b>Paste this in your shell</b><span>Setup shows it with your site's real values. Then sign in with /mcp.</span></div></li>
+      </ol>
+      <a class="btn cab" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira <svg class="arr" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 4.500 16.500 10 11 15.500"/></svg></a>
+    </div>
+    <div class="code rv" style="--n:2">
+      <div class="code-h"><span id="copy-say" aria-live="polite">Replace each placeholder in angle brackets</span><button type="button" class="btn small" id="copy">Copy</button></div>
+      <pre id="snippet">export CLAUDE_CODE_ENABLE_TELEMETRY=1
 export OTEL_METRICS_EXPORTER=otlp
 export OTEL_LOGS_EXPORTER=otlp
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
@@ -712,255 +554,158 @@ export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="&lt;ingest webtrigger URL&gt;"
 export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=&lt;BURNRATE_SECRET&gt;"
 export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=PROJ-123"
 claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;APP_ID&gt;"</pre>
-  <p class="connect-note">Admin first: Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate → enable the external MCP tools (off by default; already enabled on burnrate.atlassian.net), then authenticate via /mcp in Claude Code. rovo:mcp OAuth verified live 2026-12-21.</p>
-  <p class="connect-note" aria-live="polite" id="copy-status"></p>
-</section>
-
-<section id="status" class="sec wrap rv" aria-labelledby="status-title">
-  <h2 id="status-title">Status</h2>
-  <p class="status-intro">Live on burnrate.atlassian.net (production since 2026-12-22). Verified live 2026-12-21 on the development install: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny (hand-run payload), rovo:mcp OAuth calls, external MCP enabled, install-link click-through (already-installed). Backend tests 158/158. Pending items are marked pending — nothing pending is claimed as working.</p>
-
-  <details class="status-group" open>
-    <summary><h3>Verified live</h3></summary>
-    <div class="status-grid">
-      <div class="item">Hook blocks the next tool call while over budget</div>
-      <div class="st tested">Verified live 2026-12-21T20:33:20Z — BURN-1 $0.001 budget, $0.00449301 spent; hook run on a PreToolUse Bash payload returned permissionDecision: deny</div>
-
-      <div class="item">Validator refuses Done while over budget; human raises budget; Done passes</div>
-      <div class="st tested">Verified live in Jira 2026-12-21</div>
-
-      <div class="item">Admin attaches the validator to the Done transition</div>
-      <div class="st tested">Verified live 2026-12-21 (attachment and refusal)</div>
-
-      <div class="item">Install link</div>
-      <div class="st tested">Obtained; click-through showed already-installed</div>
-
-      <div class="item">External MCP tools enabled in Atlassian Admin</div>
-      <div class="st tested">Verified live 2026-12-21</div>
-
-      <div class="item">Agent calls to the <span class="mono">rovo:mcp</span> module over OAuth</div>
-      <div class="st tested">Verified live 2026-12-21T22:28Z — get-budget, reserve $0.50, reserve $5 refused, request-increase, release (development tool names)</div>
-
-      <div class="item">OTLP ingest webtrigger receives Claude Code cost</div>
-      <div class="st tested">Verified live 2026-12-21</div>
-
-      <div class="item">Issue property <span class="mono">burnrate</span> mirrors the summary</div>
-      <div class="st tested">Verified live 2026-12-21</div>
     </div>
-  </details>
-
-  <details class="status-group">
-    <summary><h3>Tested locally</h3></summary>
-    <div class="status-grid">
-      <div class="item">Reserve, spend, verdict and approval logic</div>
-      <div class="st tested">Tested locally (npm test, backend 158/158); fallback MCP reserve verified live</div>
-
-      <div class="item">Real Claude Code sessions against the local harness</div>
-      <div class="st tested">Recorded locally: real haiku sessions incl. a whole session stopped mid-task by the hook, human-approved, resumed and completed (2026-12-22, local harness); fresh sample screens regenerated 2026-12-22</div>
-
-      <div class="item">Panel approve (Edit Issues) and dashboard</div>
-      <div class="st">Budget cut/raise verified live in the Jira panel; approve-request click tested locally; dashboard screens come from the local harness</div>
-    </div>
-  </details>
-
-  <details class="status-group" open>
-    <summary><h3>Pending</h3></summary>
-    <div class="status-grid">
-      <div class="item">A whole Claude Code session stopped mid-task by the hook on live Forge</div>
-      <div class="st open">Not yet verified on live Forge — whole-session stop/approve/resume verified locally 2026-12-22; live deny above was a hand-run payload</div>
-
-      <div class="item">JQL search on the <span class="mono">burnrate</span> property</div>
-      <div class="st open">Not yet verified live</div>
-    </div>
-  </details>
+  </div>
 </section>
 
 </main>
 
 <footer class="foot">
   <div class="wrap">
-    <span class="closing">The fuse burns. The gate decides.</span>
-    <span>Burnrate+ · Codegeist 2026</span>
-    <a href="#demo">See the demo</a>
-    <a href="https://github.com/mohamedwael201193/burnrate">GitHub</a>
+    <h2 class="rv"><span>The meter runs.</span> <span>A person decides.</span></h2>
+    <div class="hero-cta rv">
+      <a class="btn cab" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
+      <a class="btn" href="https://github.com/mohamedwael201193/burnrate">Read the code</a>
+    </div>
   </div>
+  <div class="foot-t" aria-hidden="true"></div>
+  <div class="wrap foot-b"><span>Burnrate+, Codegeist 2026. MIT license.</span><span>Fonts: Archivo and Spline Sans Mono, <a href="assets/OFL.txt">OFL</a></span></div>
 </footer>
-
-</div>
 
 <script>
 (function () {
   'use strict';
-  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var hasIO = 'IntersectionObserver' in window;
+  var still = reduce || !hasIO;
+  var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
 
-  // Same rule as fmtUsd in src/budget.js, used only for in-flight count-up frames.
-  // The final text is always the exact string from data-final.
-  function money(v) {
-    var a = Math.abs(v), s;
-    if (a >= 1 || a === 0) s = a.toFixed(2);
-    else s = a.toFixed(4).replace(/(\.\d\d)0+$/, '$1').replace(/(\.\d\d\d)0$/, '$1');
-    return (v < 0 ? '-' : '') + '$' + s;
-  }
-
-  function countUp(el) {
-    if (el.getAttribute('data-done')) return;
-    el.setAttribute('data-done', '1');
-    var to = parseFloat(el.getAttribute('data-to'));
-    var fin = el.getAttribute('data-final');
-    if (reduce || !(to > 0)) { el.textContent = fin; return; }
-    var start = null, D = 900;
-    el.textContent = money(0);
-    function frame(ts) {
-      if (start === null) start = ts;
-      var p = Math.min(1, (ts - start) / D);
-      var e = 1 - Math.pow(1 - p, 3);
-      if (p < 1) { el.textContent = money(to * e); requestAnimationFrame(frame); }
-      else { el.textContent = fin; }
+  /* ---------- hero band: real ticks, sized to the window. They light up once, then lean away from the pointer ---------- */
+  var ticks = $('ticks'), LIMIT = 76.923, SPENT = 91.15;
+  function buildTicks(arm) {
+    var n = Math.round(ticks.clientWidth / (innerWidth < 600 ? 9 : 12)), h = '';
+    for (var i = 0; i < n; i++) {
+      var at = (i + .5) / n * 100;
+      h += '<i class="' + (at < SPENT ? 'on' : '') + (at > LIMIT ? ' past' : '') + '" style="--i:' + (arm ? i : 0) + '"></i>';
     }
-    requestAnimationFrame(frame);
+    ticks.innerHTML = h + '<b></b>';
+    ticks.classList.toggle('arm', arm);
+    if (arm) requestAnimationFrame(function () { requestAnimationFrame(function () { ticks.classList.remove('arm'); }); });
   }
-
-  function show(el) {
-    if (el.classList.contains('in')) return;
-    el.classList.add('in');
-    var nums = el.querySelectorAll('[data-to]');
-    for (var i = 0; i < nums.length; i++) countUp(nums[i]);
-  }
-
-  var items = document.querySelectorAll('.rv');
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { show(e.target); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.08 });
-    for (var i = 0; i < items.length; i++) io.observe(items[i]);
-  } else {
-    for (var j = 0; j < items.length; j++) show(items[j]);
-  }
-  // Safety net: anything still hidden after 1500ms is shown (no-IO browsers, screenshots, slow scroll).
-  setTimeout(function () { for (var k = 0; k < items.length; k++) show(items[k]); }, 1500);
-
-  // The receipt prints once, when it scrolls into view. Without JS or with reduced motion it is simply there.
-  var slip = document.querySelector('.slip');
-  if (slip && 'IntersectionObserver' in window && !reduce) {
-    var pio = new IntersectionObserver(function (entries) {
-      if (entries.some(function (e) { return e.isIntersecting; })) { slip.classList.add('print'); pio.disconnect(); }
+  buildTicks(!still);
+  var tw = innerWidth;
+  addEventListener('resize', function () { if (innerWidth !== tw) { tw = innerWidth; buildTicks(false); } });
+  if (!still && matchMedia('(hover: hover)').matches) {
+    ticks.addEventListener('pointermove', function (e) {
+      var bars = ticks.children, n = bars.length - 1, c = e.clientX / ticks.clientWidth * n;
+      for (var i = 0; i < n; i++) { var d = Math.abs(i - c); bars[i].style.transform = d < 9 ? 'scaleY(' + (1 + .3 * Math.pow(1 - d / 9, 2)).toFixed(3) + ')' : ''; }
     });
-    pio.observe(slip);
+    ticks.addEventListener('pointerleave', function () { for (var i = 0; i < ticks.children.length - 1; i++) ticks.children[i].style.transform = ''; });
   }
 
-  // Five steps: the sticky figure follows the step nearest the middle of the screen.
-  // Without JS, or with reduced motion, it stays in its final state and every step is readable.
-  var fig = document.getElementById('story-fig');
-  var cap = document.getElementById('story-cap');
-  var steps = document.querySelectorAll('.step');
-  if (fig && steps.length && 'IntersectionObserver' in window && !reduce) {
-    var sio = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        var idx = Array.prototype.indexOf.call(steps, e.target);
-        fig.setAttribute('data-step', String(idx + 1));
-        if (cap) cap.textContent = e.target.getAttribute('data-cap') || cap.textContent;
-        for (var i = 0; i < steps.length; i++) steps[i].classList.toggle('on', i === idx);
-      });
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    for (var s = 0; s < steps.length; s++) sio.observe(steps[s]);
-  } else {
-    for (var t = 0; t < steps.length; t++) steps[t].classList.add('on');
-  }
-
-
-  // Playable fuse (sample): drag spend past the gate -> hook stop -> approve -> gate opens.
-  var playRange = document.getElementById('play-range');
-  if (playRange) {
-    var playBudget = 2, playApproved = false;
-    var el = function (id) { return document.getElementById(id); };
-    var money = function (n) { return '$' + n.toFixed(2); };
-    function playRender() {
-      var spent = Number(playRange.value);
-      var scale = 3.5, pct = function (n) { return (n / scale * 100) + '%'; };
-      var over = spent > playBudget;
-      el('play-budget').textContent = money(playBudget);
-      el('play-spent').textContent = money(spent);
-      el('play-ash').style.width = pct(Math.min(spent, playBudget));
-      el('play-past').style.left = pct(playBudget);
-      el('play-past').style.width = over ? pct(spent - playBudget) : '0';
-      el('play-cord').style.left = pct(spent);
-      el('play-cord').style.width = pct(Math.max(0, playBudget - spent));
-      el('play-gate').style.left = pct(playBudget);
-      el('play-gate').className = 'gate' + (over ? ' shut' : '');
-      el('play-ember').style.left = pct(spent);
-      el('play-ember').className = 'ember' + (over ? ' over' : '');
-      var chip = el('play-chip');
-      chip.className = 'chip ' + (over ? 'over' : 'within');
-      chip.textContent = over ? 'Over budget' : 'Within budget';
-      el('play-fuse').setAttribute('aria-label', 'Sample fuse: spent ' + money(spent) + ' of a ' + money(playBudget) + ' budget, ' + (over ? 'past the shut gate.' : 'before the gate.'));
-      el('play-approve').disabled = !(over && !playApproved);
-      var msg = el('play-msg');
-      if (over && !playApproved) {
-        el('play-status').textContent = 'Hook stop: the next tool call is denied. The agent asked for +$1.00 (sample) and waits — no agent tool can approve it.';
-        msg.hidden = false;
-        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied. Do not retry it: each retry costs another model request. (Sample wording.)';
-      } else if (over && playApproved) {
-        el('play-status').textContent = 'Over the raised budget too. The hook stops the next tool call again; another human decision is needed. Reset to replay the sample.';
-        msg.hidden = false;
-        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied. (Sample wording.)';
-      } else if (playApproved) {
-        el('play-status').textContent = 'Approved +$1.00 (sample). Budget is now $3.00, the gate is open, and work resumes.';
-        msg.hidden = true;
-      } else {
-        el('play-status').textContent = 'Within budget. The next tool call is allowed. Drag past $2.00 to trip the gate.';
-        msg.hidden = true;
-      }
-    }
-    playRange.addEventListener('input', playRender);
-    el('play-approve').addEventListener('click', function () {
-      if (playApproved) return;
-      playApproved = true; playBudget = 3; playRender();
+  /* ---------- everything tied to scroll position, in one frame ---------- */
+  var top = $('top'), hero = document.querySelector('.hero'), device = $('device'), beats = all('.beat'), queued = false;
+  function frame() {
+    queued = false;
+    var y = scrollY, max = root.scrollHeight - innerHeight;
+    top.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
+    top.classList.toggle('ink-bar', y > hero.offsetHeight - top.offsetHeight);
+    if (still) return;
+    if (innerWidth >= 1000) device.style.setProperty('--flat', clamp(y / (innerHeight * .5)).toFixed(3)); else device.style.removeProperty('--flat');
+    // a covered card steps back by a hair, so the deck reads as a stack
+    var tops = beats.map(function (b) { return b.getBoundingClientRect().top; });
+    beats.forEach(function (b, i) {
+      var c = i < beats.length - 1 && innerWidth >= 1000 ? clamp(1 - (tops[i + 1] - tops[i] - 14) / b.offsetHeight) : 0;
+      b.style.transform = c > .01 ? 'scale(' + (1 - c * .035).toFixed(4) + ')' : '';
     });
-    el('play-reset').addEventListener('click', function () {
-      playApproved = false; playBudget = 2; playRange.value = '1.4'; playRender();
-    });
-    playRender();
+  }
+  addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
+  addEventListener('resize', frame);
+  frame();
+
+  /* ---------- blocks travel into place ---------- */
+  var rv = all('.rv');
+  if (still) rv.forEach(function (e) { e.classList.add('in'); });
+  else {
+    var rio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    rv.forEach(function (e) { rio.observe(e); });
   }
 
-  // Copy button: async clipboard API, textarea fallback for file:// and older browsers.
-  function fallbackCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '0';
-    ta.style.left = '0';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    document.body.removeChild(ta);
-    return ok;
+  /* ---------- the deck: each card runs the meter from the last reading to its own ---------- */
+  var money = function (v) { return '$' + v.toFixed(2); };
+  var at = function (v) { return (v / 2 / 1.3 * 100).toFixed(2) + '%'; };
+  function setBeat(b, v) { b.querySelector('[data-money]').textContent = money(v); b.querySelector('.mt').style.setProperty('--at', at(v)); }
+  function armBeat(b) { b.classList.add('arm'); if (b.dataset.steps) setBeat(b, +b.dataset.from); }
+  function roll(b, from, to, ms, done) {
+    var t0 = performance.now(), el = b.querySelector('[data-money]');
+    b.querySelector('.mt').style.setProperty('--at', at(to));
+    (function f(t) { var p = clamp((t - t0) / ms); el.textContent = money(p < 1 ? from + (to - from) * (1 - Math.pow(1 - p, 3)) : to); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(t0);
   }
-  var btn = document.getElementById('copy');
-  var pre = document.getElementById('snippet');
-  var live = document.getElementById('copy-status');
-  function report(ok) {
-    btn.textContent = ok ? 'Copied' : 'Copy failed';
-    live.textContent = ok ? 'Copied to the clipboard.' : 'Copy failed. Select the text and copy it.';
-    setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+  function runBeat(b) {
+    var steps = (b.dataset.steps || '').split(',').filter(Boolean).map(Number), li = all('.reqs li', b);
+    if (!steps.length) { b.classList.remove('arm'); return; }
+    var from = +b.dataset.from, i = 0;
+    (function next() {
+      if (i >= steps.length) { b.classList.remove('arm'); return; }
+      var to = steps[i];
+      if (li[i]) li[i].classList.add('in');
+      roll(b, from, to, li.length ? 260 : 700, function () { from = to; i += 1; setTimeout(next, li.length ? 90 : 0); });
+    })();
   }
-  btn.addEventListener('click', function () {
-    var text = pre.textContent;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { report(true); }, function () { report(fallbackCopy(text)); });
-    } else {
-      report(fallbackCopy(text));
-    }
+  if (!still) {
+    // Final readings are in the markup. A card is rewound only when it is about to scroll in, and only after the reader has moved.
+    var near = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && scrollY > 0) { near.unobserve(e.target); armBeat(e.target); run.observe(e.target); } }); }, { rootMargin: '0px 0px 30% 0px' });
+    var run = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { run.unobserve(e.target); runBeat(e.target); } }); }, { threshold: innerWidth < 1000 ? .45 : .6 });
+    addEventListener('scroll', function once() { removeEventListener('scroll', once); beats.forEach(function (b) { near.observe(b); }); pnear.observe(pr); }, { passive: true });
+  }
+
+  /* ---------- the printer ---------- */
+  var pr = $('pr'), say = $('pr-say'), ok = $('approve'), tear = $('tear'), again = $('again'), timer = 0;
+  (function bars() { var seed = 'BURN-1 sample +$1.00', x = 0, h = ''; for (var i = 0; x < 260; i++) { var n = seed.charCodeAt(i % seed.length) + i * 7, w = 1 + (n & 3); h += '<rect x="' + x + '" width="' + w + '" height="48"/>'; x += w + 1 + ((n >> 2) & 1) * 2; } $('bars').innerHTML = h; })();
+  function state(s) {
+    pr.dataset.s = s;
+    say.textContent = { wait: 'Waiting', feed: 'Printing', done: 'Approved', tear: 'Approved' }[s];
+    ok.disabled = s !== 'wait'; tear.disabled = again.disabled = s !== 'done';
+  }
+  function print() { clearTimeout(timer); if (reduce) { state('done'); return; } state('wait'); void pr.offsetWidth; state('feed'); timer = setTimeout(function () { state('done'); }, 2600); }
+  state('done');
+  ok.addEventListener('click', print);
+  again.addEventListener('click', print);
+  tear.addEventListener('click', function () { if (reduce) { state('wait'); ok.focus(); return; } state('tear'); timer = setTimeout(function () { state('wait'); ok.focus({ preventScroll: true }); }, 540); });
+  if (!still) {
+    var pnear = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { pnear.disconnect(); state('wait'); prun.observe(pr); } }, { rootMargin: '0px 0px 20% 0px' });
+    // The scroll plays the approval once: the key goes down, then the paper comes out.
+    var prun = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting; })) return;
+      prun.disconnect();
+      if (pr.dataset.s !== 'wait') return;
+      setTimeout(function () { if (pr.dataset.s !== 'wait') return; ok.classList.add('down'); setTimeout(function () { ok.classList.remove('down'); if (pr.dataset.s === 'wait') print(); }, 190); }, 420);
+    }, { rootMargin: '0px 0px -42% 0px' });
+  }
+
+  /* ---------- dashboard tabs: every screen is already decoded, so a tab is instant ---------- */
+  var tabs = all('[role=tab]'), shots = all('#pane img'), bar = $('tabs'), pane = $('pane');
+  function pick(i, focus) {
+    tabs.forEach(function (t, j) { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; });
+    shots.forEach(function (s, j) { s.classList.toggle('on', i === j); });
+    bar.style.setProperty('--t', i); pane.setAttribute('aria-labelledby', tabs[i].id);
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { pick(i); });
+    t.addEventListener('keydown', function (e) { var d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pick((i + d + tabs.length) % tabs.length, true); } });
+  });
+
+  /* ---------- copy ---------- */
+  $('copy').addEventListener('click', function () {
+    var b = this, text = $('snippet').textContent;
+    var end = function (good) { b.textContent = good ? 'Copied' : 'Copy'; $('copy-say').textContent = good ? 'Copied. Replace each placeholder in angle brackets' : 'Copy is blocked here. Select the text instead'; setTimeout(function () { b.textContent = 'Copy'; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { end(true); }, function () { end(false); }); else end(false);
   });
 })();
 </script>
-<script>
-addEventListener('scroll',()=>document.documentElement.style.setProperty('--scroll',scrollY/Math.max(1,document.body.scrollHeight-innerHeight)),{passive:true});
-document.querySelectorAll('.hero,.issue').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');el.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%')}));
-</script></body>
+</body>
 </html>

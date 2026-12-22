@@ -5,16 +5,16 @@
 Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app with Atlassian MCP** (Forge `rovo:mcp` module only). No Teamwork Graph claim. No Rovo agent claim: Rovo agent included, production proof pending (in the deployed v2.14.0 manifest; agent not yet exercised live). Prove the whole arc locally in one command, no Atlassian account: `npm run judge` (reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step; KVS/Jira are labelled stand-ins, live proofs in `docs/evidence/`).
 
 <p align="center">
-  <a href="https://burnrate-james32135s-projects.vercel.app"><img src="docs/readme/banner.svg" alt="Burnrate+: per-issue AI budgets for Jira. The fuse burns, the gate decides." width="100%"></a>
+  <a href="https://burnrate-james32135s-projects.vercel.app"><img src="docs/readme/banner.png" alt="Burnrate+: put the agent on a meter. At the limit, it stops. Sample: $2.37 of a $2.00 budget." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://burnrate-james32135s-projects.vercel.app"><img src="https://img.shields.io/badge/LIVE_SITE-burnrate-151517?style=for-the-badge&labelColor=151517&color=F96808" alt="Live site"></a>
-  <a href="https://burnrate.atlassian.net"><img src="https://img.shields.io/badge/JIRA-burnrate.atlassian.net-151517?style=for-the-badge&labelColor=151517&color=F96808" alt="Jira site"></a>
-  <img src="https://img.shields.io/badge/FORGE-Jira_only-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="Forge, Jira only">
-  <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-158%2F158-151517?style=for-the-badge&labelColor=151517&color=4FE08B" alt="158 of 158 tests">
-  <img src="https://img.shields.io/badge/LICENSE-MIT-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="MIT license">
+  <a href="https://burnrate-james32135s-projects.vercel.app"><img src="https://img.shields.io/badge/LIVE_SITE-burnrate-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Live site"></a>
+  <a href="https://burnrate.atlassian.net"><img src="https://img.shields.io/badge/JIRA-burnrate.atlassian.net-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Jira site"></a>
+  <img src="https://img.shields.io/badge/FORGE-Jira_only-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge, Jira only">
+  <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
+  <img src="https://img.shields.io/badge/TESTS-158%2F158-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="158 of 158 tests">
+  <img src="https://img.shields.io/badge/LICENSE-MIT-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="MIT license">
 </p>
 
 <h3 align="center">Give any Jira issue an AI budget, measured from real agent spend.<br>Over budget, the agent is stopped before its next tool call — and only a human can approve more.</h3>
@@ -42,14 +42,13 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
 
 ## The problem
 
-AI coding agents spend real money per ticket, and nobody sees it on the ticket. A Jira issue can burn $2 or $200 with no budget, no meter and no stop — the first signal is the monthly invoice, long after the work merged. Burnrate+ puts the budget where the work already lives: on the issue. The agent reserves before expensive work, real OpenTelemetry cost lands on the ledger, a hook stops the next tool call when the fuse crosses the gate, Done is refused while over, and a person — never the agent — approves more.
+AI coding agents spend real money per ticket, and nobody sees it on the ticket. A Jira issue can burn $2 or $200 with no budget, no meter and no stop — the first signal is the monthly invoice, long after the work merged. Burnrate+ puts the budget where the work already lives: on the issue. The agent reserves before expensive work, real OpenTelemetry cost lands on the ledger, a hook stops the next tool call when the meter passes its limit, Done is refused while over, and a person — never the agent — approves more.
 
 One labelled **sample** scenario runs through every screen and doc: **$2.00 budget, $2.37 spent (119%), +$1.00 requested**, cheapest unblock priced at **+$0.38**. Recorded live amounts are labelled recorded; sample amounts are labelled SAMPLE everywhere they appear.
 
 ## How it works
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'background':'#151517','primaryColor':'#1C1C1F','primaryTextColor':'#F4F4F5','primaryBorderColor':'#F96808','lineColor':'#F96808','secondaryColor':'#1C1C1F','tertiaryColor':'#151517','actorBkg':'#1C1C1F','actorBorderColor':'#F96808','actorTextColor':'#F4F4F5','actorLineColor':'#8F3A08','signalColor':'#F96808','signalTextColor':'#F4F4F5','noteBkgColor':'#F96808','noteTextColor':'#151517','noteBorderColor':'#F96808','labelBoxBkgColor':'#1C1C1F','labelTextColor':'#F4F4F5','sequenceNumberColor':'#151517','clusterBkg':'#151517','clusterBorder':'#2C2C31'}}}%%
 sequenceDiagram
     autonumber
     actor Human
@@ -80,44 +79,44 @@ sequenceDiagram
 
 Screens captured 2026-12-22 from the local harness running production code with the labelled sample scenario (1280 px desktop, 390 px mobile) — not live Jira; the live site is [burnrate.atlassian.net](https://burnrate.atlassian.net) and the landing is [live here](https://burnrate-james32135s-projects.vercel.app).
 
-### 1 · Landing — the fuse and the gate
+### 1 · Landing — the agent on a meter
 
 <table>
 <tr>
-<td width="72%"><img src="docs/readme/landing-1280.png" alt="Burnrate+ landing page: fuse burns toward the gate"></td>
+<td width="72%"><img src="docs/readme/landing-1280.png" alt="Burnrate+ landing page: Put the agent on a meter. At the limit, it stops. The real dashboard stands on a yellow ground above a full-width tick meter that has run past its limit post"></td>
 <td width="28%" valign="top"><img src="docs/readme/landing-390.png" alt="Burnrate+ landing on mobile"><br><sub>390 px</sub></td>
 </tr>
 </table>
 
-The landing leads with the mechanism, not a feature list: a fuse burning toward a gate at 100%, a playable spend slider that trips the hook, and a stamped approval receipt. Headline numbers are the one labelled sample scenario.
+The landing shows the mechanism before any feature list: the real dashboard in the first screen, one ticket whose meter runs from budget to stop as you scroll, and a printer that prints the receipt only after an approval. Every amount in it is the one labelled sample scenario.
 
-### 2 · Dashboard — every fuse on one wall
+### 2 · Dashboard — every ticket on its meter
 
 <table>
 <tr>
-<td width="72%"><img src="docs/readme/dashboard-1280.png" alt="Burnrate+ dashboard: burn board with every issue fuse against the gate"></td>
+<td width="72%"><img src="docs/readme/dashboard-1280.png" alt="Burnrate+ dashboard on sample data: the BURN-1 meter past its limit, next to the decision a person has to make"></td>
 <td width="28%" valign="top"><img src="docs/readme/dashboard-390.png" alt="Burnrate+ dashboard on mobile"><br><sub>390 px</sub></td>
 </tr>
 </table>
 
-Overview, Issues, Activity and Setup tabs with no loading state between them. The burn board lines every issue's fuse against one gate, so who crossed is visible without reading a number. The approval queue prices the **cheapest unblock** beside the full request — sample: +$0.38 unblocks, leaving $0.62 ungranted — and exposes under-sized asks. Project cap, 80% alert, forecast (suppressed until the data can support it) and CSV export live here.
+Overview, Issues, Activity and Setup tabs with no loading state between them. The limit post stands in the same place on every meter, so a stack of tickets shows who crossed without reading a number. The approval queue prices the **cheapest unblock** beside the full request — sample: +$0.38 unblocks, leaving $0.62 ungranted — and exposes under-sized asks. Project cap, 80% alert, forecast (suppressed until the data can support it) and CSV export live here.
 
 ### 3 · Issue panel — over, then approved
 
 <table>
 <tr>
-<td width="50%"><img src="docs/readme/panel-over.png" alt="Issue panel over budget: 119 percent, Done blocked, increase requested"></td>
-<td width="50%"><img src="docs/readme/panel-within.png" alt="Issue panel within budget after human approval"></td>
+<td width="50%"><img src="docs/readme/panel-over.png" alt="Issue panel over budget on sample data: 119 percent, hook denies, Done refused, approve key on the first screen"></td>
+<td width="50%"><img src="docs/readme/panel-within.png" alt="Issue panel after a person approved: the printer has printed the sample receipt"></td>
 </tr>
 </table>
 
-Left: $2.37 of $2.00, Done blocked, +$1.00 pending, cheapest unblock +$0.38 one click away. Right: after a human approves, the gate lifts and work resumes. Approve, approve-part, reject, set budget and load/clear sample all sit in the panel; every action is permission-checked as the viewing user and fails closed.
+Left: $2.37 of $2.00, Done blocked, +$1.00 pending, cheapest unblock +$0.38 one click away. Right: after a human approves, the limit moves, work resumes and the approval prints. Approve, approve-part, reject, set budget and load/clear sample all sit in the panel; every action is permission-checked as the viewing user and fails closed.
 
-### 4 · The identity — fuse anatomy
+### 4 · The identity — one meter
 
-<img src="docs/readme/fuse-anatomy.png" alt="Fuse anatomy: burnt is spent, ember is now, hatched blue is reserved, gate is 100 percent, Done sits behind it" width="100%">
+<img src="docs/readme/meter-anatomy.png" alt="Meter anatomy: yellow ticks are spent, half-height blue ticks are held and not spent, the post is 100 percent of budget, red is past the limit" width="100%">
 
-Burnt segment is spent, the ember is now, hatched blue is reserved-not-spent, the green gate is 100%, and Done sits behind it. The same geometry renders in the panel, the dashboard and the landing, so the state reads identically everywhere.
+Yellow ticks are spent, half-height blue ticks are reserved and not spent, the post is 100% of budget, and red is past it. The same geometry renders in the panel, the dashboard and the landing, so the state reads identically everywhere.
 
 <img src="docs/readme/flow.png" alt="Five-beat flow: reserve, spend, stop, ask, approve" width="100%">
 
@@ -195,7 +194,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 
 ## Proof
 
-<p align="center"><img src="docs/readme/proof.svg" alt="Live proof card: hook deny, Done refusal, rovo:mcp OAuth, rogue drill 4 of 4, 158 of 158 tests" width="100%"></p>
+<p align="center"><img src="docs/readme/proof.png" alt="Live proof card: hook deny on a hand-run payload, Done refused then passed, rovo:mcp OAuth calls, agent cost on the issue, 158 of 158 local tests" width="100%"></p>
 
 | Claim | How to verify | Source |
 |---|---|---|
@@ -318,8 +317,9 @@ Budget numbers update on the telemetry export interval (60 s default; `OTEL_METR
 
 ## Architecture
 
+<img src="docs/screens/identity-architecture.png" alt="Architecture: the hook, the agent tools and Claude Code telemetry reach one ledger per issue in the Forge app; the ledger feeds the Done validator, the issue panel and the dashboard in Jira" width="100%">
+
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'background':'#151517','primaryColor':'#1C1C1F','primaryTextColor':'#F4F4F5','primaryBorderColor':'#F96808','lineColor':'#F96808','secondaryColor':'#1C1C1F','tertiaryColor':'#151517','actorBkg':'#1C1C1F','actorBorderColor':'#F96808','actorTextColor':'#F4F4F5','actorLineColor':'#8F3A08','signalColor':'#F96808','signalTextColor':'#F4F4F5','noteBkgColor':'#F96808','noteTextColor':'#151517','noteBorderColor':'#F96808','labelBoxBkgColor':'#1C1C1F','labelTextColor':'#F4F4F5','sequenceNumberColor':'#151517','clusterBkg':'#151517','clusterBorder':'#2C2C31'}}}%%
 flowchart LR
     subgraph Clients
         CC[Claude Code]
@@ -364,7 +364,7 @@ Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** 
 | Criterion | Where to look |
 |---|---|
 | Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 158/158 · [Architecture](#architecture) |
-| Design | [Tour](#tour-of-the-product) · [live landing](https://burnrate-james32135s-projects.vercel.app) · fuse identity across panel, dashboard, landing |
+| Design | [Tour](#tour-of-the-product) · [live landing](https://burnrate-james32135s-projects.vercel.app) · one meter across panel, dashboard, landing |
 | Potential impact | [The problem](#the-problem) · cheapest unblock · project cap + 80% alert · unreserved-spend flagging |
 | Innovation | Hook stops the agent before its next tool; no approve tool exists; Done refused on measured spend |
 | Presentation | This README top-to-bottom in 15 seconds, proof in [Live run](#live-run-passed-and-refused) and [Proof](#proof) |
@@ -397,4 +397,4 @@ MIT. Secret scan clean before every push; no credentials in the repo or its hist
 
 Burnrate+ was built with Claude Code. Agents wrote and reviewed parts of the code and docs. `docs/evidence/README.md` records what was checked and when.
 
-<p align="center"><sub>Burnrate+ · Forge · Jira · rovo:mcp · The fuse burns. The gate decides.</sub></p>
+<p align="center"><sub>Burnrate+ · Forge · Jira · rovo:mcp · The meter runs. A person decides.</sub></p>

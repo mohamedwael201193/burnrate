@@ -133,13 +133,20 @@ export default function Panel() {
   const untouched = l.verdict === 'unconfigured' && !pending.length && !open.length;
 
   const tag = sourceTag(at, !!err);
+  const deciding = !!ask && !printed; // the approve key stays on the first screen
+  const foot = (
+    <p className="dp-foot">
+      <span role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}{gateLastText(l) ? ` ${gateLastText(l)}` : ''}</span>
+      <span className={`tag ${tag.kind}`}>{tag.text}</span>
+    </p>
+  );
 
   return (
     <div className="panel">
       <ShimBanner />
       {err && <p className="err" role="alert">Burnrate could not refresh: {err} <button type="button" className="link" onClick={load}>Retry</button></p>}
 
-      <Display aria-label="Budget meter">
+      <Display className={deciding ? 'brief' : ''} aria-label="Budget meter">
         <div className="dp-top">
           <Logo size={26} />
           <span className="dp-key">{l.issueKey}</span>
@@ -147,14 +154,10 @@ export default function Panel() {
           <Chip verdict={l.verdict} />
         </div>
         <Reading x={l} usd={usd} />
-        <Lamps x={l} usd={usd} />
-        <p className="dp-foot">
-          <span role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}{gateLastText(l) ? ` ${gateLastText(l)}` : ''}</span>
-          <span className={`tag ${tag.kind}`}>{tag.text}</span>
-        </p>
+        <Lamps x={l} usd={usd} brief={deciding} />
+        {!deciding && foot}
       </Display>
-
-      <StopBanner x={l} usd={usd} when={when} />
+      {!deciding && <StopBanner x={l} usd={usd} when={when} />}
 
       {printed ? (
         <section className="card printing"><Printer key={printed.approved?.id || printed.updatedAt} {...receipt(printed)} onDismiss={() => setPrinted(null)} /></section>
@@ -176,6 +179,8 @@ export default function Panel() {
           />
         </section>
       )}
+      {deciding && <StopBanner x={l} usd={usd} when={when} />}
+      {deciding && foot}
       {msg && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
 
       {untouched && (

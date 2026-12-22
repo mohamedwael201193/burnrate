@@ -1,13 +1,13 @@
 // DEV ONLY. Screenshots, NOT Forge. Never part of the Forge bundle.
-// 16 shots, all asserted:
-//  - 14 harness shots: starts scripts/local-harness.mjs on 127.0.0.1:4748 against a fresh temp data dir seeded
-//    from docs/evidence/local-recording.json (real recorded numbers, nothing invented). Dashboard tabs (4) and
-//    issue panels (3) at desktop and mobile sizes. Each asserts the harness banner text.
+// 26 shots, all asserted:
+//  - 24 harness shots: starts scripts/local-harness.mjs on 127.0.0.1:4748 against a fresh temp data dir seeded
+//    from docs/evidence/local-recording.json (real recorded numbers, nothing invented). Dashboard tabs and
+//    issue panels at desktop, mobile, dark and in-between sizes. Each asserts the harness banner text.
 //  - 2 landing shots: static/landing/index.html opened from file:// (no harness). Desktop 1280x800 and mobile
 //    390x844 at dpr 2. Scrolled to the bottom and back first so scroll reveals run. Each asserts the text
 //    "Sample scenario" instead of the banner.
 // Every shot: no horizontal overflow, no console or page errors, no visible text under 12px, settle 2000ms before the
-// capture (count-ups, fuses and the receipt take up to ~1.4s). The Approve flow runs last, after the harness shots, and mutates only the temp store.
+// capture (count-ups, meters and the receipt settle by then). The Approve flow runs last, after the harness shots, and mutates only the temp store.
 // The repo's .build/local is never touched.
 //
 // Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)
@@ -23,7 +23,7 @@ import { emptyLedger } from '../src/budget.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4748;
 const BASE = `http://127.0.0.1:${PORT}`;
-const BANNER = 'Local harness, recorded Claude Code spend. Not a live Forge site.';
+const BANNER = 'Local harness: production code, Jira edges faked, SAMPLE data badged. Not a live Forge site.'; // ShimBanner in static/shared/lib.jsx
 const OUT = path.join(ROOT, 'docs', 'screens');
 const EVIDENCE = path.join(ROOT, 'docs', 'evidence', 'local-recording.json');
 const HARNESS = path.join(ROOT, 'scripts', 'local-harness.mjs');
