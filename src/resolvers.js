@@ -4,7 +4,7 @@
 //   load(issueKey) -> ledger, save(ledger), transact(issueKey, fn) -> value   (all mutations go through transact)
 //   listLedgers() -> [ledger]            all ledgers (KVS query, cursor paged)
 //   jira: {
-//     bulkFetch(keys) -> [{key, summary, status}]   issues the CALLING USER can browse (asUser), max 100 keys per call
+//     bulkFetch(keys) -> [{key, summary, status, statusCategory?}]   issues the CALLING USER can browse (asUser), max 100 keys per call
 //     canBrowse(issueKey) -> boolean                caller has BROWSE_PROJECTS on the issue (asUser)
 //     canEdit(issueKey) -> boolean                  caller has EDIT_ISSUES on the issue (asUser)
 //     canAdmin(issueKey) -> boolean                 caller has ADMINISTER_PROJECTS on the issue (asUser)
@@ -21,7 +21,7 @@
 //   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
@@ -54,7 +54,7 @@ async function may(deps, fn, issueKey) {
 }
 const mayEdit = (deps, k) => may(deps, 'canEdit', k);
 const READS = new Set(['get_budget', 'spend_report']);
-const NO_ACCESS = { ok: false, reason: 'Issue not found, or you do not have permission for this in Jira.' };
+const NO_ACCESS = refusal('NO_ACCESS', 'Issue not found, or you do not have permission for this in Jira.');
 
 // rovo:mcp actions: the caller is a Jira user. Reads need Browse, writes need Edit; checked BEFORE any ledger load, fail closed,
 // and the denial is identical whether or not a ledger exists (no ledger numbers leak).
@@ -264,6 +264,10 @@ export async function getConnectInfo(_req, deps) {
   };
 }
 
+// Finished in Jira's own terms: the status category works for any workflow. A payload without
+// one (the local harness) falls back to the literal status name.
+const isDoneIssue = (it) => (it?.statusCategory ? it.statusCategory === 'done' : it?.status === 'Done');
+
 // Dashboard (jira:globalPage). PRIVACY: a ledger is only returned when Jira (as the calling user) returns that issue from
 // bulkfetch, i.e. the user can browse it. If that call fails the whole call fails: never unfiltered data.
 export async function getDashboard(req, deps) {
@@ -314,6 +318,7 @@ export async function getDashboard(req, deps) {
     projectCaps,
     projects: projectTotals(rows, projectCaps),
     receipts: receiptTotals(rows),
+    outcomes: outcomeTotals(rows.map((l) => ({ ledger: l, done: isDoneIssue(visible.get(l.issueKey)) }))),
     csv: exportCsv(ledgerRows),
     connect: await getConnectInfo(req, deps),
     secret: await secretStatusFor(deps, req?.context),

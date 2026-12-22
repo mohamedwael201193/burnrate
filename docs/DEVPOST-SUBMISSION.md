@@ -54,7 +54,7 @@ Sample scenario (labelled sample everywhere it appears): a $2.00 budget, $2.37 s
 
 5. A person approves. In the Burnrate issue panel, a user with Edit Issues sets the budget or approves an increase; the approver is recorded. An editor cannot approve their own request; a project admin approving their own is the labelled solo-site exception, recorded as selfApproved. Until a human sets a budget the issue is unconfigured: budget $0, reservations refused, the hook denies.
 
-The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 158/158 (npm test). No savings or impact figure is claimed; none has been measured.
+The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 168/168 (npm test). No savings or impact figure is claimed; none has been measured.
 
 Expected numbers: Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
 ```
@@ -97,7 +97,7 @@ Repo: https://github.com/mohamedwael201193/burnrate
 6. Attach the validator to Done (manual workflow-editor step, Setup step 5): Project settings -> Workflows -> edit the workflow -> select the transition into Done -> Rules -> Validators -> "Burnrate budget validator" -> Publish. Then try moving the over-budget sample issue to Done: Jira refuses it. Approve +$1.00 in the Burnrate panel (needs Edit Issues; the seeded sample request is unverified, so the approver must be a project admin), and Done succeeds.
 7. Hook stop (optional, needs Claude Code): follow the Setup copy blocks to install hooks/burnrate-hook.mjs as a PreToolUse hook and set BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE. While the issue is over budget, the agent's next tool call is blocked; get-budget, spend-report, request-increase and release-budget always pass.
 
-No Atlassian account? npm run judge proves reserve -> measure -> hook deny -> human approve -> Done gate locally (PASS/REFUSED per step), npm test runs the backend tests (158/158) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
+No Atlassian account? npm run judge proves reserve -> measure -> hook deny -> human approve -> Done gate locally (PASS/REFUSED per step), npm test runs the backend tests (168/168) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
 ```
 
 ## Built with (paste into "Built with")
@@ -128,7 +128,8 @@ Honest limits, stated plainly:
 - rovo:mcp is Preview. External MCP tools are off by default until a site admin enables them.
 - Jira only. Jira+Confluence rovo:mcp installs hit open forum bugs; keep the install Jira-only.
 - Environment, plainly: production v2.15.0 deployed 2026-12-22 (Meter interface and stop record, commit 53cfdf0); sharing link installs production.
-- JQL search on the burnrate property (burnrateVerdict, burnrateSpentUsd, ...) is declared in the manifest but no query has run yet — not yet verified live.
+- JQL search on the burnrate property (burnrateVerdict, burnrateSpentUsd, ...) was verified live in production on 2026-12-22. No production issue is over budget, so burnrateVerdict = "over" correctly returns nothing there.
+- The stop is late by design, and we measured it once: in the one whole session recorded (local harness, real Claude Code cost, a deliberately tiny $0.0012 budget) the budget was crossed at request 3 and the agent halted at 3.05x the budget, because taking the denial, asking for more and signing off cost five more requests. The multiple is not representative of a normal budget.
 - Dashboard screens in the repo/video are the local recording harness (labelled on screen; Jira is faked there, spend is recorded real Claude Code cost at fractions of a cent from short test sessions). Panel budget set/raise, Done refusal/raise/pass, hook deny (hand-run payload), and rovo:mcp OAuth were verified live in Jira on 2026-12-21, on the development install. The $2.00 / $2.37 / +$1.00 figures are one labelled sample scenario, not real spend.
 - No savings or impact figure is claimed; none has been measured. One agent session per ticket is the assumed use; residual ledger races around expired-lock takeover are documented in src/transact.js.
 ```

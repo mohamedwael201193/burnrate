@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { emptyLedger, summary, applyPoints, seedSampleLedger, requestIncrease, approveIncrease, recordStop, receiptTotals } from '../src/budget.js';
+import { emptyLedger, summary, applyPoints, seedSampleLedger, requestIncrease, approveIncrease, recordStop, receiptTotals, outcomeTotals } from '../src/budget.js';
 import { getDashboard } from '../src/resolvers.js';
 
 const point = (costUsd, requestId = 'r1') => ({ source: 'logs', sessionId: 's1', requestId, costUsd, tokens: 1 });
@@ -36,6 +36,36 @@ test('receiptTotals: real spend on a seeded issue is counted as real money', () 
   const t = receiptTotals([l]);
   assert.deepEqual([t.real.spentUsd, t.sample.spentUsd, t.real.overBudget, t.sample.overBudget], [0.25, 2.37, 0, 1]);
   assert.equal(receiptTotals([]).real.unreservedShare, null);
+});
+
+test('cost per Done: reported cost only, SAMPLE apart, no average below 3 Done issues', () => {
+  const real = (n, costUsd) => { const l = emptyLedger(`BURN-${n}`, 9); if (costUsd) applyPoints(l, [point(costUsd)]); return l; };
+  const sample = emptyLedger('BURN-9');
+  seedSampleLedger(sample, 0, 'admin-1');
+  const rows = [
+    { ledger: real(1, 1), done: true }, { ledger: real(2, 2), done: true }, { ledger: real(3, 4), done: false },
+    { ledger: real(4, 0), done: true }, // Done with no reported cost: unknown, not free
+    { ledger: sample, done: true },
+  ];
+  const two = outcomeTotals(rows);
+  assert.deepEqual(two.real, { done: 2, doneSpentUsd: 3, costPerDoneUsd: null, notDone: 1, notDoneSpentUsd: 4 });
+  assert.deepEqual(two.sample, { done: 1, doneSpentUsd: 2.37, costPerDoneUsd: null, notDone: 0, notDoneSpentUsd: 0 });
+  assert.equal(outcomeTotals([...rows, { ledger: real(5, 3), done: true }]).real.costPerDoneUsd, 2);
+  assert.equal(outcomeTotals([]).real.costPerDoneUsd, null);
+});
+
+test('getDashboard reads Done from the Jira status category, by name only without one', async () => {
+  const issues = [
+    { key: 'BURN-1', status: 'Shipped', statusCategory: 'done' },
+    { key: 'BURN-2', status: 'Done' },
+    { key: 'BURN-3', status: 'Done', statusCategory: 'indeterminate' },
+  ];
+  const out = await getDashboard({}, {
+    listLedgers: async () => issues.map((i) => { const l = emptyLedger(i.key, 5); applyPoints(l, [point(1)]); return l; }),
+    jira: { bulkFetch: async () => issues },
+    connect: { webTriggerUrl: async () => null, appId: () => null },
+  });
+  assert.deepEqual([out.outcomes.real.done, out.outcomes.real.notDone], [2, 1]);
 });
 
 test('getDashboard returns receipts for browsable issues only', async () => {

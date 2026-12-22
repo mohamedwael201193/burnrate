@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide, formatUsd, hookOutput, isAllowlistedTool, isOver, parseBudget, failClosed } from '../hooks/burnrate-hook.mjs';
+import { decide, formatUsd, hookOutput, isAllowlistedTool, isOver, parseBudget, failClosed, sessionBriefing } from '../hooks/burnrate-hook.mjs';
 import { PLAN, SAMPLE_MODEL, buildIngestPayload, planLines, seedSample } from '../scripts/seed-sample.mjs';
 import { emptyLedger } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
@@ -115,6 +115,44 @@ test('at-risk allows with context only, still no permission decision', async () 
   assert.ok(!('permissionDecision' in out.hookSpecificOutput));
 });
 
+test('wind-down from 80% spent: direct tools run with landing steps, subagents are denied', async () => {
+  const at = (tool, over = {}) => {
+    const calls = [];
+    const fetchImpl = async (url) => { calls.push(url); return rpcReply({ ...WITHIN, spentUsd: 4, reservedUsd: 0, remainingUsd: 1, ...over }); };
+    return decide({ input: input(tool), env: ENV, fetchImpl }).then((d) => ({ ...d, calls: calls.length }));
+  };
+  const bash = await at('Bash');
+  assert.equal(bash.action, 'allow');
+  assert.match(bash.context, /close to its limit — spent \$4\.00 of \$5\.00/);
+  assert.match(bash.context, /call request-increase .* before the limit/);
+  for (const tool of ['Agent', 'Task']) {
+    const d = await at(tool);
+    assert.equal(d.action, 'deny', tool);
+    assert.match(d.reason, /Starting a subagent is denied/);
+    assert.equal(d.calls, 1); // not an over-budget stop, so no stop record is posted
+  }
+  assert.equal((await at('Agent', { verdict: 'at-risk', spentUsd: 2, reservedUsd: 4, remainingUsd: -1 })).action, 'deny');
+  assert.match((await at('Agent', OVER)).reason, /OVER budget/); // past the limit the hard stop speaks, not the wind-down
+
+  // Below 80% spent nothing changes, and reserving the whole budget up front is not punished.
+  for (const fine of [{ spentUsd: 3.99, remainingUsd: 1.01 }, { spentUsd: 0, reservedUsd: 5, remainingUsd: 0 }]) {
+    const d = await at('Agent', fine);
+    assert.deepEqual([d.action, d.context], ['allow', undefined], JSON.stringify(fine));
+  }
+});
+
+test('session briefing: budget and rules up front, silent when the budget cannot be read', async () => {
+  const brief = (summary, env = ENV) => sessionBriefing({ env, fetchImpl: async () => rpcReply(summary) });
+  const text = await brief(WITHIN);
+  assert.match(text, /BURN-3\. AI budget \$5\.00, spent \$2\.40, reserved \$0\.60, remaining \$2\.00/);
+  assert.match(text, /From 80% spent, starting subagents is denied/);
+  assert.match(await brief(OVER), /no AI budget left .*\$5\.63 of \$5\.00/);
+  assert.match(await brief({ issueKey: 'BURN-3', budgetUsd: 0, budgetSet: false, spentUsd: 0, verdict: 'unconfigured' }), /no AI budget set/);
+  assert.equal(await brief({ ...WITHIN, issueKey: 'BURN-9' }), null);
+  assert.equal(await brief(WITHIN, {}), null);
+  assert.equal(await sessionBriefing({ env: ENV, fetchImpl: async () => { throw new Error('ECONNREFUSED'); } }), null);
+});
+
 test('allowlisted tools bypass the check entirely, even over budget or unconfigured', async () => {
   const boom = async () => { throw new Error('must not be called'); };
   for (const tool of ['mcp__burnrate__get_budget', 'mcp__burnrate__request-increase']) {
@@ -196,6 +234,12 @@ test('hook process: over budget denies Bash, allows request-increase, fail-open 
     const allowed = await runHook({ env, stdin: JSON.stringify(input('mcp__burnrate__request_increase')) });
     assert.equal(allowed.code, 0, allowed.err);
     assert.equal(allowed.out, '');
+
+    const started = await runHook({ env, stdin: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup' }) });
+    const opening = JSON.parse(started.out).hookSpecificOutput;
+    assert.equal(opening.hookEventName, 'SessionStart');
+    assert.match(opening.additionalContext, /no AI budget left/);
+    assert.ok(!('permissionDecision' in opening));
   } finally {
     server.close();
   }
@@ -205,6 +249,9 @@ test('hook process: over budget denies Bash, allows request-increase, fail-open 
   assert.equal(JSON.parse(closedRun.out).hookSpecificOutput.permissionDecision, 'deny');
   const openRun = await runHook({ env: { ...downEnv, BURNRATE_FAIL_CLOSED: 'false' }, stdin: JSON.stringify(input('Bash')) });
   assert.equal(openRun.out.includes('permissionDecision'), false);
+
+  const quietStart = await runHook({ env: downEnv, stdin: JSON.stringify({ hook_event_name: 'SessionStart' }) });
+  assert.deepEqual([quietStart.code, quietStart.out], [0, '']); // fail-closed is for tool calls, never for opening a session
 
   const badStdin = await runHook({ env, stdin: 'not json' });
   assert.equal(JSON.parse(badStdin.out).hookSpecificOutput.permissionDecision, 'deny');

@@ -558,6 +558,26 @@ export function applyPoints(l, points, at = now()) {
 // Strict amount: a finite number or a non-blank numeric string. null/''/whitespace/true/[] -> NaN (never coerced to 0/1).
 const toAmount = (x) => (typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN);
 
+// Machine-readable refusals: every refused agent call carries a stable `code` and one
+// `nextAction` beside the prose `reason`, so a client can branch without parsing English.
+// nextAction names a step, not a tool: the rovo:mcp tools are hyphenated, the fallback's are not.
+export const REFUSALS = {
+  INVALID_ISSUE_KEY: 'fix_issue_key',
+  INVALID_AMOUNT: 'fix_amount',
+  NO_ACCESS: 'check_issue_access',
+  BUDGET_NOT_SET: 'request_increase',
+  INSUFFICIENT_REMAINING: 'request_increase',
+  OVER_BUDGET: 'request_increase',
+  PROJECT_CAP: 'ask_project_admin',
+  PROJECT_CAP_UNREADABLE: 'retry',
+  TOO_MANY_RESERVATIONS: 'release_budget',
+  RESERVATION_NOT_OPEN: 'get_budget',
+  NOT_RESERVATION_OWNER: 'ask_human_in_panel',
+  INCREASE_TOO_LARGE: 'request_smaller_increase',
+  TOO_MANY_PENDING: 'wait_for_human',
+};
+export const refusal = (code, reason) => ({ ok: false, code, nextAction: REFUSALS[code], reason });
+
 // Retention caps. Open reservations and pending requests are NEVER evicted to
 // make room — evicting an open reservation silently freed its money, and
 // evicting a pending request deleted a human's unanswered ask. Closed/decided
@@ -577,21 +597,22 @@ function pruneClosed(rows, keep, isLive) {
 
 export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReservations(l);
   const amount = toAmount(amountUsd);
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l, opts) };
+  if (!Number.isFinite(amount) || amount <= 0) return { ...refusal('INVALID_AMOUNT', 'amountUsd must be a positive number'), ...summary(l, opts) };
   const project = normalizeProject(opts, l);
   if (project && amount > project.projectRemainingUsd + 1e-9) {
-    return { ok: false, reason: `requested ${fmtUsd(amount)} but the ${project.projectKey} project cap allows only ${fmtUsd(Math.max(0, project.projectRemainingUsd))} more (project spent + reserved ${fmtUsd(project.projectCommittedUsd)} of the ${fmtUsd(project.projectCapUsd)} cap). Do not spend; a project admin must raise the project cap.`, ...summary(l, opts) };
+    return { ...refusal('PROJECT_CAP', `requested ${fmtUsd(amount)} but the ${project.projectKey} project cap allows only ${fmtUsd(Math.max(0, project.projectRemainingUsd))} more (project spent + reserved ${fmtUsd(project.projectCommittedUsd)} of the ${fmtUsd(project.projectCapUsd)} cap). Do not spend; a project admin must raise the project cap.`), ...summary(l, opts) };
   }
   if (!isBudgetSet(l)) {
-    return { ok: false, reason: 'No budget has been set for this issue, so there is nothing to reserve. A human must set a budget in the Burnrate panel first (or approve an increase request). Do not spend.', ...summary(l, opts) };
+    return { ...refusal('BUDGET_NOT_SET', 'No budget has been set for this issue, so there is nothing to reserve. A human must set a budget in the Burnrate panel first (or approve an increase request). Do not spend.'), ...summary(l, opts) };
   }
   const free = l.budgetUsd - l.spentUsd - reservedUsd(l);
   if (amount > free + 1e-9) {
-    return { ok: false, reason: `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved. Do not spend; call request_increase and wait for a human to approve.`, ...summary(l, opts) };
+    const code = isExhausted(l.spentUsd, l.budgetUsd) ? 'OVER_BUDGET' : 'INSUFFICIENT_REMAINING';
+    return { ...refusal(code, `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved. Do not spend; call request_increase and wait for a human to approve.`), ...summary(l, opts) };
   }
   const kept = pruneClosed(l.reservations || [], MAX_RESERVATIONS - 1, (x) => x.status === 'open');
   if (kept.length >= MAX_RESERVATIONS) {
-    return { ok: false, reason: `This issue already has ${MAX_RESERVATIONS} open reservations; release or let one expire before reserving more. Open reservations are never evicted to make room.`, ...summary(l, opts) };
+    return { ...refusal('TOO_MANY_RESERVATIONS', `This issue already has ${MAX_RESERVATIONS} open reservations; release or let one expire before reserving more. Open reservations are never evicted to make room.`), ...summary(l, opts) };
   }
   const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now() };
   l.reservations = [...kept, r];
@@ -603,13 +624,13 @@ export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReserv
 export function release(l, id, who = 'agent', opts = null) {
   expireReservations(l); // an expired reservation is already freed; releasing it must not double-count
   const r = (l.reservations || []).find((x) => x.id === id && x.status === 'open');
-  if (!r) return { ok: false, reason: 'no open reservation with that id', ...summary(l, opts) };
+  if (!r) return { ...refusal('RESERVATION_NOT_OPEN', 'no open reservation with that id'), ...summary(l, opts) };
   // Only the identity that reserved may release it. The panel resolver passes
   // privileged:true after its Edit Issues check (a human freeing a stuck
   // reservation is that feature's point); MCP callers never get the flag.
   const privileged = opts?.privileged === true || opts?.approverIsAdmin === true;
   if (!privileged && r.who !== who) {
-    return { ok: false, reason: 'That reservation belongs to a different identity; only its owner, or a human in the Burnrate panel, can release it.', ...summary(l, opts) };
+    return { ...refusal('NOT_RESERVATION_OWNER', 'That reservation belongs to a different identity; only its owner, or a human in the Burnrate panel, can release it.'), ...summary(l, opts) };
   }
   const freed = r.remainingUsd;
   r.status = 'released';
@@ -621,8 +642,8 @@ export function release(l, id, who = 'agent', opts = null) {
 
 export function requestIncrease(l, amountUsd, reason = '', who = 'agent', opts = null) {
   const amount = toAmount(amountUsd);
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amountUsd must be a positive number', ...summary(l, opts) };
-  if (amount > MAX_INCREASE_USD) return { ok: false, reason: `one increase request is capped at ${fmtUsd(MAX_INCREASE_USD)}; ask for less, or a project admin can set a larger budget directly`, ...summary(l, opts) };
+  if (!Number.isFinite(amount) || amount <= 0) return { ...refusal('INVALID_AMOUNT', 'amountUsd must be a positive number'), ...summary(l, opts) };
+  if (amount > MAX_INCREASE_USD) return { ...refusal('INCREASE_TOO_LARGE', `one increase request is capped at ${fmtUsd(MAX_INCREASE_USD)}; ask for less, or a project admin can set a larger budget directly`), ...summary(l, opts) };
   // A generic label can never be a verified identity, whatever the caller claims;
   // a real accountId is verified unless the caller says it was not authenticated.
   const identityVerified = !isGenericIdentity(who) && opts?.identityVerified !== false;
@@ -636,7 +657,7 @@ export function requestIncrease(l, amountUsd, reason = '', who = 'agent', opts =
     return { ok: true, request: identical, deduped: true, note: 'An identical increase request is already pending for this issue; it was not filed twice. A human approves it in the Burnrate panel.', ...summary(l, opts) };
   }
   if (pending.length >= MAX_PENDING_INCREASES) {
-    return { ok: false, reason: `This issue already has ${MAX_PENDING_INCREASES} pending increase requests; a human must approve or reject one before another can be filed. Pending requests are never deleted to make room.`, ...summary(l, opts) };
+    return { ...refusal('TOO_MANY_PENDING', `This issue already has ${MAX_PENDING_INCREASES} pending increase requests; a human must approve or reject one before another can be filed. Pending requests are never deleted to make room.`), ...summary(l, opts) };
   }
   const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: reasonText, who, identityVerified, status: 'pending', at: now() };
   l.increaseRequests = [...pruneClosed(l.increaseRequests || [], MAX_INCREASE_REQUESTS - 1, (x) => x.status === 'pending'), req];
@@ -800,6 +821,53 @@ export function receiptTotals(ledgers) {
   }
   for (const t of Object.values(out)) if (t.spentUsd > 0) t.unreservedShare = round(t.unreservedUsd / t.spentUsd);
   return out;
+}
+
+// Cost per Done issue: rows are {ledger, done}, SAMPLE money kept apart from real money.
+// Only issues with reported cost count: an issue nobody reported cost on is unknown, not
+// free, so it must not pull the average down. Below 3 Done issues there is no average.
+export const OUTCOME_MIN_DONE = 3;
+export function outcomeTotals(rows) {
+  const blank = () => ({ done: 0, doneSpentUsd: 0, costPerDoneUsd: null, notDone: 0, notDoneSpentUsd: 0 });
+  const out = { real: blank(), sample: blank() };
+  for (const { ledger: l, done } of rows || []) {
+    if (!l) continue;
+    const sampleUsd = round(l.sampleSpendUsd || 0);
+    const realUsd = Math.max(0, round((l.spentUsd || 0) - sampleUsd));
+    for (const [t, usd] of [[out.real, realUsd], [out.sample, sampleUsd]]) {
+      if (!(usd > 0)) continue;
+      if (done === true) { t.done += 1; t.doneSpentUsd = round(t.doneSpentUsd + usd); }
+      else { t.notDone += 1; t.notDoneSpentUsd = round(t.notDoneSpentUsd + usd); }
+    }
+  }
+  for (const t of Object.values(out)) if (t.done >= OUTCOME_MIN_DONE) t.costPerDoneUsd = round(t.doneSpentUsd / t.done);
+  return out;
+}
+
+// What-if cap: walk the recorded spend events in order against a cap nobody set, and say
+// where it would have been reached. Same exhausted rule as verdict(). Evidence for choosing
+// the next budget, never a saving: with a lower cap the agent might have asked for more and
+// a person might have approved it, and there is no control run.
+// totalSpentUsd (optional) = the ledger's total: events are capped, so whatever they do not
+// add up to landed before the oldest one given here. null = nothing to replay.
+export function simulateCap(events, capUsd, totalSpentUsd = null) {
+  const cap = toAmount(capUsd);
+  const spends = (events || [])
+    .filter((e) => e && e.kind === 'spend' && Number.isFinite(e.deltaUsd) && e.deltaUsd > 0)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at))); // stable: one batch shares a timestamp
+  if (!Number.isFinite(cap) || cap <= 0 || !spends.length) return null;
+  const recordedUsd = round(spends.reduce((s, e) => s + e.deltaUsd, 0));
+  const gap = Number.isFinite(totalSpentUsd) ? totalSpentUsd - recordedUsd : 0;
+  const earlierUsd = gap > 1e-6 ? round(gap) : 0;
+  const out = {
+    capUsd: round(cap), events: spends.length, earlierUsd, totalUsd: round(earlierUsd + recordedUsd),
+    reached: false, beforeRecord: false, eventIndex: null, at: null, reachedAtUsd: null, eventsAfter: null, afterUsd: null,
+  };
+  if (isExhausted(earlierUsd, cap)) return { ...out, reached: true, beforeRecord: true };
+  let spent = earlierUsd;
+  const i = spends.findIndex((e) => { spent = round(spent + e.deltaUsd); return isExhausted(spent, cap); });
+  if (i < 0) return out;
+  return { ...out, reached: true, eventIndex: i + 1, at: spends[i].at, reachedAtUsd: spent, eventsAfter: spends.length - i - 1, afterUsd: round(out.totalUsd - spent) };
 }
 
 // CSV export data: accepts ledgers or dashboard summary rows (title/status carried through when present).

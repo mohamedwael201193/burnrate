@@ -126,7 +126,7 @@ const resolverDeps = {
       });
       if (!res.ok) throw new Error(`Jira bulkfetch returned HTTP ${res.status}`);
       const data = await res.json();
-      return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary, status: i.fields?.status?.name }));
+      return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary, status: i.fields?.status?.name, statusCategory: i.fields?.status?.statusCategory?.key }));
     },
     canEdit: (issueKey) => hasPermission(issueKey, 'EDIT_ISSUES'),
     canAdmin: (issueKey) => hasPermission(issueKey, 'ADMINISTER_PROJECTS'),

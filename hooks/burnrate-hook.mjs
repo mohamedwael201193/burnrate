@@ -5,6 +5,12 @@
 // in the same get_budget summary — it denies the tool call, so the agent stops
 // spending instead of finishing the work and only then discovering Done is refused.
 //
+// Before the wall there is a wind-down zone: from 80% of the budget spent, or once spend plus
+// reservations pass the budget, the agent is told to finish, summarise and ask, and starting a
+// subagent (Agent / Task) is denied because each one spends on its own. Other tools still run.
+// Wired to SessionStart as well, it opens the session with the budget and these rules; that
+// part only ever adds context and prints nothing if the budget cannot be read.
+//
 // The four Burnrate tools that cannot spend money are always allowed through, unchecked:
 //   get-budget / get_budget             (read the verdict)
 //   spend-report / spend_report         (read the ledger)
@@ -143,6 +149,19 @@ export function isOver(budget) {
   return isIssueOver(budget) || isProjectOverCap(budget);
 }
 
+// Close to the limit but not over it. Measured on money spent, not on money reserved: an agent
+// that reserves its whole budget up front did the right thing and must not be punished for it.
+export const WIND_DOWN_SHARE = 0.8;
+export function isWindDown(budget) {
+  if (!budget || isOver(budget)) return false;
+  if (budget.verdict === 'at-risk') return true;
+  const spent = Number(budget.spentUsd);
+  const cap = Number(budget.budgetUsd);
+  return Number.isFinite(spent) && Number.isFinite(cap) && cap > 0 && spent >= WIND_DOWN_SHARE * cap - 1e-9;
+}
+// Claude Code's subagent tool: Agent today, Task in older versions.
+const SPAWN_TOOLS = new Set(['Agent', 'Task']);
+
 async function fetchBudget({ url, secret, issue, timeoutMs, fetchImpl }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -204,6 +223,34 @@ export async function reportStop({ url, secret, issue, tool, timeoutMs, fetchImp
   }
 }
 
+// { url, secret, issue, timeoutMs } or { error } saying which setting cannot be used.
+function readConfig(env) {
+  const url = String(env.BURNRATE_MCP_URL || '').trim();
+  const secret = String(env.BURNRATE_SECRET || '').trim();
+  const issue = String(env.BURNRATE_ISSUE || '').trim();
+  if (!url) return { error: 'BURNRATE_MCP_URL is not set' };
+  if (!safeUrl(url)) return { error: 'BURNRATE_MCP_URL must be https (the secret is sent to it); plain http is only allowed for localhost' };
+  if (!secret) return { error: 'BURNRATE_SECRET is not set' };
+  if (!ISSUE_KEY_RE.test(issue)) return { error: `BURNRATE_ISSUE ${JSON.stringify(issue)} does not look like a Jira issue key (e.g. BURN-1)` };
+  return { url, secret, issue, timeoutMs: Math.max(250, Number(env.BURNRATE_HOOK_TIMEOUT_MS) || 4000) };
+}
+
+// SessionStart: one paragraph so the agent plans inside the budget from its first turn.
+// Returns null whenever the budget cannot be read. Never throws, never blocks a session.
+export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
+  const cfg = readConfig(env);
+  if (cfg.error) return null;
+  let b;
+  try { b = await fetchBudget({ ...cfg, fetchImpl }); } catch { return null; }
+  if (b.issueKey && b.issueKey !== cfg.issue) return null;
+  const ask = 'Call the Burnrate request-increase tool (fallback name: request_increase), then wait: only a person can approve, in Jira.';
+  if (b.verdict === 'unconfigured' || b.budgetSet === false) return `Burnrate: ${cfg.issue} has no AI budget set, so tool calls will be denied. ${ask}`;
+  if (isOver(b)) return `Burnrate: ${cfg.issue} has no AI budget left (issue spend ${fmt(b.spentUsd)} of ${fmt(b.budgetUsd)}), so tool calls will be denied. ${ask}`;
+  return `Burnrate: this session works on ${cfg.issue}. AI budget ${fmt(b.budgetUsd)}, spent ${fmt(b.spentUsd)}, reserved ${fmt(b.reservedUsd)}, remaining ${fmt(b.remainingUsd)}. `
+    + 'Reserve with reserve-budget before expensive work. '
+    + `From ${WIND_DOWN_SHARE * 100}% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more.`;
+}
+
 // Pure decision, injectable fetch for tests.
 // Returns { action: 'allow' } | { action: 'allow', context } | { action: 'deny', reason }.
 export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
@@ -219,17 +266,9 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
       }
     : { action: 'allow', context: `Burnrate budget guard could not check the budget (${why}); BURNRATE_FAIL_CLOSED=false, so work continues unchecked.` });
 
-  const url = String(env.BURNRATE_MCP_URL || '').trim();
-  const secret = String(env.BURNRATE_SECRET || '').trim();
-  const issue = String(env.BURNRATE_ISSUE || '').trim();
-  if (!url) return cannotCheck('BURNRATE_MCP_URL is not set');
-  if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i.test(url)) {
-    return cannotCheck('BURNRATE_MCP_URL must be https (the secret is sent to it); plain http is only allowed for localhost');
-  }
-  if (!secret) return cannotCheck('BURNRATE_SECRET is not set');
-  if (!ISSUE_KEY_RE.test(issue)) return cannotCheck(`BURNRATE_ISSUE ${JSON.stringify(issue)} does not look like a Jira issue key (e.g. BURN-1)`);
-
-  const timeoutMs = Math.max(250, Number(env.BURNRATE_HOOK_TIMEOUT_MS) || 4000);
+  const cfg = readConfig(env);
+  if (cfg.error) return cannotCheck(cfg.error);
+  const { url, secret, issue, timeoutMs } = cfg;
   let budget;
   try {
     budget = await fetchBudget({ url, secret, issue, timeoutMs, fetchImpl });
@@ -276,6 +315,22 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
     };
   }
 
+  // Wind-down: say how to land the work, not only that money is short.
+  if (isWindDown(budget)) {
+    const where = `${issue} is ${budget.verdict === 'at-risk' ? 'at risk' : 'close to its limit'} — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}, `
+      + `reserved ${fmt(budget.reservedUsd)}, remaining ${fmt(budget.remainingUsd)}.`
+      + (budget.projectRemainingUsd != null && Number(budget.projectRemainingUsd) <= 0 ? ' Its project cap is fully committed too, and only a project admin can raise that.' : '');
+    const land = 'Finish the step you are in, start nothing new, and write down what is done and what is left. '
+      + 'If more is needed, call request-increase (fallback name: request_increase) now, before the limit, and wait for a person.';
+    if (SPAWN_TOOLS.has(input.tool_name)) {
+      return {
+        action: 'deny',
+        reason: `Burnrate budget guard: ${where} Starting a subagent is denied from here, because each one spends on its own. Direct tools still work. ${land}`,
+      };
+    }
+    return { action: 'allow', context: `Burnrate: ${where} ${land} Subagents are denied from here.` };
+  }
+
   // Project cap fully committed (but not over): reserved work may proceed, warn.
   if (Number.isFinite(Number(budget.projectCapUsd)) && Number.isFinite(Number(budget.projectRemainingUsd)) && Number(budget.projectRemainingUsd) <= 0) {
     return {
@@ -283,14 +338,6 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
       context: `Burnrate: ${issue} is within its issue budget, but its project${budget.projectKey ? ` ${budget.projectKey}` : ''} cap is fully committed — `
         + `project spent + reserved ${fmt(budget.projectCommittedUsd)} of the ${fmt(budget.projectCapUsd)} cap, project remaining ${fmt(budget.projectRemainingUsd)}. `
         + 'New reservations will be refused until a project admin raises the cap.',
-    };
-  }
-
-  if (budget.verdict === 'at-risk') {
-    return {
-      action: 'allow',
-      context: `Burnrate: ${issue} is at risk — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}, `
-        + `reserved ${fmt(budget.reservedUsd)}, remaining ${fmt(budget.remainingUsd)}. Keep this step small or request an increase first.`,
     };
   }
   return { action: 'allow' };
@@ -327,6 +374,11 @@ async function main() {
         reason: 'Burnrate budget guard: hook input was not valid JSON, and BURNRATE_FAIL_CLOSED is on, so this tool call is denied. Set BURNRATE_FAIL_CLOSED=false to let work continue unchecked.',
       }))}\n`);
     }
+    return;
+  }
+  if (input.hook_event_name === 'SessionStart') {
+    const additionalContext = await sessionBriefing({ env: process.env });
+    if (additionalContext) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } })}\n`);
     return;
   }
   const out = hookOutput(await decide({ input, env: process.env }));

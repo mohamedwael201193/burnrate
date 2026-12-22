@@ -3,7 +3,7 @@ import { BurnCurve, Chip, Display, EventMeta, Glyph, Journey, KIND, KIND_GLYPH, 
 import { useMedia } from '../../shared/motion.jsx';
 import { byUse, openIssue, sum, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
-import { CsvButton, pace } from './Insights.jsx';
+import { CsvButton, WhatIf, pace } from './Insights.jsx';
 
 const RECENT = 6;
 const GROUPS = [['over', 'Over the limit'], ['at-risk', 'At risk'], ['within', 'Within budget'], ['unconfigured', 'No budget set']];
@@ -102,6 +102,7 @@ function Detail({ x, d, refresh, pin }) {
         <div className="card-h"><h2>Spend over time</h2></div>
         <BurnCurve events={own} budgetUsd={x.budgetUsd} totalSpentUsd={x.spentUsd} height={200} name={`Cumulative recorded spend on ${x.issueKey}`} hideEnd />
       </section>
+      <WhatIf x={x} events={own} />
       <section className="card">
         <div className="card-h"><h2>Recent events</h2><button type="button" className="btn small" onClick={openIssue(x.issueKey)}>Open in Jira<Glyph name="arrow" size={16} /></button></div>
         {own.length === 0 && <p className="muted">None of the latest events across all issues belong to this one.</p>}

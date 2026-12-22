@@ -126,7 +126,7 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
           </section>
         </div>
         <div className="stack">
-          <Totals t={d.receipts} />
+          <Totals t={d.receipts} o={d.outcomes} />
           <section className="card">
             <div className="card-h"><h2>Decisions</h2></div>
             {!log.length && <p className="muted">No reservation or approval yet.</p>}

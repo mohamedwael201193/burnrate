@@ -1,41 +1,62 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample, refusal } from './budget.js';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 
 const issueKeyProp = { type: 'string', description: 'Jira issue key, for example BURN-1' };
 
+// Annotations are hints for the client's prompts (MCP spec: clients treat them as untrusted).
+// Nothing here is enforced by them; the ledger rules in budget.js are what refuses.
+const READ = { readOnlyHint: true, openWorldHint: false };
+const ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
 export const TOOLS = [
   {
     name: 'get_budget',
+    title: 'Get AI budget',
+    annotations: READ,
     description: 'Get the AI spend budget, spent, reserved and remaining amounts for a Jira issue. Call before starting expensive agent work.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp }, required: ['issueKey'] },
   },
   {
     name: 'reserve_budget',
+    title: 'Reserve AI budget',
+    annotations: ADD,
     description: 'Reserve part of the issue AI budget BEFORE spending it. Refused when the amount exceeds the unreserved remainder, or when no human has set a budget for the issue yet; real spend (OpenTelemetry) then consumes the reservation.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, amountUsd: { type: 'number', description: 'USD to reserve' } }, required: ['issueKey', 'amountUsd'] },
   },
   {
     name: 'release_budget',
+    title: 'Release AI budget reservation',
+    // Ends a hold for good (reserving again may be refused), and a second call changes nothing.
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     description: 'Release the unused part of a reservation you made earlier.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, reservationId: { type: 'string', description: 'e.g. res-1' } }, required: ['issueKey', 'reservationId'] },
   },
   {
     name: 'request_increase',
+    title: 'Request budget increase',
+    annotations: ADD,
     description: 'Ask a human to raise the issue AI budget. Agents cannot approve their own increase; a human approves in the Burnrate panel.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp, amountUsd: { type: 'number', description: 'Additional USD requested' }, reason: { type: 'string' } }, required: ['issueKey', 'amountUsd'] },
   },
   {
     name: 'spend_report',
+    title: 'AI spend report',
+    annotations: READ,
     description: 'Full AI spend report for the issue: totals, open reservations, recent events and increase requests.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp }, required: ['issueKey'] },
   },
 ];
 
-const text = (obj, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }], isError });
+// The same payload twice: as text for older clients, as structuredContent for clients that read it.
+// Parsed back from the text so the two can never differ and neither holds a live ledger object.
+const text = (obj, isError = false) => {
+  const json = JSON.stringify(obj, null, 2);
+  return { content: [{ type: 'text', text: json }], structuredContent: JSON.parse(json), isError };
+};
 
 // deps: { load, save, transact?, listLedgers?, getProjectCap?, jira?: { comment?(issueKey, text) } }
 // — writes always go through transact when provided (production), so concurrent instances
@@ -65,16 +86,14 @@ export async function loadProjectCapInfo(deps, issueKey, currentLedger = null) {
     return { project: null, error };
   }
 }
-const capCheckFailed = (error) => text({
-  ok: false,
-  reason: `Could not verify the project cap (${String(error?.message || error)}), so this was refused rather than risk passing the cap. Retry.`,
-}, true);
+const capCheckFailed = (error) => text(refusal('PROJECT_CAP_UNREADABLE',
+  `Could not verify the project cap (${String(error?.message || error)}), so this was refused rather than risk passing the cap. Retry.`), true);
 
 export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   args = args && typeof args === 'object' ? args : {};
   const issueKey = args.issueKey;
   if (!TOOLS.some((t) => t.name === name)) return null;
-  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text({ ok: false, reason: 'issueKey must look like BURN-1' }, true);
+  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return text(refusal('INVALID_ISSUE_KEY', 'issueKey must look like BURN-1'), true);
   let out;
   if (READONLY.has(name)) {
     const l = await deps.load(issueKey);

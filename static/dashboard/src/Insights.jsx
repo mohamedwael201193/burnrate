@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { Glyph, Meter, MoneyField, plural, usd } from '../../shared/lib.jsx';
-import { csvCell } from '../../../src/budget.js';
+import { Glyph, Meter, MoneyField, SampleBadge, plural, usd } from '../../shared/lib.jsx';
+import { csvCell, simulateCap } from '../../../src/budget.js';
 
 // Project caps, the pace sentence and CSV export, read defensively from the getDashboard payload.
 // Every block renders only when its field is present and carries a value we can name; unknown shapes
@@ -60,6 +60,29 @@ export function pace(ledger, events) {
   const spendDays = new Set((events || []).filter((e) => e.kind === 'spend').map((e) => new Date(e.at).toDateString())).size;
   if (!(window >= 1 && n >= 10 && spendDays >= 2 && days >= 1 && days <= 90)) return null;
   return `At the recorded pace, about ${plural(Math.round(days), 'day')} left. Projection from ${n} requests over ${plural(Math.round(window), 'day')}.`;
+}
+
+// Replay this issue's recorded spend against a limit nobody set. Runs here on events already
+// loaded and writes nothing.
+export function WhatIf({ x, events }) {
+  const [limit, setLimit] = useState('');
+  if (events.filter((e) => e.kind === 'spend' && e.deltaUsd > 0).length < 2) return null;
+  const r = simulateCap(events, limit, x.spentUsd);
+  const presets = [...new Set([0.25, 0.5, 0.75].map((f) => Math.round(x.budgetUsd * f * 100) / 100))].filter((v) => v > 0);
+  let say = null;
+  if (r?.beforeRecord) say = 'Reached before the oldest event loaded here.';
+  else if (r?.reached) say = <>Reached at spend event <b>{r.eventIndex} of {r.events}</b>, at {usd(r.reachedAtUsd)}. <b>{usd(r.afterUsd)}</b> landed after that.</>;
+  else if (r) say = `Not reached. Recorded spend ends at ${usd(r.totalUsd)}.`;
+  return (
+    <section className="card">
+      <div className="card-h"><h2>What if the budget had been different?</h2><SampleBadge x={x} /></div>
+      <MoneyField
+        value={limit} onChange={setLimit} presets={presets} spentUsd={x.spentUsd} preview={say}
+        ariaLabel={`Budget to replay ${x.issueKey} against, in USD`} placeholder="Budget to try"
+      />
+      <p className="muted small">A replay of recorded spend, not a saving. With less budget the agent might have asked for more, and a person might have approved it.</p>
+    </section>
+  );
 }
 
 export function Caps({ d, refresh }) {
@@ -136,10 +159,11 @@ function CapRow({ c, d, refresh }) {
 
 // Totals across every issue the viewer can browse, from receiptTotals() on the backend. Real money and
 // sample money are never added together, and "asked, not granted" is not called a saving.
-export function Totals({ t }) {
+// o: outcomeTotals(), the same money split by whether Jira says the issue is finished.
+export function Totals({ t, o }) {
   if (!t?.real || !t?.sample) return null;
-  const row = (label, key, fmt = usd) => (
-    <tr><td>{label}</td><td>{fmt(t.real[key])}</td><td>{fmt(t.sample[key])}</td></tr>
+  const row = (label, key, fmt = usd, from = t) => (
+    <tr><td>{label}</td><td>{fmt(from.real[key])}</td><td>{fmt(from.sample[key])}</td></tr>
   );
   const n = (v) => String(v ?? 0);
   return (
@@ -157,9 +181,12 @@ export function Totals({ t }) {
             {row('Asked for', 'requestedUsd')}
             {row('Approved', 'grantedUsd')}
             {row('Asked, not granted', 'requestedNotGrantedUsd')}
+            {o && row('Done issues with cost', 'done', n, o)}
+            {o && row('Cost per Done issue', 'costPerDoneUsd', usd, o)}
+            {o && row('Spent, not Done yet', 'notDoneSpentUsd', usd, o)}
           </tbody>
         </table>
-        <p className="foot">Not granted includes requests still waiting. It is not a saving.</p>
+        <p className="foot">Not granted includes requests still waiting. It is not a saving.{o && ' Cost per Done issue shows from 3 Done issues with reported cost.'}</p>
       </div>
     </section>
   );

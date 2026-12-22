@@ -27,12 +27,28 @@ banner; captions say so too.
   the `rovo:mcp` OAuth call verified live 2026-12-21T22:28Z
   (`docs/evidence/ROVO-OAUTH-LIVE.md`).
 - Still pending, stated as pending and never claimed: the YouTube upload of
-  this video (production v2.13.0 was deployed 2026-12-22). This video cut predates
+  this video (production v2.15.0 was deployed 2026-12-22). This video cut predates
   the hook and OAuth proofs, so its on-screen pending wording must be recut
   (scenes 1 and 9) before upload.
 - No savings or impact figure is claimed; none has been measured.
 
-## Scenes
+## Recut plan (not recorded yet)
+
+Open on the refusal, not on the landing page. Every shot names where it was
+filmed. Drop a shot rather than describe something the footage does not show.
+
+| Time | Shot | Say or caption | Needs first |
+|---|---|---|---|
+| 0:00–0:12 | Claude Code: the tool call comes back denied | "This agent just ran out of budget. It cannot give itself more." | — |
+| 0:12–0:30 | The same Jira issue: meter past the post, request waiting | "The budget lives on the ticket. SAMPLE data." | Load sample on the live site |
+| 0:30–1:05 | Claude Code calling get-budget, then a refused reserve-budget, through `rovo:mcp` | "Through Atlassian's MCP, signed in as a Jira user. The refusal says what to do next." | Production OAuth, tool names ending `_production` |
+| 1:05–1:35 | Jira refuses Done, a person approves in the panel, Done passes | "Only a person can approve. There is no tool for it." | Administer Projects on BURN |
+| 1:35–2:05 | The whole recorded session: stopped, approved, resumed | "Local harness, real Claude Code cost." | — |
+| 2:05–2:30 | Terminal: `npm run replay` | "It stopped at 3.05 times a tiny budget. We publish how late it is." | — |
+| 2:30–2:50 | README, "Try to break it" | "Remove the hook and you are past the stop. Here is what still holds." | — |
+| 2:50–3:00 | Close card | "The meter runs. A person decides." | — |
+
+## Scenes in the old cut
 
 | Time | On screen | Burned-in caption |
 |---|---|---|

@@ -206,7 +206,7 @@ test('MCP reserve/request_increase and human approve share one id space (no coll
   assert.equal(summary(l).budgetUsd, 12);
 });
 
-const DENIED = { ok: false, reason: 'Issue not found, or you do not have permission for this in Jira.' };
+const DENIED = { ok: false, code: 'NO_ACCESS', nextAction: 'check_issue_access', reason: 'Issue not found, or you do not have permission for this in Jira.' };
 
 test('runAction: reads need Browse, writes need Edit; denial identical, no ledger numbers, load never called', async () => {
   const deps = mk({ browsable: ['BURN-1'], editable: [] });
@@ -246,7 +246,7 @@ test('runAction: allowed paths work; invalid key gives the key reason without an
   assert.equal((await runAction('release_budget', { issueKey: 'BURN-1', reservationId: r.reservationId }, deps, 'rovo-x')).ok, true); // owner releases; others cannot
   assert.equal((await runAction('request_increase', { issueKey: 'BURN-1', amountUsd: 3 }, deps)).ok, true);
   const before = { b: deps.calls.canBrowse.length, e: deps.calls.canEdit.length };
-  for (const p of [{ issueKey: 'nope' }, {}, undefined]) assert.deepEqual(await runAction('get_budget', p, deps), { ok: false, reason: 'issueKey must look like BURN-1' });
+  for (const p of [{ issueKey: 'nope' }, {}, undefined]) assert.deepEqual(await runAction('get_budget', p, deps), { ok: false, code: 'INVALID_ISSUE_KEY', nextAction: 'fix_issue_key', reason: 'issueKey must look like BURN-1' });
   assert.deepEqual([deps.calls.canBrowse.length, deps.calls.canEdit.length], [before.b, before.e]);
 });
 

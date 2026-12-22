@@ -153,13 +153,9 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
     `export BURNRATE_ISSUE="${issueKey || 'PROJ-123'}"`,
     'export BURNRATE_FAIL_CLOSED="true"',
   ].join('\n');
+  const hooks = [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"' }];
   const hookSettings = JSON.stringify({
-    hooks: {
-      PreToolUse: [{
-        matcher: '.*',
-        hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"' }],
-      }],
-    },
+    hooks: { SessionStart: [{ hooks }], PreToolUse: [{ matcher: '.*', hooks }] },
   }, null, 2);
   return {
     env,
@@ -205,6 +201,10 @@ export function ConnectBlocks({ issueKey, info }) {
           The hook is what stops the agent mid-session: before every tool call it checks this issue&apos;s budget and denies the call
           while over budget. The Burnrate tools that cannot spend (get-budget, spend-report, request-increase, release-budget, including
           the <span className="mono">_development</span>/<span className="mono">_production</span> suffixed Forge MCP names) always pass, so the agent can ask a human. It never auto-approves.
+        </p>
+        <p className="note">
+          From 80% spent it tells the agent to finish, summarise and ask, and denies starting subagents.
+          The <span className="mono">SessionStart</span> entry opens each session with the budget and these rules.
         </p>
         <ol className="note">
           <li>Copy <span className="mono">hooks/burnrate-hook.mjs</span> from the Burnrate repo into your project at the same path.</li>
