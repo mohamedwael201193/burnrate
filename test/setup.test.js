@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { HOOK_URL, check, download, fromShell, mergeSettings, parseArgs, setup, toShell } from '../hooks/burnrate-setup.mjs';
+import { GATE_URL, HOOK_URL, check, download, fromShell, mergeSettings, parseArgs, setup, toShell } from '../hooks/burnrate-setup.mjs';
 
 const hookSource = fs.readFileSync(new URL('../hooks/burnrate-hook.mjs', import.meta.url), 'utf8');
+const gateSource = fs.readFileSync(new URL('../hooks/burnrate-gate.mjs', import.meta.url), 'utf8');
 const URLS = { mcp: 'https://example.invalid/mcp', ingest: 'https://example.invalid/ingest', rovo: 'https://example.invalid/forge/app' };
 const ARGS = { check: false, issue: 'BURN-3', ...URLS };
 const SECRET = 'brn-test-secret';
@@ -20,6 +21,7 @@ function rig({ spent = 2.37, status = 200, git = true } = {}) {
   const seen = { stops: 0, runs: [], lines: [] };
   const fetchImpl = async (url, init) => {
     if (url === HOOK_URL) return new Response(hookSource);
+    if (url === GATE_URL) return new Response(gateSource);
     if (String(url).endsWith('/burnrate/stop')) { seen.stops += 1; return new Response('{}'); }
     seen.secret = init.headers['x-burnrate-secret'];
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(budget(spent)) }] } }), { status });
@@ -32,6 +34,8 @@ test('setup: one run installs the hook, the cost reporting and the tools, and sa
   const { dir, seen, opts, settings, vars } = rig();
   assert.equal(await setup(ARGS, opts), 0);
   assert.equal(fs.readFileSync(path.join(dir, 'hooks/burnrate-hook.mjs'), 'utf8'), hookSource);
+  assert.equal(fs.readFileSync(path.join(dir, 'hooks/burnrate-gate.mjs'), 'utf8'), gateSource);
+  assert.match(seen.lines.at(-1), /source \.claude\/burnrate\.env && node hooks\/burnrate-gate\.mjs claude$/);
   const s = settings();
   const env = vars();
   assert.equal(s.env, undefined, 'Claude Code ignores cost reporting set in a project folder, so none is written there');
@@ -77,6 +81,7 @@ test('setup: refuses what it cannot use and changes nothing', async () => {
   const a = rig();
   await assert.rejects(setup(ARGS, { ...a.opts, ask: async () => '<install secret from Setup>' }), /not an install secret/);
   await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: async () => new Response('nope', { status: 404 }) }), /Could not download the hook/);
+  await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: async (u) => (u === HOOK_URL ? new Response(hookSource) : new Response('nope', { status: 404 })) }), /Could not download the gate/);
   assert.deepEqual(fs.readdirSync(a.dir), ['.git']);
   fs.mkdirSync(path.join(a.dir, '.claude'));
   fs.writeFileSync(path.join(a.dir, '.claude/settings.local.json'), '{ broken');

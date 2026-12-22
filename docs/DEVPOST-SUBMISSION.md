@@ -58,7 +58,7 @@ A cap at the AI provider or a gateway covers a key, a team or a month. It cannot
 1. A person sets the budget in the Burnrate panel on the issue.
 2. Before expensive work, the agent can reserve money through Atlassian MCP. Asking for more than is left is refused.
 3. Claude Code reports the price of each request over OpenTelemetry, and it lands on the issue once. Money nobody reserved is flagged.
-4. From 80% the agent is told to finish and ask, and may not start subagents. At 100% a Claude Code hook denies its next tool call.
+4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person. Without the gate, a Claude Code hook denies the next tool call at 100%.
 5. Jira refuses to move the issue to Done while it is over budget.
 6. The agent can ask for more. It has no tool to approve. A person approves all of it, part of it, or the smallest amount that unblocks the work, and the panel prints a receipt.
 
@@ -66,7 +66,7 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 198 tests.
+One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 209 tests.
 
 ## What ran live
 
@@ -77,12 +77,12 @@ Not yet on production: the MCP sign-in and an agent's own cost.
 
 ## Challenges, and what we learned
 
-The stop is late by design. Cost arrives after a request, so an agent can pass its budget before the next check. We measured it instead of hiding it: on budgets of $0.20 to $0.40 the refactor ended $0.03 to $0.13 over. Twice the agent finished in a few large requests before the hook could see the cost; Done was still refused. The run in the video was caught in time because we asked it for one file per step.
+Our first stop was late. A hook sees cost only after a request, so on budgets of $0.20 to $0.40 the same refactor ended $0.03 to $0.13 over, and twice the agent finished before the hook could see the cost. We measured that instead of hiding it, and then built the gate, which checks before each request. In seven more runs of that refactor, on a local stand-in for Jira, none ended over. The video was recorded before the gate.
 Real runs found flaws no test had. Our hook also blocked the lookup Claude Code needs before it can call a new tool, so a stopped agent could not ask for more. And a stopped agent asked for too little, because its last requests were still being billed; now it is told so.
 
 ## Limits
 
-It is a checkpoint, not a guarantee. Spend is what the agent reports, sent with a secret; it is not independent metering. Delete the hook and the stop is gone, though Done is still refused. The Done check covers the issue budget, not the project cap, and lets work through if Burnrate itself fails. We have not measured savings and claim none.
+The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; it is not independent metering. The gate has run on a local stand-in for Jira, not yet against a live site. The Done check covers the issue budget, not the project cap, and lets work through if Burnrate itself fails. We have not measured savings and claim none.
 
 ## What's next
 
@@ -166,7 +166,7 @@ The files are in the owner's `devpost-gallery` folder, 3:2, under 1 MB each. Use
 4. That second session then finishes the job: 21 of 21 tests pass. Local stand-in for Jira.
 5. Five tools through Atlassian MCP, called live over OAuth on the development install. None of them approves.
 6. Every ticket on one dashboard. Sample data, local stand-in for Jira.
-7. How late the stop is, measured: 3 to 13 cents over on budgets of 20 to 40 cents.
+7. How late the hook alone is, measured: 3 to 13 cents over on budgets of 20 to 40 cents. The gate, built after this, checks before the request.
 ```
 
 ## Built with

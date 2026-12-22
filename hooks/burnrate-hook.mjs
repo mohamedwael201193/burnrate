@@ -43,6 +43,9 @@
 //   BURNRATE_MCP_SERVER    optional. Exact MCP server name if you registered Burnrate
 //                          under a name other than burnrate / burnrate-backup / atlassian / rovo.
 //
+//   BURNRATE_GATE_URL      set by burnrate-gate.mjs when it runs. The hook then also tells the agent how long an answer the
+//                          issue can still pay for, once that gets short.
+//
 // Allow means NO output and exit 0: the hook makes no permission decision, so Claude Code's
 // normal permission prompts still apply. It never auto-approves a tool call.
 // Deny is the documented PreToolUse JSON decision on stdout, exit 0.
@@ -244,6 +247,20 @@ function readConfig(env) {
   return { url, secret, issue, timeoutMs: Math.max(250, Number(env.BURNRATE_HOOK_TIMEOUT_MS) || 4000) };
 }
 
+// With the gate running, an answer is cut where the money ends. Say so while there is still time to take smaller steps.
+export const SHORT_ANSWER = 12000;
+async function gateNote({ env, budget, fetchImpl }) {
+  const url = String(env.BURNRATE_GATE_URL || '');
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) return {};
+  try {
+    const { outUsd, waits, moreUsd } = await (await fetchImpl(`${url}/burnrate/gate`, { signal: AbortSignal.timeout(1000) })).json();
+    const tokens = Math.floor((Number(budget.budgetUsd) - Number(budget.spentUsd)) / outUsd / 500 + 1e-6) * 500;
+    const news = moreUsd > 0 ? `A person approved more while your last request waited: the issue had ${fmt(moreUsd)} left then. Go on with the work.` : '';
+    if (!(outUsd > 0) || !(tokens < SHORT_ANSWER)) return { waits, note: news };
+    return { waits, note: `${news}${news ? ' ' : ''}The issue can pay for about ${Math.max(0, tokens)} more tokens of output in all, and a longer answer is cut off and wasted. Write one small file or edit per step.` };
+  } catch { return {}; }
+}
+
 // SessionStart: one paragraph so the agent plans inside the budget from its first turn.
 // Returns null whenever the budget cannot be read. Never throws, never blocks a session.
 export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
@@ -257,7 +274,8 @@ export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
   if (isOver(b)) return `Burnrate: ${cfg.issue} has no AI budget left (issue spend ${fmt(b.spentUsd)} of ${fmt(b.budgetUsd)}), so tool calls will be denied. ${ask}`;
   return `Burnrate: this session works on ${cfg.issue}. AI budget ${fmt(b.budgetUsd)}, spent ${fmt(b.spentUsd)}, reserved ${fmt(b.reservedUsd)}, remaining ${fmt(b.remainingUsd)}. `
     + 'Reserve with reserve-budget before expensive work. '
-    + `From ${WIND_DOWN_SHARE * 100}% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more.`;
+    + `From ${WIND_DOWN_SHARE * 100}% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more.`
+    + (env.BURNRATE_GATE_URL ? ' Each request is also priced before it is sent. If the issue cannot pay for the next one, the gate asks a person for more by itself, so do not stop early to ask: do the work in small steps, one small file or edit each.' : '');
 }
 
 // Pure decision, injectable fetch for tests.
@@ -331,15 +349,19 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
     const where = `${issue} is ${budget.verdict === 'at-risk' ? 'at risk' : 'close to its limit'} — spent ${fmt(budget.spentUsd)} of ${fmt(budget.budgetUsd)}, `
       + `reserved ${fmt(budget.reservedUsd)}, remaining ${fmt(budget.remainingUsd)}.`
       + (budget.projectRemainingUsd != null && Number(budget.projectRemainingUsd) <= 0 ? ' Its project cap is fully committed too, and only a project admin can raise that.' : '');
-    const land = 'Finish the step you are in, start nothing new, and write down what is done and what is left. '
-      + 'If more is needed, call request-increase (fallback name: request_increase) now, before the limit, and wait for a person.';
+    const gate = await gateNote({ env, budget, fetchImpl });
+    // Behind a gate that waits, stopping early only leaves the work half done: the next request is held until a person answers.
+    const land = gate.waits
+      ? 'If the work left needs more, call request-increase (fallback name: request_increase) once, now. Then go on with the work: do not stop to wait. A request the issue cannot pay for is held by itself until a person has answered.'
+      : 'Finish the step you are in, start nothing new, and write down what is done and what is left. '
+        + 'If more is needed, call request-increase (fallback name: request_increase) now, before the limit, and wait for a person.';
     if (SPAWN_TOOLS.has(input.tool_name)) {
       return {
         action: 'deny',
         reason: `Burnrate budget guard: ${where} Starting a subagent is denied from here, because each one spends on its own. Direct tools still work. ${land}`,
       };
     }
-    return { action: 'allow', context: `Burnrate: ${where} ${land} Subagents are denied from here.` };
+    return { action: 'allow', context: `Burnrate: ${where} ${land} Subagents are denied from here.${gate.note ? ` ${gate.note}` : ''}` };
   }
 
   // Project cap fully committed (but not over): reserved work may proceed, warn.
@@ -351,7 +373,8 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
         + 'New reservations will be refused until a project admin raises the cap.',
     };
   }
-  return { action: 'allow' };
+  const { note } = await gateNote({ env, budget, fetchImpl });
+  return note ? { action: 'allow', context: `Burnrate: ${note}` } : { action: 'allow' };
 }
 
 export function hookOutput(decision) {

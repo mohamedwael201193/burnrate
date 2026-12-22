@@ -437,7 +437,7 @@ a { color: inherit; }
           <span class="beat-n">4</span>
           <h3>Past the limit, the agent stops</h3>
           <p>One more request costs $0.44. The hook denies the next tool call, and the Burnrate validator refuses Done.</p>
-          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit: on budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over.</p>
+          <p class="fine">The hook alone is late: on budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over. So start Claude Code through the gate. It checks <b>before</b> each request, and a request the ticket cannot pay for is not sent. <a href="proof.html#gate-session">Seven runs, none over</a></p>
         </div>
         <div class="read num">
           <div class="read-top"><p class="big" data-money>$2.37</p><p class="of">of <b>$2.00</b> budget, <b>119%</b></p></div>
@@ -566,9 +566,10 @@ a { color: inherit; }
       <li><span class="st">Live, development</span><b>Real Claude Code cost lands on the issue</b><p>Three sessions, equal to Claude Code's own total to 8 decimals.</p></li>
       <li><span class="st">Live, production</span><b>JQL search on the budget property</b><p>22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
       <li><span class="st">Live, development</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
+      <li><span class="st wait">Local only</span><b>The gate: a request the ticket cannot pay for is not sent</b><p>Real Claude Code on a 14-file refactor, 22 December 2026, on a local stand-in for Jira. Seven runs on $0.20 to $0.40, none ended over. With the hook alone, four of five did.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets</a>. Two runs finished before the hook saw their cost; Done was still refused. Backend tests: 198 of 198 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 209 of 209 pass.</p>
   </div>
 </section>
 
@@ -591,7 +592,7 @@ node burnrate-setup.mjs --issue PROJ-123 \
   --mcp "&lt;mcp webtrigger URL&gt;" \
   --ingest "&lt;ingest webtrigger URL&gt;" \
   --rovo "https://mcp.atlassian.com/forge/&lt;APP_ID&gt;"
-source .claude/burnrate.env &amp;&amp; claude</pre>
+source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
     </div>
   </div>
 </section>

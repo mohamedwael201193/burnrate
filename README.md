@@ -16,7 +16,7 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
   <a href="https://burnrate.atlassian.net"><img src="https://img.shields.io/badge/JIRA-burnrate.atlassian.net-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Jira site"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira_only-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge, Jira only">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-198%2F198-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="198 of 198 tests">
+  <img src="https://img.shields.io/badge/TESTS-209%2F209-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="209 of 209 tests">
   <img src="https://img.shields.io/badge/LICENSE-MIT-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="MIT license">
 </p>
 
@@ -56,10 +56,10 @@ PASS     Done gate (within budget) — workflow validator let Done through at $2
 JUDGE PATH PASS — 16/16 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 ```
 
-Then `npm test`: 198/198, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).
+Then `npm test`: 209/209, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).
 
 > [!NOTE]
-> **How late is the stop? Measured, not promised.** Cost arrives after each request, so a ticket can pass its budget. We gave a real agent the same 14-file refactor on five budgets. On $0.20 to $0.40 it ended [$0.03 to $0.13 over](docs/evidence/BILLING-SESSION.md): once its next command was denied, once it wound down at 80% and asked, and **twice it finished the job in a few large requests before the hook could see the cost**. Done was refused all four times. On test budgets under one cent, sessions ended at 1.2× to 3.05× their limit; `npm run replay` recomputes the 3.05×. The project's notes changed by a line or two between runs, and the $0.40 run was asked for one file per step, which is why it was caught in time. [Try to break it](#try-to-break-it) lists what gets past us.
+> **Can it go over? Measured, not promised.** Start Claude Code through the [gate](docs/evidence/GATE-SESSION.md) and each request is priced first; one the ticket cannot pay for is not sent. In seven runs of the same refactor, on $0.20 to $0.40, none ended over. With the hook alone the stop is late, because cost arrives after each request. We gave a real agent the same 14-file refactor on five budgets. On $0.20 to $0.40 it ended [$0.03 to $0.13 over](docs/evidence/BILLING-SESSION.md): once its next command was denied, once it wound down at 80% and asked, and **twice it finished the job in a few large requests before the hook could see the cost**. Done was refused all four times. On test budgets under one cent, sessions ended at 1.2× to 3.05× their limit; `npm run replay` recomputes the 3.05×. The project's notes changed by a line or two between runs, and the $0.40 run was asked for one file per step, which is why it was caught in time. [Try to break it](#try-to-break-it) lists what gets past us.
 
 **See it** &nbsp; [How it works](#how-it-works) · [Tour of the product](#tour-of-the-product) · [Live run](#live-run-passed-and-refused) · [Proof](#proof)<br>
 **Trust it** &nbsp; [Trust model](#trust-model) · [What it cannot do](#what-burnrate-cannot-do) · [Try to break it](#try-to-break-it) · [What is real, what is test](#what-is-real-what-is-test) · [Limitations](#limitations)<br>
@@ -220,8 +220,8 @@ Local harness, from `docs/evidence/local-recording.json` and `hook-session.json`
 
 ### What Burnrate+ cannot do
 
-- **Stop spend already on its way.** It checks between tool calls. On budgets of $0.20 to $0.40 we measured $0.03 to $0.13 over. A budget smaller than one or two big requests is no stop for that work; Done is still refused.
-- **Stop an agent that has no hook.** The hook is local config. Without it, only the Done gate and the unreserved-spend flag are left.
+- **Promise a hard limit in every setup.** With the hook alone, spend already on its way still lands: $0.03 to $0.13 over on budgets of $0.20 to $0.40. The gate closes that for Claude Code started through it. It can still be passed by web search results, a prompt cache entry that expires early, or another machine spending on the same ticket at the same moment. It refuses models whose price it does not know.
+- **Stop an agent that has neither hook nor gate.** Both are local. Without them, only the Done gate and the unreserved-spend flag are left.
 - **See spend nobody reports**, or prove that a reported number is true.
 - **Hold a project cap at Done.** The Done gate checks the issue budget only, and it lets Done through if Burnrate itself errors.
 - **Show a saving.** None has been measured.
@@ -230,6 +230,7 @@ Local harness, from `docs/evidence/local-recording.json` and `hook-session.json`
 
 | Attempt | What happens |
 |---|---|
+| Spend everything in one huge answer | Started through the gate: the answer is capped at what the ticket can pay, or not sent. With the hook alone: **gets past**, by $0.13 at worst in our runs, and Done is refused |
 | Delete the hook | **Gets past the stop.** Reported spend still lands and is flagged as unreserved, and Done is still refused over budget |
 | Turn telemetry off | **Invisible to us.** No cost reaches the ledger, so nothing trips. The panel says no cost has been reported instead of showing $0.00 as free |
 | Report a false cost with the install secret | **Accepted.** The secret proves who holds it, not that the number is true |
@@ -260,7 +261,7 @@ Local harness, from `docs/evidence/local-recording.json` and `hook-session.json`
 | Forge app on burnrate.atlassian.net; Done refusal and JQL on the production install; `rovo:mcp` OAuth, hook stops, approvals and whole sessions on the development install | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
 | Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in this README: local harness, production code, Jira edges faked, banner says so |
 | Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | The people and their permission answers in the 22 December development run: scripted, labelled |
-| 198/198 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
+| 209/209 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
 
 ### Not proven live
 `rovo:mcp` sign-in, agent cost and a recorded stop on the **production** install: an admin has to press **Enable tools** and generate the install secret there first. The Rovo agent. The weekly privacy job that reports stored account IDs to Atlassian and erases closed ones (`src/privacy.js`): deployed, not yet seen to run, and Atlassian may ask for one more permission. Dashboard hiding a project the viewer cannot see (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
@@ -363,7 +364,7 @@ One command per project folder. The Setup tab prints it with your site's address
 ```
 curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs
 node burnrate-setup.mjs --issue BURN-1 --mcp "<mcp webtrigger URL>" --ingest "<ingest webtrigger URL>" --rovo "https://mcp.atlassian.com/forge/<APP_ID>"
-source .claude/burnrate.env && claude
+source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
 ```
 
 [`hooks/burnrate-setup.mjs`](hooks/burnrate-setup.mjs) asks for the install secret without showing it, then:
@@ -371,10 +372,13 @@ source .claude/burnrate.env && claude
 | It writes | What it is |
 |---|---|
 | `hooks/burnrate-hook.mjs` | The hook. Kept if it is already there |
+| `hooks/burnrate-gate.mjs` | The gate: prices each model request before it is sent. Kept if it is already there |
 | `.claude/settings.local.json` | Two hook entries, merged into what the file has |
 | `.claude/burnrate.env` | Cost reporting, the budget address and the secret. Readable by you only, and kept out of git |
 
 It also adds the budget tools to Claude Code, and ends by asking the hook what it would do now: `WOULD RUN` or `WOULD BE DENIED`. Ask again at any time with `node burnrate-setup.mjs --check`, which records no stop on the issue.
+
+**What the gate does.** `node hooks/burnrate-gate.mjs claude` starts Claude Code behind a small program on your own machine. Before each model request it counts the prompt, reads what the ticket has left, and lowers the longest allowed answer to what the ticket can pay, the way a petrol pump holds an amount before it runs. If even a short answer does not fit, the request is not sent: the gate asks a person in Jira and waits up to five minutes for the approval. Plain `claude` still works, with the hook alone.
 
 **If you forget the `source` step, nothing runs unmetered.** Claude Code ignores cost reporting that comes from a project folder, so a person has to turn it on in their own shell. Without it the hook has no budget to read and denies every tool call.
 
@@ -400,7 +404,7 @@ Cost arrives with Claude Code's log export, every 5 seconds by default (`OTEL_LO
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 198 unit + captured-payload tests, incl. rogue drill | no |
+| `npm test` | 209 unit + captured-payload tests, incl. rogue drill | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |
 | `npm run harness` | Local server running the same handlers (dev only, needs `build:shim`) | no |
@@ -444,10 +448,10 @@ flowchart LR
 - `src/index.js` — Forge wiring, KVS, issue-property mirror
 - `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
 - `src/unblock.js` — cheapest-unblock pricing
-- `hooks/burnrate-hook.mjs` — the stop · `hooks/burnrate-setup.mjs` — connects a project folder in one command
+- `hooks/burnrate-gate.mjs` — prices each request before it is sent · `hooks/burnrate-hook.mjs` — the stop between tool calls · `hooks/burnrate-setup.mjs` — connects a project folder in one command
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI panel, dashboard, landing, identity
-- `test/` — 198 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 209 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Judging criteria map
 
@@ -455,7 +459,7 @@ Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** 
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 198/198 · [Architecture](#architecture) |
+| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 209/209 · [Architecture](#architecture) |
 | Design | [Tour](#tour-of-the-product) · [live landing](https://burnrate-james32135s-projects.vercel.app) · one meter across panel, dashboard, landing |
 | Potential impact | [The problem](#the-problem) · cheapest unblock · project cap + 80% alert · unreserved-spend flagging |
 | Innovation | Hook stops the agent before its next tool; no approve tool exists; Done refused on measured spend |
@@ -463,7 +467,7 @@ Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** 
 
 ## Limitations
 
-- **Checkpoint, not a guarantee.** Spend arrives after the fact on the telemetry interval; an issue can cross its budget before the hook or validator sees the cost. The hook blocks the next tool call once the ledger shows over.
+- **The hook alone is a checkpoint, not a guarantee.** Spend arrives after each request, so an issue can cross its budget before the hook or validator sees the cost. The gate checks before the request instead, for Claude Code started through it; [what can still pass it](docs/evidence/GATE-SESSION.md#what-can-still-pass-it).
 - **Agent-reported spend.** Telemetry is secret-authenticated, not unforgeable metering. Unreserved spend is flagged, never silently accepted.
 - **Manual validator attach** in the workflow editor; `gateLastSeenAt` records when it last ran — "attached" means it has run, not proof it is still attached. The validator checks the issue budget only, not the project cap, and fails open on app error.
 - **Project cap races:** two issues reserving concurrently can jointly pass the cap; ingest spend records even past the cap, then the hook stops further calls. Dashboard totals count only issues the viewer can browse.

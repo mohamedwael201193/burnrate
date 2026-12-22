@@ -5,11 +5,13 @@
 //   node burnrate-setup.mjs --check        only ask what the hook would answer now
 //
 // The Burnrate Setup tab in Jira prints the first line with your site's values. What it does, all inside this folder:
-//   1. hooks/burnrate-hook.mjs       the PreToolUse hook. Kept if it is there, downloaded if it is not.
+//   1. hooks/burnrate-hook.mjs       the PreToolUse hook, and hooks/burnrate-gate.mjs, which prices each model request before it
+//                                    is sent. Each is kept if it is there, downloaded if it is not.
 //   2. .claude/settings.local.json   the hook entries, merged into what the file already has.
 //   3. .claude/burnrate.env          cost reporting, the budget address and the install secret. Kept out of git.
 //   4. claude mcp add                the budget tools, if the claude command is installed.
-// Then start Claude Code from a shell that has read that file:  source .claude/burnrate.env && claude
+// Then start Claude Code from a shell that has read that file:  source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
+// Plain claude works too. Then only the hook checks the budget, before each tool call, so the last answers can go over it.
 // Claude Code ignores cost reporting set by a project folder, so a person has to turn it on in their own shell. Without the
 // file the hook has no address to ask and denies every tool call, so a forgotten step cannot spend unseen.
 // The secret is asked for on screen and never printed. It is sent only to the two URLs given here.
@@ -19,10 +21,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const HOOK_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-hook.mjs';
+export const GATE_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-gate.mjs';
 const HOOK = 'hooks/burnrate-hook.mjs';
+const GATE = 'hooks/burnrate-gate.mjs';
 const SETTINGS = '.claude/settings.local.json';
 const ENV_FILE = '.claude/burnrate.env';
-const START = `source ${ENV_FILE} && claude`;
+const START = `source ${ENV_FILE} && node ${GATE} claude`;
 const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 const safeUrl = (u) => /^https:\/\//i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)([:/]|$)/i.test(u);
@@ -135,14 +139,17 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   const secret = String(env.BURNRATE_SECRET || (same && saved.BURNRATE_SECRET) || await ask()).trim();
   if (!secret || /[\s<>]/.test(secret)) throw new Error('That is not an install secret. Nothing was changed');
 
-  const hook = path.join(dir, HOOK);
-  if (fs.existsSync(hook)) say(`kept   ${HOOK}`);
-  else {
-    const text = await download(HOOK_URL, fetchImpl);
-    if (!text.includes('export async function decide(')) throw new Error(`Could not download the hook from ${HOOK_URL}. Nothing was changed. Run the same line again`);
-    fs.mkdirSync(path.dirname(hook), { recursive: true });
-    fs.writeFileSync(hook, text);
-    say(`added  ${HOOK}`);
+  const texts = {};
+  for (const [name, url, sign, what] of [[HOOK, HOOK_URL, 'export async function decide(', 'hook'], [GATE, GATE_URL, 'export function createGate(', 'gate']]) {
+    if (fs.existsSync(path.join(dir, name))) continue;
+    texts[name] = await download(url, fetchImpl);
+    if (!texts[name].includes(sign)) throw new Error(`Could not download the ${what} from ${url}. Nothing was changed. Run the same line again`);
+  }
+  for (const name of [HOOK, GATE]) {
+    if (!texts[name]) { say(`kept   ${name}`); continue; }
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), texts[name]);
+    say(`added  ${name}`);
   }
 
   const values = envFor({ ...args, secret });

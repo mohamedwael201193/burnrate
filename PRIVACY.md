@@ -26,6 +26,8 @@ Claude Code's telemetry can carry more than cost, for example a user's email add
 
 That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input.
 
+The optional gate runs on your own machine, between Claude Code and the Anthropic API. It passes each request on with your own sign-in, and asks the same API to count its tokens first. It stores no prompts, answers or sign-ins, and sends Burnrate+ only the issue key, session ID, request ID, model, cost and token counts.
+
 ## Account IDs: reporting and erasure
 
 Once a week, on each site, the app reports the account IDs it holds to Atlassian through the [privacy API](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/). When Atlassian answers that an account is closed, its ID is replaced by `closed-account` everywhere in the app's storage. The amounts and dates stay. The code is in [`src/privacy.js`](src/privacy.js).

@@ -11,13 +11,13 @@ const OUT = 'static/landing';
 const E = 'docs/evidence';
 export const PAGES = {
   'judges.html': { title: 'Judge guide', from: ['JUDGES.md'] },
-  'proof.html': { title: 'Proof', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/BILLING-SESSION.md`, `${E}/CODING-SESSION.md`, `${E}/SETUP-SESSION.md`, `${E}/JUDGE-RUN.md`] },
+  'proof.html': { title: 'Proof', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/GATE-SESSION.md`, `${E}/BILLING-SESSION.md`, `${E}/CODING-SESSION.md`, `${E}/SETUP-SESSION.md`, `${E}/JUDGE-RUN.md`] },
   'privacy.html': { title: 'Privacy', from: ['PRIVACY.md'] },
   'support.html': { title: 'Support', from: ['SUPPORT.md'] },
 };
 export const FILES = {
-  'burnrate-hook.mjs': 'hooks/burnrate-hook.mjs', 'burnrate-setup.mjs': 'hooks/burnrate-setup.mjs',
-  'foundation-live.json': `${E}/foundation-live.json`, 'coding-session.json': `${E}/coding-session.json`, 'billing-session.json': `${E}/billing-session.json`,
+  'burnrate-hook.mjs': 'hooks/burnrate-hook.mjs', 'burnrate-gate.mjs': 'hooks/burnrate-gate.mjs', 'burnrate-setup.mjs': 'hooks/burnrate-setup.mjs',
+  'foundation-live.json': `${E}/foundation-live.json`, 'gate-session.json': `${E}/gate-session.json`, 'coding-session.json': `${E}/coding-session.json`, 'billing-session.json': `${E}/billing-session.json`,
 };
 
 const esc = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
