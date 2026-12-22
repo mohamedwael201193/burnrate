@@ -4,7 +4,7 @@ Read through Atlassian's own APIs: the Forge CLI, the Developer Console's metric
 
 ## Deploy
 
-v2.17.0 went to production at 2026-12-22T03:46Z, v2.18.0 (commit b306026) at 04:00Z, v2.19.0 (commit 2360a25) at 04:36Z, v2.20.0 (commit aa9af12) at 06:55Z, v2.21.0 (commit c7557f7) at 08:55Z and v2.22.0 (commit @@C@@) at @@T@@. All are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
+v2.17.0 went to production at 2026-12-22T03:46Z, v2.18.0 (commit b306026) at 04:00Z, v2.19.0 (commit 2360a25) at 04:36Z, v2.20.0 (commit aa9af12) at 06:55Z, v2.21.0 (commit c7557f7) at 08:55Z and v2.22.0 (commit 79550f4) at 09:29Z. All are minor versions with unchanged scopes. Both installs report up-to-date, so nobody was asked for new consent.
 
 ## Jira refused Done over budget (v2.20.0, v2.21.0 and v2.22.0)
 
@@ -16,7 +16,7 @@ Over Jira REST, as the site owner. The spend is the labelled SAMPLE data.
 | **06:56:47** | **BURN-1 to Done, $2.37 of $2.00** | **400**, "Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on. This includes $2.37 of SAMPLE data: clear the sample in the Burnrate panel to remove it." |
 | 06:56 to 06:57 | BURN-2 ($1.84 of $5.00) and BURN-3 ($0.62 of $1.00) to In Progress, then Done | 204 each |
 
-The same move on later versions, same answer: **09:20:58Z** on v2.21.0 and **@@R@@** on v2.22.0. BURN-1 was read back In Progress each time.
+The same move on later versions, same answer: **09:20:58Z** on v2.21.0 and **09:29:46Z** on v2.22.0. BURN-1 was read back In Progress each time.
 
 Read back at 06:57:12Z: BURN-1 In Progress, verdict over, one request pending; BURN-2 and BURN-3 Done, within.
 
