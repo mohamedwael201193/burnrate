@@ -135,7 +135,7 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
                 <li key={`${e.at}-${i}`}>
                   <Glyph name={KIND_GLYPH[e.kind]} size={18} />
                   <span>{KIND[e.kind] || e.kind} on <KeyLink k={e.issueKey} /></span>
-                  <span className="num muted">{clock(e.at)}</span>
+                  <span className="num muted">{when(e.at)}</span>
                 </li>
               ))}
             </ul>

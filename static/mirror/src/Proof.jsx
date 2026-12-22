@@ -21,21 +21,21 @@ export default function Proof({ x }) {
   return (
     <div className="proof tty" key={`t${x.log.length}`}>
       <p className="proof-h"><b>Claude Code</b><span>scripted agent, real hook</span></p>
-      {rows.length ? rows.map((e, i) => <Entry key={`${e.at}-${i}`} e={e} brief />) : <p className="say">{x.requests ? `${x.requests} requests so far, ${usd(x.budget.spentUsd)} on this ticket.` : 'Ready to start.'}</p>}
+      {rows.length ? rows.map((e, i) => <Entry key={`${e.at}-${i}`} e={e} />) : <p className="say">{x.requests ? `${x.requests} requests so far, ${usd(x.budget.spentUsd)} on this ticket.` : 'Ready to start.'}</p>}
     </div>
   );
 }
 
-// The hook's message ends with instructions for the agent. The stage quotes it up to the decision; the session log below has all of it.
+// The hook's message ends with instructions written for the agent. The page quotes it up to the decision, on the stage and in the session log.
 const DECISION = 'This tool call is denied.';
 const quote = (text) => (text.includes(DECISION) ? text.slice(0, text.indexOf(DECISION) + DECISION.length) : text);
 
-export function Entry({ e, brief }) {
+export function Entry({ e }) {
   if (e.t === 'say') return <p className="say">{e.text}</p>;
   return (
     <div className={`call ${e.t}`}>
       <p className="call-h"><b>{e.tool}</b>({e.arg})</p>
-      {e.t === 'denied' ? <p className="res">{brief ? quote(e.text) : e.text}</p> : <p className="res">{e.text}, <b>+{usd(e.costUsd)}</b></p>}
+      {e.t === 'denied' ? <p className="res">{quote(e.text)}</p> : <p className="res">{e.text}, <b>+{usd(e.costUsd)}</b></p>}
     </div>
   );
 }
