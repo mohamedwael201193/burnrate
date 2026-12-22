@@ -403,7 +403,7 @@ Cost arrives with Claude Code's log export, every 5 seconds by default (`OTEL_LO
 
 ### Optional: require a reservation first
 
-`BURNRATE_REQUIRE_RESERVATION` is off by default, and then nothing changes. **Tested locally only: not run live, and not deployed.**
+`BURNRATE_REQUIRE_RESERVATION` is off by default, and then nothing changes. **Deployed to development and production on 22 December. Tested locally only: not yet run live on either install.**
 
 | Value | While the issue is within budget, a tool call is denied unless the issue has |
 |---|---|
@@ -419,7 +419,7 @@ Limits:
 - The budget check itself still goes over the backup webtrigger.
 - The reservation belongs to the issue, not to one agent. A Rovo agent's reservation goes through the same action path, so it counts too.
 - The hook is a local file.
-- `atlassian` needs the app version that stores where a reservation came from. That version is not deployed yet. On an older version no reservation carries that mark, so every tool call except reserving and the four that always pass is denied.
+- `atlassian` needs the app version that stores where a reservation came from. That version is deployed to development and production (22 December). On an older version no reservation carries that mark, so every tool call except reserving and the four that always pass is denied.
 - It needs the hook file from this version. Setup keeps a hook file that is already there, so replace an older one by hand.
 
 ## Run it yourself

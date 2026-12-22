@@ -55,7 +55,7 @@ Two installs, never mixed. Production is what you install.
 | Approve in full, in part, reject; own request refused | Not yet clicked | **Yes**, 22 December, scripted people |
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
-| Opt-in: require a reservation before work (`BURNRATE_REQUIRE_RESERVATION`) | Not deployed | Not deployed, not run live. Tested locally only |
+| Opt-in: require a reservation before work (`BURNRATE_REQUIRE_RESERVATION`) | Deployed, not run live | Deployed, not run live. Tested locally only |
 | Rovo agent | In the manifest, never exercised | Same |
 
 Production is v2.23.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 221/221, `npm run judge` 16/16.
@@ -72,7 +72,7 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 **What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Reported spend still lands, is flagged when it was not reserved, and Done is still refused over budget.
 
-**Can it be made to reserve first?** Optionally. `BURNRATE_REQUIRE_RESERVATION` is off by default. Set to `atlassian`, the hook denies work until the issue has an open reservation made through `rovo:mcp` ([details and limits](README.md#optional-require-a-reservation-first)). Tested locally, not run live, not deployed.
+**Can it be made to reserve first?** Optionally. `BURNRATE_REQUIRE_RESERVATION` is off by default. Set to `atlassian`, the hook denies work until the issue has an open reservation made through `rovo:mcp` ([details and limits](README.md#optional-require-a-reservation-first)). Deployed to development and production; tested locally, not run live.
 
 **Can the agent approve its own increase?** No tool lets it, and an editor cannot approve their own request. An admin can approve their own, for one-person sites, and the receipt says so.
 
