@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { HOOK_URL, check, fromShell, mergeSettings, parseArgs, setup, toShell } from '../hooks/burnrate-setup.mjs';
+import { HOOK_URL, check, download, fromShell, mergeSettings, parseArgs, setup, toShell } from '../hooks/burnrate-setup.mjs';
 
 const hookSource = fs.readFileSync(new URL('../hooks/burnrate-hook.mjs', import.meta.url), 'utf8');
 const URLS = { mcp: 'https://example.invalid/mcp', ingest: 'https://example.invalid/ingest', rovo: 'https://example.invalid/forge/app' };
@@ -82,6 +82,16 @@ test('setup: refuses what it cannot use and changes nothing', async () => {
   fs.writeFileSync(path.join(a.dir, '.claude/settings.local.json'), '{ broken');
   await assert.rejects(setup(ARGS, a.opts), /left alone/);
   assert.equal(fs.readFileSync(path.join(a.dir, '.claude/settings.local.json'), 'utf8'), '{ broken');
+});
+
+test('setup: a stalled download is given up and tried once more, never waited on forever', async () => {
+  let calls = 0;
+  const stall = (url, { signal }) => { calls += 1; return new Promise((_, no) => { signal.addEventListener('abort', () => no(signal.reason)); }); };
+  const keep = setTimeout(() => {}, 5000); // AbortSignal.timeout alone does not keep the test process alive
+  assert.equal(await download('https://example.com/x', stall, 20), '');
+  assert.equal(calls, 2);
+  assert.equal(await download('https://example.com/x', async (u, { signal }) => { calls += 1; return calls === 3 ? stall(u, { signal }) : new Response('hook'); }, 20), 'hook');
+  clearTimeout(keep);
 });
 
 test('setup: a wrong secret is reported as not connected, never as a budget answer', async () => {

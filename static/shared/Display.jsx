@@ -39,8 +39,8 @@ export function Lamps({ x, usd, brief = false }) {
   const attached = x.doneGate === 'attached';
   return (
     <div className="lamps">
-      <p className={`lamp ${over ? 'stop' : none ? '' : 'go'}`}><span>Next tool call</span><b>{over ? 'Hook denies it' : none ? 'Denied until a budget is set' : 'Allowed'}</b></p>
-      <p className={`lamp ${!attached ? '' : over ? 'stop' : 'go'}`}><span>Move to Done</span><b>{!attached ? 'Gate not seen yet' : over ? 'Refused' : 'Open'}</b></p>
+      <p className={`lamp ${over ? 'stop' : none ? '' : 'go'}`}><span>Next tool call</span><b>{over ? 'Denied by the hook' : none ? 'Denied until a budget is set' : 'Allowed'}</b></p>
+      <p className={`lamp ${!attached ? '' : over ? 'stop' : 'go'}`}><span>Move to Done</span><b>{!attached ? 'Not checked yet' : over ? 'Refused' : 'Open'}</b></p>
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.reservedUsd > 0 ? 'hold' : ''}`}><span>Held by the agent</span><b className="num">{usd(x.reservedUsd || 0)}</b></p>}
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.remainingUsd < 0 ? 'stop' : x.remainingUsd > 0 ? 'go' : ''}`}><span>Left to spend</span><b className="num">{usd(x.remainingUsd)}</b></p>}
     </div>

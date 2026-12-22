@@ -99,6 +99,17 @@ function askSecret() {
   });
 }
 
+// Two tries, and never a silent wait: a stalled connection gives up after ms. Returns '' when both fail.
+export async function download(url, fetchImpl = fetch, ms = 15000) {
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(ms) });
+      if (res.ok) return await res.text();
+    } catch { /* stalled or offline: try once more */ }
+  }
+  return '';
+}
+
 const readSettings = (file) => {
   if (!fs.existsSync(file)) return {};
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error(`${SETTINGS} is not valid JSON, so it was left alone. Fix it and run this again`); }
@@ -127,9 +138,8 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   const hook = path.join(dir, HOOK);
   if (fs.existsSync(hook)) say(`kept   ${HOOK}`);
   else {
-    const res = await fetchImpl(HOOK_URL);
-    const text = res.ok ? await res.text() : '';
-    if (!text.includes('export async function decide(')) throw new Error(`Could not download the hook from ${HOOK_URL}. Nothing was changed`);
+    const text = await download(HOOK_URL, fetchImpl);
+    if (!text.includes('export async function decide(')) throw new Error(`Could not download the hook from ${HOOK_URL}. Nothing was changed. Run the same line again`);
     fs.mkdirSync(path.dirname(hook), { recursive: true });
     fs.writeFileSync(hook, text);
     say(`added  ${HOOK}`);

@@ -60,7 +60,7 @@ export default function Ask({ request: r, issueKey, busy, refused, onApprove, on
         </div>
       )}
       {(bad || refused) && <p className="ask-no" role="alert">{bad || refused}</p>}
-      {r.identityVerified === false && <p className="ask-tip">Requester identity not verified: only a project admin can approve.</p>}
+      {r.identityVerified === false && <p className="ask-tip">Burnrate could not confirm who asked, so only a project admin can approve.</p>}
       {unblock?.needed && unblock.requestedWouldUnblock === false && (
         <p className="ask-tip">Even the full +{fmtUsd(r.amountUsd)} leaves this over budget: unblocking Done needs <b>+{fmtUsd(unblock.grantUsd)}</b>.</p>
       )}
