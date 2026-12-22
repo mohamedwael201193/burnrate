@@ -16,7 +16,7 @@ Burnrate+
 ## Tagline / one-sentence story
 
 ```
-The agent is stopped by a hook before its next tool call when its Jira issue is over its AI budget — real Claude Code cost lands on the ticket, the agent reserves through MCP before expensive work, Done is refused while over budget, and only a person can approve more.
+Burnrate+ is an Atlassian Forge app for Jira that stops an AI agent before its next tool call when its issue is over its AI budget — the agent reserves through rovo:mcp, real Claude Code cost lands on the ticket, Done is refused while over budget, and only a human can approve more.
 ```
 
 ## Category (select exactly this)
@@ -36,6 +36,10 @@ We claim the MCP bonus through the Forge `rovo:mcp` module only. The webtrigger 
 ## What it does (paste into "What it does" / description)
 
 ```
+Burnrate+ is an Atlassian Forge app for Jira (Apps for Software Teams) claiming only Best app with Atlassian MCP, through the Forge rovo:mcp module. No Teamwork Graph claim. No Rovo agent claim.
+It stops an AI agent before its next tool call when its Jira issue is over its AI budget: the agent reserves through rovo:mcp, real Claude Code cost lands on the ticket, Done is refused while over budget, and only a human can approve more.
+Prove it locally in one command, no Atlassian account: npm run judge (reserve -> measure -> hook deny -> human approve -> Done gate, PASS/REFUSED per step; production handlers, KVS/Jira labelled stand-ins, live proofs in the repo evidence).
+
 Burnrate+ puts a per-issue AI spend budget on a Jira ticket and enforces it at three points.
 
 Sample scenario (labelled sample everywhere it appears): a $2.00 budget, $2.37 spent, the agent asks for +$1.00, a person approves in the Burnrate panel, work resumes.
@@ -50,7 +54,7 @@ Sample scenario (labelled sample everywhere it appears): a $2.00 budget, $2.37 s
 
 5. A person approves. In the Burnrate issue panel, a user with Edit Issues sets the budget or approves an increase; the approver is recorded. An editor cannot approve their own request; a project admin approving their own is the labelled solo-site exception, recorded as selfApproved. Until a human sets a budget the issue is unconfigured: budget $0, reservations refused, the hook denies.
 
-The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 141/141 (npm test). No savings or impact figure is claimed; none has been measured.
+The Jira global page "Burnrate+" has four tabs: Overview, Issues, Activity, Setup. Setup walks a fresh site through generating the install secret in-app, connecting Claude Code and the hook, seeding labelled sample data in one click, and attaching the validator. Backend tests: 144/144 (npm test). No savings or impact figure is claimed; none has been measured.
 ```
 
 ## Technology requirement explanation (paste into the tech-requirement field)
@@ -91,7 +95,7 @@ Repo: https://github.com/mohamedwael201193/burnrate
 6. Attach the validator to Done (manual workflow-editor step, Setup step 5): Project settings -> Workflows -> edit the workflow -> select the transition into Done -> Rules -> Validators -> "Burnrate budget validator" -> Publish. Then try moving the over-budget sample issue to Done: Jira refuses it. Approve +$1.00 in the Burnrate panel (needs Edit Issues; the seeded sample request is unverified, so the approver must be a project admin), and Done succeeds.
 7. Hook stop (optional, needs Claude Code): follow the Setup copy blocks to install hooks/burnrate-hook.mjs as a PreToolUse hook and set BURNRATE_MCP_URL / BURNRATE_SECRET / BURNRATE_ISSUE. While the issue is over budget, the agent's next tool call is blocked; get-budget, spend-report, request-increase and release-budget always pass.
 
-No Atlassian account? npm test runs the backend tests (141/141) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
+No Atlassian account? npm run judge proves reserve -> measure -> hook deny -> human approve -> Done gate locally (PASS/REFUSED per step), npm test runs the backend tests (144/144) with captured Claude Code payloads, and JUDGES.md in the repo has a local-harness path. The local harness fakes Jira and is labelled as such; it is not a live Forge site.
 ```
 
 ## Built with (paste into "Built with")

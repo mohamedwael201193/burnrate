@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+// Burnrate+ judge path — one command, no Atlassian account, no network beyond
+// 127.0.0.1:  npm run judge
+//
+// Proves the whole arc locally, in order, through the PRODUCTION code paths:
+//   reserve -> measure -> hook deny -> human approve -> Done gate
+// Every step prints PASS or REFUSED and the script exits non-zero if any step
+// does not do exactly what the line claims, so a broken guard cannot pass.
+//
+// What is real here: the ledger (src/budget.js), the rovo:mcp action handler
+// (runAction in src/resolvers.js — the same handler src/index.js wires to the
+// Forge rovo:mcp actions in manifest.yml), the OTLP ingest webtrigger handler
+// (src/ingest.js + src/otel.js), the PreToolUse hook as a spawned process
+// (hooks/burnrate-hook.mjs) talking to the fallback MCP endpoint handler over
+// a local HTTP server, the human-approve panel resolver, and the Done
+// workflow validator (validate in src/resolvers.js).
+//
+// What is a stand-in, labelled as such: Forge KVS is an in-memory Map, Jira
+// permissions are stubs, and the spend figure is the labelled sample scenario
+// ($2.00 budget / $2.37 spent / +$1.00 requested) sent as an OTLP log payload
+// in the exact shape Claude Code exports — it is not live spend, and this is
+// not a live Forge site. Live proofs (hook deny, Done refusal + raise + pass,
+// rovo:mcp OAuth) are captured in docs/evidence/ and summarised in README.md.
+//
+// Sponsor context, stated plainly: Burnrate+ is an Atlassian Forge app for
+// Jira claiming only "Best app with Atlassian MCP" through the rovo:mcp
+// module. No Teamwork Graph claim. No Rovo agent claim.
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { emptyLedger, normalizeLedger, summary, fmtUsd } from '../src/budget.js';
+import { handleIngest, handleMcpRequest } from '../src/ingest.js';
+import { TOOLS } from '../src/mcp.js';
+import { runAction, setBudget, approve, validate, notifyOverBudget } from '../src/resolvers.js';
+import { createTransact } from '../src/transact.js';
+
+const ISSUE = 'BURN-1';
+const SECRET = 'judge-local-secret'; // local only; never a real install secret
+const HUMAN = 'acct-human-approver';
+const AGENT = 'acct-agent';
+
+export async function runJudge({ log = console.log } = {}) {
+  const steps = [];
+  const step = (label, ok, detail) => {
+    steps.push({ label, ok, detail });
+    log(`${ok ? 'PASS    ' : 'REFUSED '} ${label} — ${detail}`);
+    return ok;
+  };
+  // A refusal that MUST happen is a passing proof; label it REFUSED so the
+  // judge sees the gate bite, and count it as ok only when it really refused.
+  const refused = (label, didRefuse, detail) => {
+    steps.push({ label, ok: didRefuse, detail });
+    log(`${didRefuse ? 'REFUSED ' : 'FAIL    '} ${label} — ${detail}`);
+    return didRefuse;
+  };
+
+  // --- Stand-ins: in-memory KVS + Jira permission stubs (labelled above). --
+  const store = new Map();
+  const comments = [];
+  const claims = new Set();
+  const perms = { canBrowse: true, canEdit: true, canAdmin: true };
+  const load = async (k) => normalizeLedger(store.get(k) ? structuredClone(store.get(k)) : null, k);
+  const claimOverComment = async (k, at) => {
+    const id = `${k}|${at}`;
+    if (claims.has(id)) return false;
+    claims.add(id);
+    return true;
+  };
+  const deps = {
+    load,
+    save: async (l) => {
+      store.set(l.issueKey, structuredClone(l));
+      await notifyOverBudget(deps, l); // mirror production save (src/index.js)
+    },
+    listLedgers: async () => [...store.values()].map((l) => structuredClone(l)),
+    claimOverComment,
+    jira: {
+      bulkFetch: async (keys) => keys.map((key) => ({ key, summary: `Judge issue ${key}`, status: 'In Progress' })),
+      canBrowse: async () => perms.canBrowse,
+      canEdit: async () => perms.canEdit,
+      canAdmin: async () => perms.canAdmin,
+      comment: async (issueKey, text) => { comments.push({ issueKey, text }); return true; },
+    },
+    connect: { webTriggerUrl: async (k) => `http://127.0.0.1/${k}`, appId: () => 'judge-local' },
+  };
+  deps.transact = createTransact({ load, save: deps.save });
+
+  const panelCtx = (accountId, payload = {}) => ({
+    payload,
+    context: { principal: { accountId }, extension: { issue: { key: ISSUE } } },
+  });
+  const agentAction = (name, payload) => runAction(name, { issueKey: ISSUE, ...payload }, deps, { principal: { accountId: AGENT } });
+
+  log('Burnrate+ judge path (local, production handlers; KVS + Jira permissions are labelled stand-ins)');
+  log('Forge app for Jira · rovo:mcp bonus only · no Teamwork Graph claim');
+  log(`Sample scenario: ${ISSUE}, $2.00 budget, $2.37 measured spend, +$1.00 requested`);
+  log('');
+
+  // --- 0. A human sets the budget (panel resolver, Edit Issues checked). ---
+  const set = await setBudget(panelCtx(HUMAN, { budgetUsd: 2 }), deps);
+  step('human sets budget', set.ok === true && set.budgetUsd === 2,
+    `panel resolver set ${ISSUE} budget to ${fmtUsd(set.budgetUsd)} (approver ${HUMAN})`);
+
+  // --- 1. Reserve: agent reserves through the rovo:mcp action handler. ----
+  const hold = await agentAction('reserve_budget', { amountUsd: 0.5 });
+  step('reserve', hold.ok === true && Boolean(hold.reservationId),
+    `agent reserved $0.50 via reserve-budget handler (${hold.reservationId}), ${fmtUsd(hold.remainingUsd)} remaining`);
+  const tooMuch = await agentAction('reserve_budget', { amountUsd: 5 });
+  refused('reserve above remainder', tooMuch.ok === false, tooMuch.reason);
+
+  // --- 2. Measure: OTLP cost lands on the ledger, retries dedupe. ---------
+  const otlp = {
+    resourceLogs: [{
+      resource: { attributes: [{ key: 'jira.issue', value: { stringValue: ISSUE } }] },
+      scopeLogs: [{
+        logRecords: [{
+          body: { stringValue: 'claude_code.api_request' },
+          attributes: [
+            { key: 'event.name', value: { stringValue: 'api_request' } },
+            { key: 'cost_usd', value: { doubleValue: 2.37 } },
+            { key: 'request_id', value: { stringValue: 'judge-req-1' } },
+            { key: 'session.id', value: { stringValue: 'judge-session' } },
+            { key: 'model', value: { stringValue: 'claude-haiku-4-5' } },
+            { key: 'input_tokens', value: { intValue: '120000' } },
+            { key: 'output_tokens', value: { intValue: '8000' } },
+          ],
+        }],
+      }],
+    }],
+  };
+  const ingestReq = {
+    method: 'POST',
+    headers: { 'x-burnrate-secret': [SECRET], 'content-type': ['application/json'] },
+    body: JSON.stringify(otlp),
+    userPath: '',
+    queryParameters: {},
+  };
+  const measured = await handleIngest(ingestReq, deps, SECRET);
+  const measuredBody = JSON.parse(measured.body);
+  const afterSpend = summary(await load(ISSUE));
+  step('measure', measured.statusCode === 200 && afterSpend.spentUsd === 2.37 && afterSpend.verdict === 'over',
+    `OTLP ingest landed ${fmtUsd(afterSpend.spentUsd)} spent of ${fmtUsd(afterSpend.budgetUsd)} (verdict ${afterSpend.verdict}, reservation consumed: ${fmtUsd(afterSpend.reservedUsd)} still held)`);
+  const replay = await handleIngest(ingestReq, deps, SECRET);
+  const afterReplay = summary(await load(ISSUE));
+  step('measure retry dedupes', replay.statusCode === 200 && afterReplay.spentUsd === 2.37,
+    `same request_id replayed, spent still ${fmtUsd(afterReplay.spentUsd)} (no double count)`);
+  void measuredBody;
+
+  // --- 3. Hook deny: the real hook process against the fallback endpoint. -
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      const headers = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k] = [].concat(v);
+      const out = await handleMcpRequest(
+        { method: req.method, headers, body: Buffer.concat(chunks).toString('utf8'), userPath: '', queryParameters: {} },
+        deps, SECRET);
+      res.writeHead(out.statusCode, { 'Content-Type': 'application/json' });
+      res.end(out.body || '');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const hookFile = fileURLToPath(new URL('../hooks/burnrate-hook.mjs', import.meta.url));
+  const runHook = () => new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [hookFile], {
+      env: {
+        ...process.env,
+        BURNRATE_MCP_URL: `http://127.0.0.1:${server.address().port}/mcp`,
+        BURNRATE_SECRET: SECRET,
+        BURNRATE_ISSUE: ISSUE,
+      },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('error', reject);
+    p.on('close', () => resolve(out.trim()));
+    p.stdin.end(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash' }));
+  });
+  try {
+    const denyOut = await runHook();
+    const deny = JSON.parse(denyOut || '{}').hookSpecificOutput || {};
+    refused('hook deny', deny.permissionDecision === 'deny',
+      `PreToolUse hook answered permissionDecision: ${deny.permissionDecision} before the agent's next tool call`);
+    if (deny.permissionDecisionReason) log(`         hook said: ${deny.permissionDecisionReason}`);
+
+    // --- 4. Done gate refuses while over budget. ---------------------------
+    const doneOver = await validate({ issue: { key: ISSUE } }, deps);
+    refused('Done gate (over budget)', doneOver.result === false, doneOver.errorMessage);
+
+    // --- 5. Agent asks; agent cannot approve; a human approves. ------------
+    const ask = await agentAction('request_increase', { amountUsd: 1, reason: 'judge path: finish the issue' });
+    step('agent requests increase', ask.ok === true && ask.request?.status === 'pending',
+      `request-increase filed ${ask.request?.id} for +$1.00, pending a human`);
+    const toolNames = TOOLS.map((t) => t.name);
+    refused('no agent approve tool', !toolNames.some((n) => /approve/i.test(n)),
+      `agent tools are exactly [${toolNames.join(', ')}] — approval is not one of them`);
+    perms.canAdmin = false; // the agent account is an editor, not a project admin
+    const selfApprove = await approve(panelCtx(AGENT, { id: ask.request.id }), deps);
+    refused('agent self-approve', selfApprove.ok === false, selfApprove.reason);
+    perms.canAdmin = true;
+    const approved = await approve(panelCtx(HUMAN, { id: ask.request.id }), deps);
+    step('human approve', approved.ok === true && approved.budgetUsd === 3 && approved.selfApproved === false,
+      `human ${HUMAN} approved +${fmtUsd(approved.grantedUsd)} in the panel resolver; budget now ${fmtUsd(approved.budgetUsd)}, spent ${fmtUsd(approved.spentUsd)}`);
+
+    // --- 6. Gates open again: hook allows, reserve fits, Done passes. ------
+    const allowOut = await runHook();
+    step('hook allows after approval', allowOut === '',
+      'hook printed nothing (no deny) — normal permission prompts apply, it never auto-approves');
+    const hold2 = await agentAction('reserve_budget', { amountUsd: 0.5 });
+    step('reserve after approval', hold2.ok === true,
+      `agent reserved $0.50 again (${hold2.reservationId}), ${fmtUsd(hold2.remainingUsd)} remaining`);
+    const doneWithin = await validate({ issue: { key: ISSUE } }, deps);
+    step('Done gate (within budget)', doneWithin.result === true,
+      `workflow validator let Done through at ${fmtUsd(afterReplay.spentUsd)} spent of $3.00`);
+  } finally {
+    server.close();
+  }
+
+  const failed = steps.filter((s) => !s.ok);
+  log('');
+  log(failed.length === 0
+    ? `JUDGE PATH PASS — ${steps.length}/${steps.length} steps: reserve -> measure -> hook deny -> human approve -> Done gate`
+    : `JUDGE PATH FAIL — ${failed.length} step(s) did not hold: ${failed.map((s) => s.label).join(', ')}`);
+  log('Local proof only: KVS/Jira are stand-ins and the $2.37 is the labelled sample sent as OTLP. Live Forge/Jira/rovo:mcp proofs: docs/evidence/.');
+  return { ok: failed.length === 0, steps, comments };
+}
+
+const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (isMain) {
+  runJudge()
+    .then(({ ok }) => { process.exitCode = ok ? 0 : 1; })
+    .catch((e) => {
+      console.error(`JUDGE PATH FAIL — crashed: ${String(e?.stack || e)}`);
+      process.exitCode = 1;
+    });
+}
