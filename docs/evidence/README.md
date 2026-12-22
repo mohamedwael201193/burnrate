@@ -26,6 +26,12 @@ site. The live site is burnrate.atlassian.net; production v2.15.0 was deployed 2
 | [`hook-session.json`](hook-session.json) | Real Claude Code (haiku, high effort) session on BURN-7, budget $0.0012: read a.txt+b.txt, next tool denied by the PreToolUse hook at $0.0014 spent, agent called request_increase (+$0.05, `inc-1`), human approved in the resolver, same session resumed and completed all 8 files | Local harness (production `src/` + hook + OTel + MCP; Jira edges faked) — **not** live Forge |
 | [`../screens/sample-dashboard-desktop.png`](../screens/sample-dashboard-desktop.png), [`../screens/sample-panel-over-desktop.png`](../screens/sample-panel-over-desktop.png), [`../screens/landing-desktop.png`](../screens/landing-desktop.png) (+ mobile/within) | Fresh sample-scenario screens, SAMPLE-labelled ($2.37 of $2.00, +$1.00 pending, cheapest unblock +$0.38) | Local harness / static landing, regenerated 2026-12-22 — **not** live Jira |
 
+## Captured live (burnrate.atlassian.net, 2026-12-22, production install, API/CLI)
+
+| Claim | Artifact | What it shows, exactly |
+| --- | --- | --- |
+| JQL search on the `burnrate` issue property; production install/secret state | [`docs/evidence/PRODUCTION-API-PROOF.md`](PRODUCTION-API-PROOF.md) | 2026-12-22T02:04–02:08Z: `burnrateVerdict = "within"` → BURN-1/2/3, `burnrateSpentUsd > 2` → BURN-1 only, remaining/budget aliases discriminate, counts agree. Production-only installs up-to-date (v2.15.0); both production webtriggers 503 fail-closed (no install secret generated yet, no legacy variable); `rovo:mcp` endpoint 401 without OAuth; pending SAMPLE +$1.00 on BURN-1 has no API approve path and needs project admin + panel click. |
+
 ## Pending live proof (not yet captured — do not cite as live)
 
 | # | Claim to prove | Artifact to add | Status |
@@ -33,9 +39,8 @@ site. The live site is burnrate.atlassian.net; production v2.15.0 was deployed 2
 | 1 | Dashboard rollup across issues/projects on the live site | Dashboard screenshots per [`docs/DASHBOARD-LIVE-PROOF.md`](../DASHBOARD-LIVE-PROOF.md) | Pending live — fresh sample dashboard screens in `docs/screens/` are local-harness |
 | 2 | A human approves (or partially approves) an increase request in the live panel and the budget moves | Before/after panel screenshots with the approval queue entry | Pending — panel set/raise is captured above; the approve-request click is tested locally only. The seeded sample request is unverified, so the approver must be a project admin |
 | 3 | A Claude Code session stopped mid-work by the hook on live Forge | Transcript against production | Pending live — whole-session stop/approve/resume captured locally, see below |
-| 4 | JQL search on the `burnrate` issue property | Query + result screenshot | Pending — no query has run |
-| 5 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.15.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
-| 6 | Demo video uploaded | YouTube link | Pending — the built cut predates the hook/OAuth proofs and must be recut (see [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md)) |
+| 4 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending — production v2.15.0 deployed (reinstall verified on v2.11.0); OAuth proof above is development-suffixed |
+| 5 | Demo video uploaded | YouTube link | Pending — the built cut predates the hook/OAuth proofs and must be recut (see [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md)) |
 
 ## How to add an artifact
 

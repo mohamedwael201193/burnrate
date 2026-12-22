@@ -184,10 +184,10 @@ Local harness, real Claude Code cost, deliberately tiny budget, so the percentag
 | Forge app on burnrate.atlassian.net; on the development install: hook deny (hand-run payload), Done refusal + human raise + pass, `rovo:mcp` OAuth tool calls | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
 | Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in this README: local harness, production code, Jira edges faked, banner says so |
 | Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | Whole-session hook stop: local harness, labelled; live-Forge session run pending |
-| 158/158 tests, CI builds the UI on every push | JQL aliases declared in the manifest, no live query run yet |
+| 158/158 tests, CI builds the UI on every push; JQL aliases verified live in production 2026-12-22 (`burnrateSpentUsd > 2` → BURN-1 only) | An `over`-verdict JQL hit: no production issue is over budget yet, so that result set is correctly empty |
 
 ### Not proven live
-JQL search on the `burnrate` property; dashboard browse-filtering against real Jira answers (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
+Dashboard browse-filtering against real Jira answers (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
 
 ### Not done yet
 Demo video upload; measured-savings study (no savings number is claimed anywhere); Confluence support (blocked upstream, see Limitations).
@@ -228,7 +228,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 | Validator refuses Done while over | `src/resolvers.js` | Live refusal → raise → pass | verified live |
 | Issue property mirrors the summary | `src/index.js` | Mirrored on BURN-1 live | verified live |
 | Dashboard browse-filtering fails closed | `src/resolvers.js` | Stubbed Jira answers | tested locally |
-| JQL on `burnrate` property | `manifest.yml` | Schema-valid module, no query run | not yet verified live |
+| JQL on `burnrate` property | `manifest.yml` | Live queries 2026-12-22: verdict/spent/remaining/budget aliases all discriminate (`docs/evidence/PRODUCTION-API-PROOF.md`) | verified live |
 | No external egress | `manifest.yml` | No `permissions.external` | read from manifest |
 
 </details>
@@ -247,7 +247,7 @@ Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MC
 
 There is no approve tool. A person approves in the issue panel. The webtrigger fallback (`mcp-endpoint`) runs the same logic with underscore names and does not count as the MCP path.
 
-JQL (declared, not yet verified live): `burnrateVerdict = "over"`, `burnrateSpentUsd > 4`, `burnrateRemainingUsd < 0`.
+JQL (verified live in production 2026-12-22): `burnrateVerdict = "over"`, `burnrateSpentUsd > 4`, `burnrateRemainingUsd < 0`.
 
 ## Setup for admins
 
@@ -383,7 +383,7 @@ Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** 
 
 ## Roadmap
 
-Live today: per-issue budgets, MCP reserve/ask, OTel ledger, hook stop, Done gate, cheapest unblock, project cap, sample judge path. Next: live-Forge whole-session proof, JQL verification, measured-savings study, Confluence when the upstream `rovo:mcp` bugs clear.
+Live today: per-issue budgets, MCP reserve/ask, OTel ledger, hook stop, Done gate, cheapest unblock, project cap, sample judge path. Next: live-Forge whole-session proof, measured-savings study, Confluence when the upstream `rovo:mcp` bugs clear.
 
 ## Links
 
