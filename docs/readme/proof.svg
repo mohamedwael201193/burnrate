@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="Live proof: hook deny, Done refusal, MCP OAuth calls, rogue-agent drill 4 of 4 refused, 141 of 141 tests.">
+  <rect width="1200" height="300" rx="16" fill="#151517"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="48" y="56" font-size="15" letter-spacing="3" fill="#A9AAB2">VERIFIED LIVE · BURNRATE.ATLASSIAN.NET · DEC 2026</text>
+    <g font-size="19" fill="#F4F4F5">
+      <text x="48" y="112"><tspan fill="#4FE08B" font-weight="700">✓ Hook deny</tspan> — over-budget tool call blocked before it ran</text>
+      <text x="48" y="152"><tspan fill="#4FE08B" font-weight="700">✓ Done refused</tspan> — validator held the transition, human raise let it pass</text>
+      <text x="48" y="192"><tspan fill="#4FE08B" font-weight="700">✓ rovo:mcp OAuth</tspan> — get-budget, reserve, refused reserve, request, release</text>
+      <text x="48" y="232"><tspan fill="#4FE08B" font-weight="700">✓ Rogue-agent drill</tspan> — 4 of 4 break-out attempts refused, human control passed</text>
+    </g>
+    <g font-family="'JetBrains Mono', ui-monospace, monospace" text-anchor="middle">
+      <rect x="940" y="84" width="212" height="168" rx="12" fill="#1C1C1F" stroke="#F96808" stroke-width="2"/>
+      <text x="1046" y="168" font-size="54" font-weight="800" fill="#F96808">141/141</text>
+      <text x="1046" y="206" font-size="16" fill="#A9AAB2">tests passing</text>
+      <text x="1046" y="230" font-size="14" fill="#A9AAB2">npm test · no account needed</text>
+    </g>
+  </g>
+</svg>
