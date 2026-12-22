@@ -21,7 +21,7 @@ const open = async (store = memory()) => {
 const offer = (mirror, key) => {
   let pressed = null;
   const step = nextStep(mirror.look(key), {
-    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, showRequest: () => { pressed = 'request'; }, dashboard: () => { pressed = 'dashboard'; }, restart: () => { pressed = 'restart'; },
+    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, approve: () => { pressed = 'approve'; }, dashboard: () => { pressed = 'dashboard'; }, restart: () => { pressed = 'restart'; },
   });
   step.fn();
   return { ...step, does: pressed };
@@ -45,7 +45,7 @@ test('mirror story: denied, refused, approved, resumed, Done, by pressing only w
   assert.equal(mirror.look('BURN-1').status, 'In Progress');
   assert.match(mirror.look('BURN-1').refusal.message, /has spent \$2\.37 of its \$2\.00 AI budget\. A human must approve/);
 
-  assert.equal(offer(mirror, 'BURN-1').does, 'request');
+  assert.deepEqual([offer(mirror, 'BURN-1').does, offer(mirror, 'BURN-1').label], ['approve', 'Approve +$1.00']);
   assert.equal((await invoke('approve', { id: (await pending('BURN-1')).id }, 'BURN-1')).ok, true);
 
   assert.equal(offer(mirror, 'BURN-1').does, 'run');
@@ -59,6 +59,16 @@ test('mirror story: denied, refused, approved, resumed, Done, by pressing only w
   assert.equal(await mirror.move('BURN-1', 'Done'), true);
   assert.deepEqual([mirror.look('BURN-1').status, offer(mirror, 'BURN-1').does], ['Done', 'dashboard']);
   assert.deepEqual(mirror.look('BURN-1').comments, [], 'sample money posts no Jira comment');
+
+  // The stage reads its next call, its request and its receipt from the ledger.
+  const half = await open();
+  const first = half.mirror.look('BURN-1');
+  assert.deepEqual([first.nextTool.tool, first.request.amountUsd, first.approval], ['Edit', 1, null]);
+  await half.mirror.runAgent('BURN-1');
+  assert.ok(half.mirror.look('BURN-1').log.every((e) => !Number.isNaN(Date.parse(e.at))));
+  await half.invoke('approve', { id: (await half.pending('BURN-1')).id, amountUsd: 0.5 }, 'BURN-1');
+  const after = half.mirror.look('BURN-1');
+  assert.deepEqual([after.approval.amountUsd, after.request, after.budget.budgetUsd], [0.5, null, 2.5]);
 });
 
 test('mirror: a rejection, a part approval and an unbudgeted ticket all have a way on', async () => {
@@ -66,19 +76,19 @@ test('mirror: a rejection, a part approval and an unbudgeted ticket all have a w
   await mirror.runAgent('BURN-1');
   await mirror.move('BURN-1', 'Done');
   await invoke('reject', { id: (await pending('BURN-1')).id }, 'BURN-1');
-  assert.equal(offer(mirror, 'BURN-1').label, 'Let the agent ask');
+  assert.equal(offer(mirror, 'BURN-1').label, 'Let it ask');
   await mirror.runAgent('BURN-1');
   // The cheapest unblock leaves one cent: one call lands, the next is denied, and the agent asks again.
   await invoke('approve', { id: (await pending('BURN-1')).id, amountUsd: 0.38 }, 'BURN-1');
   assert.equal(offer(mirror, 'BURN-1').does, 'run');
   await mirror.runAgent('BURN-1');
   const x = mirror.look('BURN-1');
-  assert.deepEqual([x.budget.verdict, x.budget.pendingIncreases, x.finished, offer(mirror, 'BURN-1').does], ['over', 1, false, 'request']);
+  assert.deepEqual([x.budget.verdict, x.budget.pendingIncreases, x.finished, offer(mirror, 'BURN-1').does], ['over', 1, false, 'approve']);
 
   assert.equal(offer(mirror, 'BURN-4').does, 'run');
   await mirror.runAgent('BURN-4');
   assert.match(mirror.look('BURN-4').log[0].text, /has no AI budget set/);
-  assert.equal(offer(mirror, 'BURN-4').does, 'request');
+  assert.equal(offer(mirror, 'BURN-4').does, 'approve');
 });
 
 test('mirror: dashboard and Setup run the same resolvers; state survives a reload and a reset', async () => {
@@ -110,8 +120,10 @@ test('mirror: the browser hash equals node:crypto at every block edge', () => {
 
 test('mirror is labelled on the page and in the frames, and stays out of the production build', () => {
   const page = read('static/mirror/src/Shell.jsx');
-  assert.match(page, /<b>Not live Jira\.<\/b>/);
+  assert.match(page, /SAMPLE data, not live Jira/);
   assert.match(page, /scripted agent, real hook/);
+  assert.match(read('static/mirror/src/Proof.jsx'), /scripted agent, real hook/);
+  assert.match(read('static/mirror/src/Proof.jsx'), />SAMPLE</, 'the receipt says it is sample money');
   assert.match(read('static/shared/lib.jsx'), /__SHIM__ === 'mirror' \? 'Demo mirror'/);
   const install = /https:\/\/developer\.atlassian\.com\/console\/install\/[^\s")']+/;
   assert.equal(page.match(install)[0], read('README.md').match(install)[0]);
@@ -125,7 +137,7 @@ test('mirror story: clicks out of order still get a true sentence', async () => 
   await early.invoke('approve', { id: (await early.pending('BURN-1')).id }, 'BURN-1');
   assert.match(offer(early.mirror, 'BURN-1').p, /To see the stop, press Start over/);
   await early.mirror.move('BURN-1', 'Done');
-  assert.match(offer(early.mirror, 'BURN-1').h, /nothing was stopped/);
+  assert.match(offer(early.mirror, 'BURN-1').p, /nothing was stopped/);
   assert.equal(offer(early.mirror, 'BURN-1').does, 'restart');
 
   // The cheapest approval runs out again at once: the page must not claim a second refused Done.
@@ -135,11 +147,11 @@ test('mirror story: clicks out of order still get a true sentence', async () => 
   await cheap.invoke('approve', { id: (await cheap.pending('BURN-1')).id, amountUsd: 0.38 }, 'BURN-1');
   for (let i = 0; i < 4 && cheap.mirror.look('BURN-1').budget.verdict !== 'over'; i += 1) await cheap.mirror.runAgent('BURN-1');
   while (!cheap.mirror.look('BURN-1').budget.pendingIncreases) await cheap.mirror.runAgent('BURN-1');
-  assert.match(offer(cheap.mirror, 'BURN-1').h, /stopped again/);
+  assert.match(offer(cheap.mirror, 'BURN-1').h, /Stopped again/);
 
   // A $0 limit is a rule, not an overspend.
   const zero = await open();
   assert.equal((await zero.invoke('setBudget', { budgetUsd: 0 }, 'BURN-4')).ok, true);
-  assert.match(offer(zero.mirror, 'BURN-4').h, /limit is \$0\.00/);
+  assert.match(offer(zero.mirror, 'BURN-4').p, /limit is \$0\.00/);
   assert.match(zero.mirror.look('BURN-4').comments.at(-1)?.text || '', /AI budget on BURN-4 is \$0\.00, so an agent may not spend on it/);
 });

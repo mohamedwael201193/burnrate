@@ -39,7 +39,7 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
 
 | Where | Do | See |
 |---|---|---|
-| Browser, no account | [Play the demo mirror](https://burnrate-mirror.vercel.app) and follow the yellow button | The tool call denied, Done refused, your approval, then Done |
+| Browser, no account | [Play the demo mirror](https://burnrate-mirror.vercel.app); the stop plays by itself, then press the black key | The tool call denied, Done refused, your approval, then Done |
 | Terminal, no Atlassian account | `npm run judge` | The run below, exit non-zero if any gate does not hold |
 | Jira, as project admin | Open an untouched issue → Burnrate panel → **Load sample** (the three checks run themselves) → **Approve +$1.00** → **Clear sample** | $2.37 of $2.00 refused three times, then allowed |
 

@@ -37,7 +37,7 @@ site. The live site is burnrate.atlassian.net; production v2.19.0 was deployed 2
 
 | Artifact | What it is | What it does not prove |
 | --- | --- | --- |
-| [burnrate-mirror.vercel.app](https://burnrate-mirror.vercel.app) | The panel, the dashboard, the resolvers, the ledger, the validator, the ingest and the hook rule from this repo, running in the browser. The tickets, the one person and the agent are scripted; prices are sample data. `node scripts/mirror-check.mjs` plays it at three sizes and `test/mirror.test.js` checks its backend | Nothing about Forge, Jira, OAuth or real Claude Code cost |
+| [burnrate-mirror.vercel.app](https://burnrate-mirror.vercel.app) | The panel, the dashboard, the resolvers, the ledger, the validator, the ingest and the hook rule from this repo, running in the browser. The tickets, the one person and the agent are scripted; prices are sample data. `node scripts/mirror-check.mjs` plays it at four sizes and `test/mirror.test.js` checks its backend | Nothing about Forge, Jira, OAuth or real Claude Code cost |
 
 ## Pending live proof (not yet captured — do not cite as live)
 

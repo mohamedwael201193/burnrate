@@ -106,7 +106,7 @@ export function createMirror(storage) {
 
   // ---- the agent: a fixed list of calls, each put to the real hook ----
   const agentOf = (k) => (state.agent[k] ||= { next: 0, calls: 0, log: [] });
-  const say = (k, entry) => { agentOf(k).log = [...agentOf(k).log, entry].slice(-40); changed(); };
+  const say = (k, entry) => { agentOf(k).log = [...agentOf(k).log, { ...entry, at: new Date().toISOString() }].slice(-40); changed(); };
   async function call(issueKey, step) {
     const a = agentOf(issueKey);
     const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: step.tool }, env: { BURNRATE_MCP_URL: HOST, BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: issueKey }, fetchImpl });
@@ -180,6 +180,9 @@ export function createMirror(storage) {
         requests: (l.events || []).filter((e) => e.kind === 'spend').length,
         approvedUsd: (l.events || []).filter((e) => e.kind === 'approve').reduce((n, e) => n + (e.amountUsd || 0), 0),
         finished: a.next >= toolsFor(issueKey).length,
+        nextTool: toolsFor(issueKey)[a.next] || null,
+        request: copy((l.increaseRequests || []).find((r) => r.status === 'pending') || null),
+        approval: copy((l.events || []).filter((e) => e.kind === 'approve').sort((p, q) => (p.at < q.at ? -1 : 1)).at(-1) || null),
       };
     },
     issues: () => Object.entries(state.issues).map(([key, i]) => ({ key, summary: i.summary, status: i.status })),

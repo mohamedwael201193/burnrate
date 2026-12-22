@@ -4,7 +4,7 @@
 
 | You have | Do this | You see |
 |---|---|---|
-| A browser | [Play the demo mirror](https://burnrate-mirror.vercel.app) and follow the yellow button | The agent denied, Done refused, your approval, then Done. The app's own screens and rules on sample data, not live Jira. The sample starts at $2.37 of $2.00 everywhere; here the agent works on after your approval, so the ticket closes at $2.48 of $3.00 |
+| A browser | [Play the demo mirror](https://burnrate-mirror.vercel.app); the stop plays by itself, then press the black key | The agent denied, Done refused, your approval, then Done. The app's own screens and rules on sample data, not live Jira. The sample starts at $2.37 of $2.00 everywhere; here the agent works on after your approval, so the ticket closes at $2.48 of $3.00 |
 | A terminal | `npm run judge`, no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
 | A Jira site where you are project admin | Install with the link below, open an untouched issue, click **Load sample** in the Burnrate panel | $2.37 of $2.00 refused three times, then allowed after you approve |
 
