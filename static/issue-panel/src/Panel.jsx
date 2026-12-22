@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, MoneyField, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, StopBanner, TryChecks,
-  eventAmount, gateLastText, gateText, pctText, slipRows, sourceTag, usd, when,
+  Ask, BurnCurve, Chip, ConnectBlocks, Display, EventMeta, Glyph, KIND, KIND_GLYPH, Lamps, Logo, Meter, MoneyField, Printer, Reading, SampleBadge, ShimBanner, StopBanner, TryChecks,
+  eventAmount, gateLastText, gateText, receipt, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
 
 const SHORT = 5;
@@ -15,7 +15,7 @@ export default function Panel() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [refused, setRefused] = useState(null);
-  const [slip, setSlip] = useState(null);
+  const [printed, setPrinted] = useState(null); // resolver answer of the last approval
   const [budget, setBudget] = useState('');
   const edited = useRef(false);
 
@@ -52,7 +52,7 @@ export default function Panel() {
       } else if (kind === 'reject') {
         setMsg({ text: `Rejected the +${usd(r.amountUsd)} request. The budget stays ${usd(out.budgetUsd)}.` });
       } else {
-        setSlip(out);
+        setPrinted(out);
         setMsg({ text: approvedText(r, before, out) });
       }
       await load();
@@ -67,7 +67,7 @@ export default function Panel() {
   const sample = async (name) => {
     setBusy(true);
     setMsg(null);
-    setSlip(null);
+    setPrinted(null);
     setRefused(null);
     try {
       const out = await invoke(name, { issueKeys: [l.issueKey] });
@@ -95,7 +95,7 @@ export default function Panel() {
     }
     setBusy(true);
     setMsg(null);
-    setSlip(null);
+    setPrinted(null);
     try {
       const out = await invoke('setBudget', { budgetUsd: v });
       if (out?.ok === false) {
@@ -113,12 +113,12 @@ export default function Panel() {
 
   if (err && !l) {
     return (
-      <div className="card">
+      <div className="panel">
         <ShimBanner />
-        <Stage>
-          <div role="alert"><p className="b err">Burnrate could not load</p><p className="note">{err}</p></div>
-          <p><button type="button" className="btn" onClick={load}>Retry</button></p>
-        </Stage>
+        <Display>
+          <div role="alert"><p className="dp-big none">Burnrate could not load</p><p className="muted">{err}</p></div>
+          <p><button type="button" className="btn primary" onClick={load}>Retry</button></p>
+        </Display>
       </div>
     );
   }
@@ -132,40 +132,36 @@ export default function Panel() {
   const open = l.openReservations || [];
   const untouched = l.verdict === 'unconfigured' && !pending.length && !open.length;
 
+  const tag = sourceTag(at, !!err);
+
   return (
-    <div className="card">
+    <div className="panel">
       <ShimBanner />
-      <header className="head">
-        <h2>AI budget</h2>
-        <SampleBadge x={l} />
-        <Chip verdict={l.verdict} />
-      </header>
       {err && <p className="err" role="alert">Burnrate could not refresh: {err} <button type="button" className="link" onClick={load}>Retry</button></p>}
 
-      <Stage tag={sourceTag(at, !!err)} beam={l.verdict === 'over'} aria-label="Budget fuse">
-        <div className="figure">
-          {l.budgetUsd > 0
-            ? <p className={`big num ${l.verdict}`}>{pctText(l)}</p>
-            : <p className="big none">No budget to spend from</p>}
-          <p className="muted of"><Num value={l.spentUsd} fmt={usd} /> of <Num value={l.budgetUsd} fmt={usd} /></p>
+      <Display aria-label="Budget meter">
+        <div className="dp-top">
+          <Logo size={26} />
+          <span className="dp-key">{l.issueKey}</span>
+          <SampleBadge x={l} />
+          <Chip verdict={l.verdict} />
         </div>
-        <div>
-          <Ruler short />
-          <Fuse {...l} size="lg" />
-        </div>
-        <p className="consequence" role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}</p>
-        <StopBanner x={l} usd={usd} when={when} />
-        {gateLastText(l) && <p className="muted">{gateLastText(l)}</p>}
+        <Reading x={l} usd={usd} />
+        <Lamps x={l} usd={usd} />
+        <p className="dp-foot">
+          <span role={l.verdict === 'over' ? 'alert' : undefined}>{gateText(l)}{gateLastText(l) ? ` ${gateLastText(l)}` : ''}</span>
+          <span className={`tag ${tag.kind}`}>{tag.text}</span>
+        </p>
+      </Display>
 
-        {slip ? (
-          <div className="receipt">
-            <Slip key={slip.approved?.id} title="Increase approved" rows={slipRows(slip)} partial={slip.partial} />
-            <div className="slip-foot">
-              <button type="button" className="link" onClick={() => setSlip(null)}>Dismiss receipt</button>
-            </div>
-          </div>
-        ) : ask && (
-          <Dock
+      <StopBanner x={l} usd={usd} when={when} />
+
+      {printed ? (
+        <section className="card printing"><Printer key={printed.approved?.id || printed.updatedAt} {...receipt(printed)} onDismiss={() => setPrinted(null)} /></section>
+      ) : ask && (
+        <section className="card">
+          <h3>The agent asks, you decide</h3>
+          <Ask
             key={ask.id}
             request={ask}
             unblock={l.cheapestUnblock}
@@ -178,70 +174,59 @@ export default function Panel() {
             onReject={() => decide('reject', ask)}
             more={pending.length > 1 && <p className="muted">{pending.length - 1} more waiting after this one.</p>}
           />
-        )}
-        {untouched && (
-          <div className="dock">
-            <p className="muted">See it work first: {usd(2.37)} spent of a {usd(2)} budget, and an agent asking for +{usd(1)}. Labelled SAMPLE, no Jira comment, removed in one click. Needs project admin.</p>
-            <div className="dock-actions">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => sample('seedSampleData')}>Load sample</button>
-            </div>
-          </div>
-        )}
-      </Stage>
+        </section>
+      )}
+      {msg && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
 
-      {msg && <p className={`msg${msg.bad ? ' err' : ''}`} role="status">{msg.text}</p>}
-
-      {l.sampleSeeded && (
-        <section>
-          <h3>Try the gates</h3>
-          <TryChecks issueKey={l.issueKey} budgetUsd={l.budgetUsd} spentUsd={l.spentUsd} />
-          <p><button type="button" className="link" disabled={busy} onClick={() => sample('clearSampleData')}>Clear sample</button></p>
+      {untouched && (
+        <section className="card">
+          <h3>See it stop an agent first</h3>
+          <p className="muted">{usd(2.37)} spent of a {usd(2)} budget, and an agent asking for +{usd(1)}. Labelled SAMPLE, no Jira comment, removed in one click. Needs project admin.</p>
+          <p><button type="button" className="btn primary" disabled={busy} onClick={() => sample('seedSampleData')}>Load sample</button></p>
         </section>
       )}
 
-      <div className="money">
-        <dl className="num">
-          <div><dt>Remaining</dt><dd className={l.remainingUsd < 0 ? 'err' : ''}><Num value={l.remainingUsd} fmt={usd} /></dd></div>
-          {l.reservedUsd > 0 && <div><dt>Reserved</dt><dd><Num value={l.reservedUsd} fmt={usd} /></dd></div>}
-        </dl>
+      {l.sampleSeeded && (
+        <section className="card">
+          <div className="card-h"><h3>Try the gates</h3><button type="button" className="link" disabled={busy} onClick={() => sample('clearSampleData')}>Clear sample</button></div>
+          <TryChecks issueKey={l.issueKey} budgetUsd={l.budgetUsd} spentUsd={l.spentUsd} />
+        </section>
+      )}
+
+      <section className="card">
+        <h3>Set the limit</h3>
+        <MoneyField
+          value={budget}
+          onChange={(v) => { edited.current = true; setBudget(v); }}
+          onSubmit={saveBudget}
+          disabled={busy}
+          ariaLabel="Budget in USD"
+          placeholder="Budget for this ticket"
+          presets={[1, 2, 5, 10, 25]}
+          spentUsd={l.spentUsd}
+          preview={Number(budget) > 0 ? (
+            Number(budget) > l.spentUsd
+              ? <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))}, <b>{usd(Number(budget) - l.spentUsd)} left</b>.</>
+              : <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))}: <b>still over the limit</b>.</>
+          ) : null}
+        />
+        <p><button type="button" className="btn primary" disabled={busy} onClick={saveBudget}>Set budget</button></p>
         {open.length > 1 && (
           <ul className="holds" aria-label="Open reservations">
             {open.map((r) => <li key={r.id}><span>Held reservation</span><span className="num">{usd(r.remainingUsd)} held</span></li>)}
           </ul>
         )}
-      </div>
-
-      <section>
-        <h3>Set budget</h3>
-        <div className="set-budget">
-          <MoneyField
-            value={budget}
-            onChange={(v) => { edited.current = true; setBudget(v); }}
-            onSubmit={saveBudget}
-            disabled={busy}
-            ariaLabel="Budget in USD"
-            placeholder="Budget for this ticket"
-            presets={[1, 2, 5, 10, 25]}
-            meter={Number(budget) > 0 ? l.spentUsd / Number(budget) : null}
-            preview={Number(budget) > 0 ? (
-              Number(budget) >= l.spentUsd
-                ? <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))} — <b>{usd(Number(budget) - l.spentUsd)} left</b>, the Done gate opens.</>
-                : <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))} — still over, <b>Done stays shut</b>.</>
-            ) : null}
-          />
-          <button type="button" className="btn primary" disabled={busy} onClick={saveBudget}>
-            <span className="gate-ico" aria-hidden="true" />Set budget
-          </button>
-        </div>
       </section>
 
-      {hasSpend && (
-        <Fold title="Spend over time">
-          <BurnCurve events={l.events} budgetUsd={l.budgetUsd} totalSpentUsd={l.spentUsd} height={150} hideEnd />
-        </Fold>
-      )}
-      <Fold title="Recent activity"><Recent events={events} /></Fold>
-      <Fold title="Connect Claude Code" open={noSignal && !untouched}><ConnectBlocks issueKey={l.issueKey} info={info} /></Fold>
+      <div className="card folds">
+        {hasSpend && (
+          <Fold title="Spend over time">
+            <BurnCurve events={l.events} budgetUsd={l.budgetUsd} totalSpentUsd={l.spentUsd} height={170} hideEnd />
+          </Fold>
+        )}
+        <Fold title="Recent activity"><Recent events={events} /></Fold>
+        <Fold title="Connect Claude Code" open={noSignal && !untouched}><ConnectBlocks issueKey={l.issueKey} info={info} /></Fold>
+      </div>
     </div>
   );
 }
@@ -278,7 +263,7 @@ function Recent({ events }) {
       <ul className="ev">
         {shown.map((e, i) => (
           <li key={`${e.at}-${e.requestId || e.id || i}`}>
-            <Glyph name={KIND_GLYPH[e.kind]} size={16} />
+            <Glyph name={KIND_GLYPH[e.kind]} size={18} />
             <div>
               <p className="ev-top"><b>{KIND[e.kind] || e.kind}</b> <span className="muted num">{when(e.at)}</span></p>
               <p className="meta"><EventMeta e={e} /></p>
@@ -294,16 +279,16 @@ function Recent({ events }) {
   );
 }
 
+// Same shape as the loaded panel: an unlit meter, no digits, no spinner.
 function Loading() {
   return (
-    <div className="card" aria-busy="true" aria-label="Loading budget">
+    <div className="panel" aria-busy="true" aria-label="Loading budget">
       <ShimBanner />
-      <header className="head"><h2>AI budget</h2></header>
-      <Stage>
-        <div className="figure" style={{ minHeight: 53 }} />
-        <div><Ruler short /><Fuse loading size="lg" /></div>
-        <p className="consequence muted">Loading the ledger</p>
-      </Stage>
+      <Display>
+        <div className="dp-top"><Logo size={26} /><span className="dp-key">AI budget</span></div>
+        <div className="dp-read"><p className="dp-big none">Reading the meter</p></div>
+        <div className="dp-meter"><Meter loading size="lg" /></div>
+      </Display>
     </div>
   );
 }

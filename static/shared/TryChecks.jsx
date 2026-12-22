@@ -44,15 +44,15 @@ export default function TryChecks({ issueKey, budgetUsd, spentUsd }) {
     <div className="try">
       <div className="try-row">
         {CHECKS.map(([kind, label, , hint]) => (
-          <button key={kind} type="button" className={`btn gate-btn${busy === kind ? ' checking' : ''}`} disabled={!!busy} onClick={() => run(kind)}>
-            <span className="gate-ico" aria-hidden="true" />
-            <span>{busy === kind ? 'Checking the gate…' : label}<small>{hint}</small></span>
+          <button key={kind} type="button" className={`btn try-key${busy === kind ? ' busy' : ''}`} disabled={!!busy} onClick={() => run(kind)}>
+            <span>{busy === kind ? 'Checking' : label}</span>
+            <small>{hint}</small>
           </button>
         ))}
       </div>
-      <div role="status">
+      <div className="try-out" role="status">
         {CHECKS.filter(([kind]) => answers[kind]).map(([kind, , name]) => (
-          <p key={kind} className={`try-answer${answers[kind].refused ? ' refused' : ''}`}>
+          <p key={kind} className={`ans${answers[kind].refused ? ' no' : ''}`}>
             <b className={answers[kind].refused ? 'err' : 'ok'}>{name}: {answers[kind].refused ? (kind === 'hook' ? 'denied' : 'refused') : 'allowed'}.</b> {answers[kind].reason}
           </p>
         ))}

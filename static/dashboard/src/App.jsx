@@ -1,19 +1,21 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { ConnectBlocks, CopyBlock, Fuse, Glyph, IS_SHIM, Logo, Ruler, ShimBanner, Stage, clock, when } from '../../shared/lib.jsx';
+import { ConnectBlocks, CopyBlock, Display, Glyph, IS_SHIM, Logo, Meter, ShimBanner, clock, when } from '../../shared/lib.jsx';
+import { useMedia } from '../../shared/motion.jsx';
 import Overview from './Overview.jsx';
 import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
 import { Caps } from './Insights.jsx';
 import { SampleControls } from './Sample.jsx';
 
-const TABS = ['Overview', 'Issues', 'Activity', 'Setup'];
+const TABS = [['Overview', 'overview'], ['Issues', 'issues'], ['Activity', 'activity'], ['Setup', 'setup']];
 const [OVERVIEW, ISSUES, ACTIVITY, SETUP] = TABS.map((_, i) => i);
 
 export default function App() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [tab, setTab] = useState(OVERVIEW);
+  const [seen, setSeen] = useState([OVERVIEW]); // a visited tab stays mounted, so going back is instant
   const [at, setAt] = useState(null);
   const [selected, setSelected] = useState(null); // issue open on the Issues tab, kept across refreshes
 
@@ -37,78 +39,70 @@ export default function App() {
 
   const go = (i) => {
     setTab(i);
+    setSeen((s) => (s.includes(i) ? s : [...s, i]));
     window.scrollTo(0, 0);
   };
-  // A wall lane lands on that issue in Issues, not out in Jira.
   const goIssues = (key) => {
     if (key) setSelected(key);
     go(ISSUES);
   };
-  const common = { d, at, stale: !!err };
+  const waitingCount = (d?.ledgers || []).reduce((n, x) => n + (x.pendingIncreases || 0), 0);
+  const view = (i) => {
+    if (i === OVERVIEW) return <Overview d={d} goSetup={() => go(SETUP)} goIssues={goIssues} refresh={load} />;
+    if (i === ISSUES) return <Issues d={d} selected={selected} select={setSelected} refresh={load} />;
+    if (i === ACTIVITY) return <Activity d={d} />;
+    return <Setup d={d} refresh={load} />;
+  };
 
   return (
-    <>
-      <header className="top">
-        <div className="top-in">
-          <div className="brand"><Logo size={28} /><span>Burnrate+</span></div>
-          <Tabs tab={tab} go={go} />
-          <Status err={err} hasData={!!d} at={at} />
-        </div>
+    <div className="shell">
+      <header className="rail">
+        <div className="brand"><Logo size={32} /><span>Burnrate+</span></div>
+        <Tabs tab={tab} go={go} waiting={waitingCount} />
+        <Status err={err} hasData={!!d} at={at} />
       </header>
       <main className="main">
         <ShimBanner />
         {err && d && (
-          <p className="failed" role="alert">Burnrate could not refresh: {err} <button type="button" className="link" onClick={load}>Retry</button></p>
+          <p className="strip bad" role="alert"><span>Burnrate could not refresh: {err}</span><button type="button" className="link" onClick={load}>Retry</button></p>
         )}
         {err && !d && (
-          <Stage>
-            <div role="alert"><h1>Burnrate could not load</h1><p className="muted">{err}</p></div>
+          <Display>
+            <div role="alert"><p className="dp-big none">Burnrate could not load</p><p className="muted">{err}</p></div>
             <p><button className="btn primary" type="button" onClick={load}>Retry</button></p>
-          </Stage>
+          </Display>
         )}
         {!d && !err && <Skeleton />}
-        <div className="view" role="tabpanel" id="pn" aria-labelledby={`t${tab}`} key={tab} hidden={!d}>
-          {d && tab === OVERVIEW && <Overview {...common} goSetup={() => go(SETUP)} goIssues={goIssues} refresh={load} />}
-          {d && tab === ISSUES && <Issues {...common} selected={selected} select={setSelected} refresh={load} />}
-          {d && tab === ACTIVITY && <Activity {...common} />}
-          {d && tab === SETUP && <Setup d={d} refresh={load} />}
-        </div>
+        {d && TABS.map(([name], i) => seen.includes(i) && (
+          <div key={name} className="view" role="tabpanel" id={`p${i}`} aria-labelledby={`t${i}`} hidden={tab !== i}>{view(i)}</div>
+        ))}
       </main>
-    </>
+    </div>
   );
 }
 
-// Text tabs with one ember line that slides under the active one.
-function Tabs({ tab, go }) {
-  const list = useRef(null);
-  const ink = useRef(null);
-  useLayoutEffect(() => {
-    const place = () => {
-      const b = list.current?.querySelectorAll('[role="tab"]')[tab];
-      if (b && ink.current) ink.current.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [tab]);
+// One tab list. Down the rail on a wide frame, along the top on a narrow one.
+function Tabs({ tab, go, waiting }) {
+  const wide = useMedia('(min-width: 1000px)');
   const onKey = (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     let next = step ? (tab + step + TABS.length) % TABS.length : null;
     if (e.key === 'Home') next = 0;
     if (e.key === 'End') next = TABS.length - 1;
     if (next == null) return;
     e.preventDefault();
     go(next);
-    list.current?.querySelectorAll('[role="tab"]')[next]?.focus();
+    document.getElementById(`t${next}`)?.focus();
   };
   return (
-    <div className="nav" role="tablist" aria-label="Burnrate views" ref={list} onKeyDown={onKey}>
-      {TABS.map((name, i) => (
-        <button key={name} type="button" role="tab" id={`t${i}`} aria-selected={tab === i} aria-controls="pn" tabIndex={tab === i ? 0 : -1} onClick={() => go(i)}>
-          {name}
+    <div className="nav" role="tablist" aria-label="Burnrate views" aria-orientation={wide ? 'vertical' : 'horizontal'} onKeyDown={onKey} style={{ '--tab': tab }}>
+      <span className="nav-ink" aria-hidden="true" />
+      {TABS.map(([name, icon], i) => (
+        <button key={name} type="button" role="tab" id={`t${i}`} aria-label={name} aria-selected={tab === i} aria-controls={`p${i}`} tabIndex={tab === i ? 0 : -1} onClick={() => go(i)}>
+          <Glyph name={icon} size={20} /><span>{name}</span>
+          {i === ISSUES && waiting > 0 && <i className="nav-n num" title={`${waiting} waiting for a person`}>{waiting}</i>}
         </button>
       ))}
-      <span className="ink" ref={ink} aria-hidden="true" />
     </div>
   );
 }
@@ -117,8 +111,8 @@ function Tabs({ tab, go }) {
 function Status({ err, hasData, at }) {
   let text = 'Connecting';
   if (err) text = hasData ? 'Showing last data' : 'Backend error';
-  else if (at) text = `${IS_SHIM ? 'Updated' : 'Live · updated'} ${clock(at)}`;
-  return <div className={`status num${err ? ' err' : ''}`} title={at ? when(at) : undefined}>{text}</div>;
+  else if (at) text = `${IS_SHIM ? 'Updated' : 'Live, updated'} ${clock(at)}`;
+  return <p className={`status num${err ? ' bad' : at ? ' on' : ''}`} title={at ? when(at) : undefined}>{text}</p>;
 }
 
 function Setup({ d, refresh }) {
@@ -128,38 +122,32 @@ function Setup({ d, refresh }) {
   return (
     <>
       <header className="page-head">
-        <h1>Connect Claude Code</h1>
+        <h1>Put this site on the meter</h1>
         <p>
-          Judge path, no terminal admin work: generate the install secret here, connect Claude Code (telemetry, MCP and the
-          PreToolUse hook), or seed the labelled sample in one click first: the checks refuse, a person approves, they pass. Set the issue key per
-          terminal session (<span className="mono">burnrate.issue</span>) and every real API request lands on that ticket as spend.
+          Five steps, no terminal admin work. Want to see it stop an agent first? Jump to step 3 and load the labelled sample.
         </p>
       </header>
-      <div className="setup">
-        <ol className="path">
-          <Step n="1" title="Install secret" done={Boolean(d.secret?.configured)}>
-            <SecretControls d={d} refresh={refresh} />
-          </Step>
-          <Step n="2" title="Connect Claude Code + hook">
-            <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
-          </Step>
-          <Step n="3" title="Try the labelled sample" done={Boolean(d.sample?.seededIssueKeys?.length)}>
-            <SampleControls d={d} refresh={refresh} />
-          </Step>
-          <Step n="4" title="First spend seen" done={spent}>
-            <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
-          </Step>
-          <Step n="5" title="Gate attached" done={gate}>
-            <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once. An admin attaches the Burnrate validator to the Done transition in workflow settings.'}</p>
-          </Step>
-        </ol>
-        <IsoGate />
-      </div>
+      <ol className="path">
+        <Step n="1" title="Install secret" done={Boolean(d.secret?.configured)}>
+          <SecretControls d={d} refresh={refresh} />
+        </Step>
+        <Step n="2" title="Connect Claude Code + hook">
+          <ConnectBlocks issueKey="PROJ-123" info={d.connect} />
+        </Step>
+        <Step n="3" title="Try the labelled sample" done={Boolean(d.sample?.seededIssueKeys?.length)}>
+          <SampleControls d={d} refresh={refresh} />
+        </Step>
+        <Step n="4" title="First spend seen" done={spent}>
+          <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
+        </Step>
+        <Step n="5" title="Gate attached" done={gate}>
+          <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once. An admin attaches the Burnrate validator to the Done transition in workflow settings.'}</p>
+        </Step>
+      </ol>
       <Caps d={d} refresh={refresh} />
     </>
   );
 }
-
 
 // Per-install secret, generated in-app. Plaintext lives only in KVS secret
 // storage (encrypted at rest); webtriggers check its hash. Reveal/rotate are
@@ -187,7 +175,7 @@ function SecretControls({ d, refresh }) {
   };
   const st = status || {};
   return (
-    <div>
+    <div className="stackish">
       <p className="muted">
         {st.inAppConfigured
           ? `An in-app secret is configured${st.rotatedAt ? ` (rotated ${when(st.rotatedAt)})` : ''}. Reveal it to paste into Claude Code, or rotate to revoke the old value everywhere.`
@@ -197,22 +185,22 @@ function SecretControls({ d, refresh }) {
         {st.envConfigured && st.inAppConfigured ? ' The legacy BURNRATE_SECRET variable is also still accepted; delete it to fully rotate.' : ''}
         {!st.isAdmin && ' Reveal and rotate need a site admin.'}
       </p>
-      <p>
+      <p className="keys">
         {!st.inAppConfigured && (
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => run('generate', () => invoke('rotateInstallSecret'))}>
-            {busy === 'generate' ? 'Generating…' : 'Generate install secret'}
+            {busy === 'generate' ? 'Generating' : 'Generate install secret'}
           </button>
-        )}{' '}
+        )}
         {st.inAppConfigured && !value && (
           <button type="button" className="btn" disabled={!!busy} onClick={() => run('reveal', () => invoke('revealInstallSecret'))}>
-            {busy === 'reveal' ? 'Revealing…' : 'Reveal secret'}
+            {busy === 'reveal' ? 'Revealing' : 'Reveal secret'}
           </button>
-        )}{' '}
+        )}
         {st.inAppConfigured && (
           <button type="button" className="btn" disabled={!!busy} onClick={() => run('rotate', () => invoke('rotateInstallSecret'))}>
-            {busy === 'rotate' ? 'Rotating…' : 'Rotate secret'}
+            {busy === 'rotate' ? 'Rotating' : 'Rotate secret'}
           </button>
-        )}{' '}
+        )}
         {value && (
           <button type="button" className="btn" onClick={() => setValue(null)}>Hide secret</button>
         )}
@@ -226,8 +214,8 @@ function SecretControls({ d, refresh }) {
 function Step({ n, title, done, children }) {
   return (
     <li className={done ? 'done' : ''}>
-      <span className="path-n">{done ? <Glyph name="check" size={16} /> : n}</span>
-      <div>
+      <span className="path-n">{done ? <Glyph name="check" size={18} /> : n}</span>
+      <div className="card">
         <h2>{title}{done && <span className="sr">, done</span>}</h2>
         {children}
       </div>
@@ -235,36 +223,15 @@ function Step({ n, title, done, children }) {
   );
 }
 
-// Decorative isometric gate. Never placed next to a flat fuse.
-function IsoGate() {
-  return (
-    <svg className="iso" viewBox="0 0 240 200" aria-hidden="true">
-      <path className="iso-slab" d="M20 140 120 190 220 140 120 90z" />
-      <path className="iso-side" d="M20 140v10l100 50 100-50v-10l-100 50z" />
-      <path className="iso-fuse" d="M45 152 118 116" />
-      <path className="iso-post" d="M100 108V48l8-4v60zM164 140V80l8-4v60zM100 48l64 32M108 44l64 32" />
-      <path className="iso-bar" d="M116 58v58M132 66v58M148 74v58M108 76l56 28M108 98l56 28" />
-      <circle className="iso-glow" cx="118" cy="116" r="14" />
-      <circle className="iso-ember" cx="118" cy="116" r="6" />
-    </svg>
-  );
-}
-
-// Same geometry as Overview: a stage at final height with hollow fuses. No digits.
+// Same geometry as Overview: a dark display with an unlit meter. No digits.
 function Skeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading budgets">
-      <Stage className="overview">
-        <header className="stage-head"><h1>Loading budgets</h1></header>
-        <div className="wall">
-          <div className="lane ruler-lane"><span /><Ruler /><span /></div>
-          <ul>
-            {['focal', 'row', 'row'].map((s, i) => (
-              <li key={i} className={`lane${i ? '' : ' focal'}`}><span /><span className="lane-field"><Fuse loading size={s} /></span><span /></li>
-            ))}
-          </ul>
-        </div>
-      </Stage>
+    <div className="view" aria-busy="true" aria-label="Loading budgets">
+      <header className="page-head"><h1>Reading the meters</h1><p>Loading every budget you can browse.</p></header>
+      <div className="duo">
+        <Display><div className="ghost tall" /><div className="dp-meter"><Meter loading size="lg" /></div><div className="ghost" /></Display>
+        <section className="card"><div className="ghost tall" /><div className="ghost" /><div className="ghost" /></section>
+      </div>
     </div>
   );
 }

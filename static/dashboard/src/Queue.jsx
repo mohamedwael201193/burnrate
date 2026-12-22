@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { Dock, usd, when } from '../../shared/lib.jsx';
+import { Ask, usd, when } from '../../shared/lib.jsx';
 
 // Pending increase requests for one ledger, from whichever shape getDashboard sent:
 // the top-level `queue` list (authoritative, oldest first, issueKey per row),
@@ -43,7 +43,7 @@ export function DecisionDock({ issueKey, request: r, refresh, onApproved, onReje
   };
 
   return (
-    <Dock
+    <Ask
       request={r}
       issueKey={issueKey}
       busy={busy}

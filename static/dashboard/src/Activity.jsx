@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { EventMeta, Glyph, KIND, KIND_GLYPH, Seismo, Stage, clock, day, eventAmount, sourceTag, usd } from '../../shared/lib.jsx';
+import { EventMeta, Glyph, KIND, KIND_GLYPH, Seismo, clock, day, eventAmount, usd } from '../../shared/lib.jsx';
 import { KeyLink } from './data.jsx';
 
-const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'budget'];
+const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'stop', 'budget'];
 
 // Consecutive spend events of one issue become one row; everything else stays as it is. `events` is newest first.
 export function groupEvents(events) {
@@ -15,7 +15,7 @@ export function groupEvents(events) {
   return out;
 }
 
-export default function Activity({ d, at, stale }) {
+export default function Activity({ d }) {
   const [kind, setKind] = useState('all');
   const E = d.events || [];
   const counts = E.reduce((m, e) => ({ ...m, [e.kind]: (m[e.kind] || 0) + 1 }), {});
@@ -37,10 +37,11 @@ export default function Activity({ d, at, stale }) {
             <Filter on={active === 'all'} onClick={() => setKind('all')} label="All" count={E.length} />
             {kinds.map((k) => <Filter key={k} on={active === k} onClick={() => setKind(k)} label={KIND[k] || k} count={counts[k]} />)}
           </div>
-          <Stage tag={sourceTag(at, stale)} className="quake" aria-label="Cost of each request">
+          <section className="card" aria-label="Cost of each request">
+            <div className="card-h"><h2>Cost of each request</h2></div>
             <Seismo events={shown} all={E} ledgers={d.ledgers} height={200} />
-          </Stage>
-          <ol className="tape">
+          </section>
+          <ol className="card feed">
             {groupEvents(shown).map((g) => {
               const oldest = g.items[g.items.length - 1];
               return <Row key={`${g.kind}-${g.issueKey}-${oldest.at}-${oldest.requestId || oldest.id || ''}`} g={g} />;
@@ -67,10 +68,10 @@ function Row({ g }) {
   const many = g.items.length > 1;
   const total = g.items.reduce((s, e) => s + (Number(e.deltaUsd) || 0), 0);
   return (
-    <li className="tape-row">
-      <span className="tape-time num"><span>{clock(first.at)}</span><span className="muted">{day(first.at)}</span></span>
+    <li className="feed-row">
+      <span className="feed-time num"><span>{clock(first.at)}</span><span className="muted">{day(first.at)}</span></span>
       <Glyph name={KIND_GLYPH[g.kind]} size={16} />
-      <div className="tape-what">
+      <div className="feed-what">
         <p><Sentence g={g} /></p>
         {many ? (
           <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -106,6 +107,7 @@ function Sentence({ g }) {
     case 'approve': return <>Increase approved on {key}</>;
     case 'reject': return <>Increase rejected on {key}</>;
     case 'budget': return <>Budget set on {key}</>;
+    case 'stop': return <>Agent stopped on {key}</>;
     default: return <>{g.kind} on {key}</>;
   }
 }

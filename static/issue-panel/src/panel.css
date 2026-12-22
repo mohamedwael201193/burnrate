@@ -1,46 +1,32 @@
-/* Issue panel: Jira already frames it. Bench header, one dark stage, then quiet bench rows. 320 to 420px. */
-html, body { overflow-x: clip; }
-body { padding: 4px; }
-.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-h2 { font-size: 14px; }
-h3 { margin-bottom: 8px; font-size: 14px; }
-.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 32px; }
+/* The issue panel: one column inside a Jira issue, 320px to about 760px wide. */
+html, body { background: transparent; }
+body { font-size: 15px; overflow-x: clip; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 760px; padding: 4px 4px 28px; }
+.card { padding: 20px; }
+.card.printing { background: var(--well); }
+h3 { font-size: 17px; }
+.display { padding: 22px; gap: 18px; }
+.dp-big { font-size: clamp(44px, 12vw, 60px); }
+.dp-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; color: var(--muted); font-size: 14px; }
+.dp-foot > span:first-child { flex: 1 1 260px; }
+.say { padding: 12px 14px; border-radius: var(--r-s); background: var(--go-soft); }
+.say.bad { background: var(--stop-soft); color: var(--stop); }
+.holds li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 
-.stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
-.stage-tag { position: absolute; top: 20px; right: 20px; }
-.figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding-top: 4px; }
-.big { font-size: 44px; line-height: 1.2; font-weight: 600; letter-spacing: -.035em; }
-.big.over { color: var(--bad); }
-.big.at-risk { color: var(--warn); }
-.big.none { font-size: 20px; letter-spacing: -.02em; padding-right: 88px; }
-.of { font-size: 16px; }
-
-.stage .dock { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.stage .dock-actions { display: grid; grid-template-columns: 1fr 1fr; }
-.stage .dock-actions .btn.primary, .stage .dock-actions .btn.ghost-ember, .stage .dock-part { grid-column: 1 / -1; }
-.stage .dock-actions .btn { width: 100%; }
-.receipt { padding-top: 12px; border-top: 1px solid var(--hair); }
-
-.money { display: grid; gap: 4px; }
-.money dl { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.money dl > div { display: flex; gap: 8px; align-items: baseline; }
-.money dt { color: var(--muted); }
-.money dd { font-weight: 600; font-size: 16px; }
-.holds li { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
-
-.card > section:not(.stage), .card > details { padding-top: 12px; border-top: 1px solid var(--hair); min-width: 0; }
-.fold summary { display: flex; align-items: center; gap: 8px; min-height: 24px; font-weight: 600; cursor: pointer; list-style: none; }
+.folds { gap: 0; padding-block: 6px; }
+.fold + .fold { border-top: 1px solid var(--line); }
+.fold summary { display: flex; align-items: center; gap: 10px; min-height: 52px; font-weight: 650; cursor: pointer; list-style: none; }
 .fold summary::-webkit-details-marker { display: none; }
-.fold summary .gl { color: var(--muted); transition: transform var(--t-move) var(--ease); }
+.fold summary .gl { color: var(--muted); transition: transform .25s var(--ease); }
 .fold[open] summary .gl { transform: rotate(90deg); }
-.fold-body { padding-top: 12px; min-width: 0; }
-
-.ev li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.fold-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 0 20px; }
+.ev li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; }
+.ev li + li { border-top: 1px solid var(--line); }
 .ev .gl { margin-top: 3px; color: var(--muted); }
-.ev-top { display: flex; flex-wrap: wrap; gap: 0 8px; }
-.meta { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.fold .link { min-height: 32px; margin-top: 8px; }
-.set-budget { display: grid; gap: 10px; }
-.set-budget .btn.primary { width: 100%; }
-.fold summary { padding: 6px 8px; margin: 0 -8px; border-radius: 10px; transition: background var(--t-fast), color var(--t-fast); }
-.fold summary:hover { background: var(--raised); color: var(--ember); }
+.ev-top { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.meta { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+
+@media (max-width: 420px) {
+  .card, .display { padding: 18px 16px; }
+  .mf-pre button { flex: 1; }
+}

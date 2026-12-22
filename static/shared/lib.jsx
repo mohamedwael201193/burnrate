@@ -6,11 +6,12 @@ import { Glyph } from './Glyphs.jsx';
 export { Num };
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
-export { default as Fuse, Ruler, usedPct, pctText } from './Fuse.jsx';
-export { default as Stage } from './Stage.jsx';
-export { default as Dock } from './Dock.jsx';
+export { default as Meter, Scale, usedPct, pctText, costUnknown } from './Meter.jsx';
+export { default as Display, Reading, Lamps } from './Display.jsx';
+export { default as Ask } from './Ask.jsx';
 export { default as Seismo } from './Seismo.jsx';
-export { default as Slip } from './Slip.jsx';
+export { default as Printer } from './Printer.jsx';
+export { default as Journey } from './Journey.jsx';
 export { default as TryChecks } from './TryChecks.jsx';
 export { default as MoneyField } from './MoneyField.jsx';
 export { default as StopBanner } from './StopBanner.jsx';
@@ -55,7 +56,7 @@ export function eventAmount(e) {
 // human deciding, and the amount, actor and time already identify the row.
 export function EventMeta({ e }) {
   const parts = [
-    (e.sample === true || /\(SAMPLE\)/i.test(String(e.model || '')) || String(e.requestId || '').startsWith('sample-')) ? 'SAMPLE' : null,
+    (e.sample === true || String(e.requestId || '').startsWith('sample-')) && !/\(SAMPLE\)/i.test(String(e.model || '')) ? 'SAMPLE' : null,
     e.model,
     e.who,
     e.kind === 'spend' && e.deltaTokens ? `${e.deltaTokens.toLocaleString('en-US')} tokens` : null,
@@ -63,7 +64,7 @@ export function EventMeta({ e }) {
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
     e.kind === 'stop' && e.tool ? `before ${e.tool} — ${usd(e.spentUsd)} of ${usd(e.budgetUsd)}` : null,
   ].filter(Boolean);
-  return <>{parts.map((p) => <span key={p}>{p}</span>)}</>;
+  return <span className="em">{parts.map((p) => <span key={p}>{p}</span>)}</span>;
 }
 
 export function Chip({ verdict }) {
@@ -239,17 +240,30 @@ export function sourceTag(at, stale) {
 // The rows of a receipt, every one from the approve resolver's answer.
 export function slipRows(out) {
   const a = out.approved || {};
-  const inc = out.grantedUsd ?? a.amountUsd;
   return [
     { k: 'Issue', v: out.issueKey },
     { k: 'Asked by', v: a.who },
-    { k: 'Increase', v: inc == null ? null : `+${usd(inc)}` },
     { k: 'New budget', v: out.budgetUsd == null ? null : usd(out.budgetUsd) },
     { k: 'Spent', v: out.spentUsd == null ? null : usd(out.spentUsd) },
     { k: 'Remaining', v: out.remainingUsd == null ? null : usd(out.remainingUsd) },
     { k: 'Approved', v: out.updatedAt ? when(out.updatedAt) : null },
     { k: 'Self-approved', v: (out.selfApproved || a.selfApproved) ? 'Yes — project admin, solo-site exception' : null },
   ].filter((row) => row.v);
+}
+
+// What goes on the paper, in one place for the panel and the dashboard.
+export function receipt(out) {
+  const a = out.approved || {};
+  const inc = out.grantedUsd ?? a.amountUsd;
+  return {
+    title: 'Increase approved',
+    sub: 'By a person, in Jira',
+    rows: slipRows(out),
+    total: inc == null ? null : { k: 'Increase', v: `+${usd(inc)}` },
+    partial: out.partial,
+    seed: `${out.issueKey}${a.id || ''}${out.updatedAt || ''}`,
+    copyText,
+  };
 }
 
 // The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator has run here.

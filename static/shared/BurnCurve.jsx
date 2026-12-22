@@ -62,7 +62,7 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
   }, [empty]);
 
   if (empty) {
-    return <p className="bc-empty">Not enough spend events to draw a curve yet ({pts.length} recorded, at least 2 needed).</p>;
+    return <p className="muted">Not enough spend events to draw a curve yet ({pts.length} recorded, at least 2 needed).</p>;
   }
 
   const n = pts.length;
@@ -130,8 +130,8 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
           <svg width={w} height={height} aria-hidden="true">
             <defs>
               <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" style={{ stopColor: 'var(--ember-fill)' }} stopOpacity=".16" />
-                <stop offset="1" style={{ stopColor: 'var(--ember-fill)' }} stopOpacity="0" />
+                <stop offset="0" style={{ stopColor: 'var(--run)' }} stopOpacity=".16" />
+                <stop offset="1" style={{ stopColor: 'var(--run)' }} stopOpacity="0" />
               </linearGradient>
               <clipPath id={`o${id}`}><rect x="0" y="-10" width={w} height={yb != null ? yb + 10 : 0} /></clipPath>
               <clipPath id={`u${id}`}><rect x="0" y={yb != null ? yb : -10} width={w} height={height + 20} /></clipPath>
@@ -176,7 +176,7 @@ export default function BurnCurve({ events, budgetUsd, totalSpentUsd, height = 1
           <div
             className="bc-tip num"
             aria-live="polite"
-            style={{ transform: `translate(${X(hot) > w / 2 ? Math.max(0, X(hot) - 184) : Math.min(w - 172, X(hot) + 12)}px, 0)` }}
+            style={{ transform: `translate(${X(hot) > w / 2 ? Math.max(0, X(hot) - 192) : Math.min(w - 180, X(hot) + 12)}px, 0)` }}
           >
             <div><b>{fmtUsd(sel.c)}</b> so far</div>
             <div>+{fmtUsd(sel.d)} this request</div>

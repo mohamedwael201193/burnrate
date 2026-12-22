@@ -38,7 +38,7 @@ export function SampleControls({ d, refresh }) {
   });
 
   return (
-    <div>
+    <div className="stackish">
       <p>
         <SampleBadge amount={seeded.length ? undefined : 4.83} />{' '}
         <span className="muted">
@@ -48,19 +48,19 @@ export function SampleControls({ d, refresh }) {
         </span>
       </p>
       {seeded.length > 0 && tryKey && <TryChecks issueKey={tryKey} budgetUsd={tryRow?.budgetUsd} spentUsd={tryRow?.spentUsd} />}
-      <p>
+      <p className="keys">
         {!seeded.length && (
           <button type="button" className="btn primary" disabled={!!busy} onClick={seed}>
-            {busy === 'seed' ? 'Seeding…' : 'Seed sample data'}
+            {busy === 'seed' ? 'Seeding' : 'Seed sample data'}
           </button>
         )}
         {seeded.length > 0 && (
           <>
             <button type="button" className="btn" disabled={!!busy} onClick={reset}>
-              {busy === 'reset' ? 'Resetting…' : 'Reset sample'}
-            </button>{' '}
+              {busy === 'reset' ? 'Resetting' : 'Reset sample'}
+            </button>
             <button type="button" className="btn" disabled={!!busy} onClick={clear}>
-              {busy === 'clear' ? 'Clearing…' : 'Clear sample'}
+              {busy === 'clear' ? 'Clearing' : 'Clear sample'}
             </button>
           </>
         )}

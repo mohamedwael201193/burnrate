@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { Glyph, MoneyField, plural, usd } from '../../shared/lib.jsx';
+import { Glyph, Meter, MoneyField, plural, usd } from '../../shared/lib.jsx';
 import { csvCell } from '../../../src/budget.js';
 
 // Project caps, the pace sentence and CSV export, read defensively from the getDashboard payload.
@@ -66,8 +66,8 @@ export function Caps({ d, refresh }) {
   const caps = normalizeCaps(d);
   if (!caps.length) return null;
   return (
-    <section className="caps">
-      <h2>Project caps</h2>
+    <section className="card caps">
+      <div className="card-h"><h2>Project caps</h2></div>
       <ul>{caps.map((c) => <CapRow key={c.projectKey} c={c} d={d} refresh={refresh} />)}</ul>
     </section>
   );
@@ -102,45 +102,66 @@ function CapRow({ c, d, refresh }) {
     setBusy(false);
   };
 
-  const spentShare = c.capUsd ? Math.min(1, Math.max(0, c.spentUsd / c.capUsd)) : 0;
-  const resShare = c.capUsd ? Math.max(0, Math.min(1 - spentShare, c.reservedUsd / c.capUsd)) : 0;
-
   return (
     <li>
       <p className="cap-top num">
         <b className="mono">{c.projectKey}</b>
-        {c.pct != null && <span className={`b ${tone}`}>{Math.round(c.pct)}%</span>}
+        {c.pct != null && <b className={tone}>{Math.round(c.pct)}%</b>}
         <span className="muted">
-          {usd(c.spentUsd)} spent{c.reservedUsd > 0 ? ` + ${usd(c.reservedUsd)} reserved` : ''}
+          {usd(c.spentUsd)} spent{c.reservedUsd > 0 ? ` + ${usd(c.reservedUsd)} held` : ''}
           {c.capUsd != null ? ` of ${usd(c.capUsd)} cap` : ', no cap set'}
         </span>
-        {(c.alert80 || c.pct >= 80) && !c.overCap && c.pct < 100 && <span className="b at-risk">Past 80% of cap</span>}
-        {(c.overCap || c.pct >= 100) && <span className="b over">Cap passed</span>}
+        {(c.alert80 || c.pct >= 80) && !c.overCap && c.pct < 100 && <b className="at-risk">Past 80% of cap</b>}
+        {(c.overCap || c.pct >= 100) && <b className="over">Cap passed</b>}
       </p>
-      {c.pct != null && (
-        <div className="cap-bar" role="img" aria-label={`${c.projectKey}: ${usd(c.spentUsd)} spent${c.reservedUsd > 0 ? ` and ${usd(c.reservedUsd)} reserved, held not spent` : ''}, ${Math.round(c.pct)} percent of its ${usd(c.capUsd)} cap`}>
-          <span className={tone} style={{ width: `${spentShare * 100}%` }} />
-          {resShare > 0 && <span className="cap-res" style={{ width: `${resShare * 100}%` }} />}
-        </div>
-      )}
+      {c.pct != null && <Meter budgetUsd={c.capUsd} spentUsd={c.spentUsd} reservedUsd={c.reservedUsd} verdict={c.pct >= 100 ? 'over' : 'within'} size="md" />}
       <div className="cap-set">
         <MoneyField
-          compact
           value={value} onChange={setValue} onSubmit={setCap} disabled={busy}
           ariaLabel={`${c.capUsd != null ? 'New cap' : 'Cap'} for project ${c.projectKey}, in USD`}
-          placeholder={c.capUsd != null ? 'New cap' : 'Cap'}
+          placeholder={c.capUsd != null ? 'New cap' : 'Cap in USD'}
           presets={[10, 25, 50, 100]}
-          meter={Number(value) > 0 ? (c.spentUsd + c.reservedUsd) / Number(value) : null}
           preview={Number(value) > 0
             ? <>{usd(c.spentUsd + c.reservedUsd)} committed is <b>{Math.round(((c.spentUsd + c.reservedUsd) / Number(value)) * 100)}%</b> of a {usd(Number(value))} cap.</>
             : null}
         />
         <button type="button" className="btn" disabled={busy} onClick={setCap}>
-          {busy ? 'Working…' : c.capUsd != null ? 'Update cap' : 'Set cap'}
+          {busy ? 'Working' : c.capUsd != null ? 'Update cap' : 'Set cap'}
         </button>
       </div>
       {msg && <p className={msg.bad ? 'err' : 'muted'} role="status">{msg.text}</p>}
     </li>
+  );
+}
+
+// Totals across every issue the viewer can browse, from receiptTotals() on the backend. Real money and
+// sample money are never added together, and "asked, not granted" is not called a saving.
+export function Totals({ t }) {
+  if (!t?.real || !t?.sample) return null;
+  const row = (label, key, fmt = usd) => (
+    <tr><td>{label}</td><td>{fmt(t.real[key])}</td><td>{fmt(t.sample[key])}</td></tr>
+  );
+  const n = (v) => String(v ?? 0);
+  return (
+    <section className="tape-w" aria-label="Totals">
+      <div className="tape">
+        <h2>Totals so far</h2>
+        <table>
+          <thead><tr><th scope="col"><span className="sr">Total</span></th><th scope="col">Real</th><th scope="col">Sample</th></tr></thead>
+          <tbody>
+            {row('Issues', 'issues', n)}
+            {row('Over the limit', 'overBudget', n)}
+            {row('Agent stops', 'stops', n)}
+            {row('Spent', 'spentUsd')}
+            {row('Spent unreserved', 'unreservedUsd')}
+            {row('Asked for', 'requestedUsd')}
+            {row('Approved', 'grantedUsd')}
+            {row('Asked, not granted', 'requestedNotGrantedUsd')}
+          </tbody>
+        </table>
+        <p className="foot">Not granted includes requests still waiting. It is not a saving.</p>
+      </div>
+    </section>
   );
 }
 

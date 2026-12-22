@@ -45,7 +45,7 @@ export function waiting(ledgers, events, dashboard) {
   });
 }
 
-// Focal lane: the issue with the oldest pending request, otherwise the highest percentage used.
+// Focal issue: the issue with the oldest pending request, otherwise the highest percentage used.
 export function focalKey(rows, items) {
   const first = items
     .filter((i) => i.asks.length)
@@ -54,18 +54,17 @@ export function focalKey(rows, items) {
   return first?.key ?? rows[0]?.issueKey ?? null;
 }
 
-// Heading and second line of the stage, first match wins.
+// Heading and second line of Overview, first match wins.
 export function headline(rows, focal, asks) {
-  if (!focal) return ['No fuse is lit', 'Set a budget on an issue, then connect Claude Code.'];
   const k = focal.issueKey;
   const others = rows.filter((x) => x.verdict === 'over' && x.issueKey !== k).length;
   const more = others ? ` and ${others} more` : '';
   if (focal.verdict === 'over') {
-    return [`${k} burned through its gate${more}`, asks ? 'The agent asked for more. A person decides.' : gateText(focal)];
+    return [`${k} hit its limit${more}`, asks ? 'The agent asked for more. A person decides.' : gateText(focal)];
   }
   if (asks) return [`${k} is asking for more`, focal.verdict === 'unconfigured' ? 'No budget is set on it yet.' : 'Spend is still inside the budget.'];
-  if (focal.verdict === 'at-risk') return [`${k} is close to its gate`, 'Open reservations would take it past budget.'];
-  return ['Every fuse is short of the gate', 'No issue is waiting for a person.'];
+  if (focal.verdict === 'at-risk') return [`${k} is close to its limit`, 'Open reservations would take it past budget.'];
+  return ['Every ticket is under its limit', 'No issue is waiting for a person.'];
 }
 
 // The latest things that were not spend, without the request still waiting in the dock.

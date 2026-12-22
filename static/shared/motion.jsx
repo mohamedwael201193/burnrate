@@ -5,12 +5,13 @@ export const prefersReduced = () => typeof window !== 'undefined'
   && typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Count-up: first mount runs 0 -> value; later value changes (resolver polls) run from the value currently shown.
+// Roll from the value on screen to a new one when it changes (an approval, a poll). First paint is already the
+// true value: a money figure never shows a number that was not real.
 // The last frame snaps to exactly `value`, so the settled text is always fmt(value).
-export function useCountUp(value, { duration = 900 } = {}) {
+export function useCountUp(value, { duration = 700 } = {}) {
   const v = Number(value);
   const ok = value != null && Number.isFinite(v);
-  const cur = useRef(ok && prefersReduced() ? v : 0);
+  const cur = useRef(ok ? v : 0);
   const [shown, setShown] = useState(cur.current);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function useCountUp(value, { duration = 900 } = {}) {
 
 // Animated number. An invisible copy of the final string holds the width, so nothing around it moves.
 // Screen readers only ever get the final value.
-export function Num({ value, fmt = (v) => String(Math.round(v)), duration = 900, className = '' }) {
+export function Num({ value, fmt = (v) => String(Math.round(v)), duration = 700, className = '' }) {
   const shown = useCountUp(value, { duration });
   const final = fmt(value);
   const text = fmt(shown);
@@ -51,29 +52,6 @@ export function Num({ value, fmt = (v) => String(Math.round(v)), duration = 900,
       <span className="sr">{final}</span>
     </span>
   );
-}
-
-// false on first paint, true one frame later (so CSS transitions start from the initial state). Instant when reduced.
-export function useMounted() {
-  const [go, setGo] = useState(prefersReduced());
-  useEffect(() => {
-    if (go) return undefined;
-    let r2 = 0;
-    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setGo(true)); });
-    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, [go]);
-  return go;
-}
-
-// true after `ms` (used to drop the first-mount stagger delay so later live updates are not delayed).
-export function useSettled(ms = 1300) {
-  const [s, setS] = useState(prefersReduced());
-  useEffect(() => {
-    if (s) return undefined;
-    const t = setTimeout(() => setS(true), ms);
-    return () => clearTimeout(t);
-  }, [s, ms]);
-  return s;
 }
 
 // Live media query, used where the layout changes meaning (tab orientation, inline detail), not only looks.
