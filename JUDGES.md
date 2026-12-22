@@ -58,7 +58,7 @@ Two installs, never mixed. Production is what you install.
 | Opt-in: require a reservation before work (`BURNRATE_REQUIRE_RESERVATION`) | Deployed, not run live | Deployed, not run live. Tested locally only |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production is v2.23.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 221/221, `npm run judge` 16/16.
+Production is v2.24.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 223/223, `npm run judge` 16/16.
 
 **The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). **Then the same work through the gate:** at $0.3569 of $0.40 it held the next request, a scripted approval came, the same request went on by itself, and the agent finished with 21 of 21 tests passing ([seven runs](docs/evidence/GATE-SESSION.md), after the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 

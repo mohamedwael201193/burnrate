@@ -148,7 +148,9 @@ export async function setBudget({ payload, context }, deps) {
   // ledger inside it, so a concurrent change cannot slip a raise past the admin rule.
   return mutate(deps, issueKey, (l) => {
     const target = Number(payload?.budgetUsd);
-    const everSet = (l.events || []).some((e) => e.kind === 'budget' || e.kind === 'approve');
+    // The stored flag, not the event list: events are trimmed to the last 200, so an
+    // old budget event can fall off and must not reopen the editor path.
+    const everSet = isBudgetSet(l);
     // Raising above the current budget (or above $5 when first configuring an
     // issue — there is no default budget any more) needs project admin;
     // otherwise any editor could bypass human approval by typing a number.
