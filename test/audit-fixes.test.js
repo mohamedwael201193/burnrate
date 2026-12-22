@@ -6,12 +6,14 @@ import assert from 'node:assert';
 import {
   emptyLedger, normalizeLedger, applyPoints, reserve, release, requestIncrease,
   approveIncrease, setBudget, verdict, summary, projectCapInfo, isBudgetSet,
-  MAX_PENDING_INCREASES,
+  MAX_PENDING_INCREASES, clearSampleLedger,
 } from '../src/budget.js';
 import { parseOtlpLogs } from '../src/otel.js';
-import { validate } from '../src/resolvers.js';
+import { validate, budgetAdmin } from '../src/resolvers.js';
 import { callTool } from '../src/mcp.js';
 import { decide, isOver } from '../hooks/burnrate-hook.mjs';
+import { accountsIn } from '../src/privacy.js';
+import { buildIngestPayload, PLAN } from '../scripts/seed-sample.mjs';
 
 const logPt = (o) => ({ source: 'logs', sessionId: 's1', requestId: 'req-1', costUsd: 0.1, tokens: 10, model: 'm', ...o });
 const metPt = (o) => ({ source: 'metrics', sessionId: 's1', metric: 'cost', type: '', model: 'm', temporality: 'delta', value: 0, startNano: '', timeNano: '', ...o });
@@ -204,6 +206,61 @@ test('F-05: legacy ledgers — bare phantom $5 zeroes, real activity and human-s
   assert.deepEqual([active.budgetUsd, active.budgetSet], [5, true]); // grandfathered, not zeroed under live spend
   const explicitZero = normalizeLedger({ issueKey: 'BURN-3', budgetUsd: 0, budgetSet: true }, 'BURN-3');
   assert.equal(verdict(explicitZero), 'over');
+});
+
+// BURN-1 in production, 22 December 2026: seeded over telemetry while every issue still defaulted to $5, it read
+// "$2.37 of $5.00, within budget" beside a request that said "against a $5.00 budget ... approve to see Done unblock".
+const scriptSeeded = (key, i) => {
+  const l = emptyLedger(key, 5);
+  applyPoints(l, parseOtlpLogs(buildIngestPayload(key, PLAN[i])));
+  if (PLAN[i].increaseUsd) requestIncrease(l, PLAN[i].increaseUsd, '[SAMPLE] against a $5.00 budget. Approve it to see Done unblock.', 'mcp-agent', { identityVerified: false });
+  delete l.budgetSet; delete l.sampleSeed; // the stored shape of that time
+  return JSON.parse(JSON.stringify(l));
+};
+test('legacy sample on a $5 nobody set becomes the app\'s own sample: one story on every surface, and Clear works', async () => {
+  const want = [[2.37, 2, 'over', 1], [1.84, 5, 'within', 0], [0.62, 1, 'within', 0]];
+  for (const [i, w] of want.entries()) {
+    const stored = scriptSeeded(`BURN-${i + 1}`, i);
+    const l = normalizeLedger(stored, `BURN-${i + 1}`);
+    const s = summary(l);
+    assert.deepEqual([s.spentUsd, s.budgetUsd, s.verdict, s.pendingIncreases], w);
+    assert.deepEqual([s.sampleSeeded, s.sampleSpendUsd], [true, w[0]]);
+    assert.deepEqual(normalizeLedger(stored, `BURN-${i + 1}`), l); // same answer on every read, before a write stores it
+    assert.deepEqual(normalizeLedger(JSON.parse(JSON.stringify(l)), `BURN-${i + 1}`), l); // and after
+    assert.equal(accountsIn(l).size, 0); // no person is credited, none is reported to Atlassian
+    if (i === 0) assert.match(l.increaseRequests[0].reason, /^\[SAMPLE\].*\$2\.37 spent against a \$2\.00 budget/);
+    assert.equal(clearSampleLedger(l, 'acct-admin').cleared, true);
+    assert.deepEqual([l.spentUsd, l.budgetSet, l.increaseRequests.length], [0, false, 0]);
+  }
+  const db = normalizeLedger(scriptSeeded('BURN-1', 0), 'BURN-1');
+  const gate = await validate({ issue: { key: 'BURN-1' } }, { load: async () => db, save: async () => {} });
+  assert.equal(gate.result, false);
+  assert.match(gate.errorMessage, /\$2\.37 of its \$2\.00/);
+});
+test('legacy sample: any sign of a person or of real money leaves the ledger exactly as it was', () => {
+  const same = (change) => {
+    const stored = scriptSeeded('BURN-1', 0);
+    change(stored);
+    const l = normalizeLedger(stored, 'BURN-1');
+    assert.deepEqual([l.sampleSeed, l.spentUsd, l.budgetUsd, l.budgetSet], [null, stored.spentUsd, stored.budgetUsd, true]);
+  };
+  same((l) => l.events.push({ at: '2026-12-21T20:00:00Z', kind: 'budget', who: 'acct-1', amountUsd: 5 }));
+  same((l) => l.events.push({ at: '2026-12-21T20:00:00Z', kind: 'approve', who: 'acct-1', amountUsd: 1 }));
+  same((l) => { l.budgetUsd = 4; });
+  same((l) => { l.spentUsd = 2.38; });
+  same((l) => { l.events.push({ at: '2026-12-21T20:00:00Z', kind: 'spend', deltaUsd: 0.01, model: 'claude-haiku-5-5' }); l.spentUsd = 2.38; });
+  same((l) => { l.reservations.push({ id: 'res-1', amountUsd: 0.5, remainingUsd: 0.5, who: 'acct-1', status: 'open', at: new Date().toISOString() }); });
+  same((l) => { l.increaseRequests.push({ id: 'inc-9', amountUsd: 1, reason: 'more', who: 'acct-1', status: 'pending', at: '2026-12-21T20:00:00Z' }); });
+  same((l) => { l.increaseRequests[0].status = 'rejected'; });
+  same((l) => { l.stopCount = 1; });
+  same((l) => { while (l.events.length < 200) l.events.push({ ...l.events[0], deltaUsd: 0 }); }); // older history may be gone
+});
+
+test('project admin means what Jira says: the project\'s admins, or a Jira admin who can see the project', () => {
+  const p = (...names) => Object.fromEntries(['ADMINISTER_PROJECTS', 'BROWSE_PROJECTS', 'ADMINISTER'].map((k) => [k, { havePermission: names.includes(k) }]));
+  assert.equal(budgetAdmin(p('ADMINISTER_PROJECTS')), true);
+  assert.equal(budgetAdmin(p('ADMINISTER', 'BROWSE_PROJECTS')), true);
+  for (const no of [p('ADMINISTER'), p('BROWSE_PROJECTS'), p(), {}, null, undefined, { ADMINISTER_PROJECTS: { havePermission: 'true' } }]) assert.equal(budgetAdmin(no), false);
 });
 
 test('F-05: unconfigured issues add no phantom allocation to project-cap totals', () => {

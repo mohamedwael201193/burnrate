@@ -1,6 +1,5 @@
 import React from 'react';
 import { fmtUsd as usd } from '../../../src/budget.js';
-import { Num } from '../../shared/motion.jsx';
 import { pctText } from '../../shared/Meter.jsx';
 
 // The stage: the product's meter, drawn as a road. One tick is a slice of money. The cab is the agent, its nose is
@@ -8,24 +7,25 @@ import { pctText } from '../../shared/Meter.jsx';
 const FLOOR_USD = 3.4;
 export const scaleFor = (b) => Math.max(FLOOR_USD, (b.budgetUsd || 0) * 1.12, (b.spentUsd || 0) * 1.12);
 
-export default function Road({ x, spent, driving, shut, hit, call }) {
+export default function Road({ x, parked, driving, shut, hit, call }) {
   const b = x.budget;
   const max = scaleFor(b);
   const at = (v) => Math.min(1, Math.max(0, v / max));
   const limited = b.budgetUsd > 0;
-  const red = !driving && b.verdict === 'over';
-  const gate = Math.max(b.budgetUsd || 0, spent);
-  const label = `${x.issueKey}: ${usd(b.spentUsd)} spent, limit ${limited || b.budgetSet ? usd(b.budgetUsd) : 'not set'}. The gate is ${shut ? 'closed: the next tool call is denied' : 'open'}.`;
+  const cab = parked ? 0 : at(b.spentUsd);
+  const red = b.verdict === 'over';
+  const gate = Math.max(b.budgetUsd || 0, b.spentUsd);
+  const label = `${x.issueKey}: ${usd(b.spentUsd)} spent, limit ${limited || b.budgetSet ? usd(b.budgetUsd) : 'not set'}. ${driving ? 'The agent is asking for its next tool call.' : `The gate is ${shut ? 'closed: the next tool call is denied' : 'open'}.`}`;
   return (
-    <section className={`road${red ? ' red' : ''}${shut ? ' shut' : ''}${at(gate) < 0.45 ? ' early' : ''}${at(b.spentUsd) < 0.5 ? ' low' : ''}${b.spentUsd > 0 ? '' : ' zero'}`} style={{ '--spent': at(spent), '--limit-at': at(b.budgetUsd || 0), '--gate': at(gate) }}>
+    <section className={`road${red ? ' red' : ''}${shut ? ' shut' : ''}${at(gate) < 0.45 ? ' early' : ''}${at(b.spentUsd) < 0.5 ? ' low' : ''}${b.spentUsd > 0 ? '' : ' zero'}`} style={{ '--spent': cab, '--limit-at': at(b.budgetUsd || 0), '--gate': at(gate) }}>
       <div className="road-read">
-        <p className="road-usd"><Num value={spent} fmt={usd} duration={1300} /></p>
-        <p className="road-of">{limited || b.budgetSet ? <>spent of a <b>{usd(b.budgetUsd)}</b> limit<br />{x.issueKey}{!driving && <>, <b>{pctText(b)}</b></>}</> : <>spent on {x.issueKey}<br /><b>no limit set</b></>}</p>
+        <p className="road-usd">{usd(b.spentUsd)}</p>
+        <p className="road-of">{limited || b.budgetSet ? <>spent of a <b>{usd(b.budgetUsd)}</b> limit<br />{x.issueKey}, <b>{pctText(b)}</b></> : <>spent on {x.issueKey}<br /><b>no limit set</b></>}</p>
       </div>
       <div className="lane" role="img" aria-label={label}>
         <i className="tk tk-off" /><i className="tk tk-on" /><i className="tk tk-past" />
         {limited && <span className="limit"><b>Limit {usd(b.budgetUsd)}</b></span>}
-        <span className="gate" key={`g${hit}`} data-hit={hit ? 1 : 0}><i className="gate-bar" /><b>{shut ? 'Closed' : 'Open'}</b></span>
+        <span className="gate" key={`g${hit}`} data-hit={hit ? 1 : 0}><i className="gate-bar" />{!driving && <b>{shut ? 'Closed' : 'Open'}</b>}</span>
         <span className="cab-at">
           <span className="cab-hit" key={hit} data-hit={hit ? 1 : 0}>
             {call && <span className="call-tag"><code>{call.tool}</code> <span>{call.arg}</span>{call.denied && <em>Denied</em>}</span>}

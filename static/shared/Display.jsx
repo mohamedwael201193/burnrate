@@ -1,5 +1,4 @@
 import React from 'react';
-import { Num } from './motion.jsx';
 import Meter, { Scale, costUnknown, pctText } from './Meter.jsx';
 
 // The device face: always ink, the same in light and dark Jira.
@@ -23,7 +22,7 @@ export function Reading({ x, usd }) {
   return (
     <>
       <div className="dp-read">
-        <p className={`dp-big ${x.verdict}`}><Num value={x.spentUsd} fmt={usd} /></p>
+        <p className={`dp-big ${x.verdict}`}>{usd(x.spentUsd)}</p>
         <p className="dp-of num">{x.budgetUsd > 0 ? <>of <b>{usd(x.budgetUsd)}</b> budget, <b>{pctText(x)}</b></> : <>spent, <b>no budget set</b></>}</p>
       </div>
       <div className="dp-meter"><Meter {...x} size="lg" /><Scale budgetUsd={x.budgetUsd} /></div>

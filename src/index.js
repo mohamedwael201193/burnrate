@@ -5,7 +5,7 @@ const Resolver = ResolverModule.default || ResolverModule;
 import { emptyLedger, summary, normalizeLedger } from './budget.js';
 import { createTransact, createKvsLock } from './transact.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
-import { resolverFns, runAction, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
+import { resolverFns, runAction, budgetAdmin, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
 import { createReader } from './storage.js';
 import { runPrivacyCycle } from './privacy.js';
@@ -100,22 +100,14 @@ const deps = {
   }),
 };
 
-// Does the calling Jira user hold `permission` on the issue/project? Non-2xx -> false (fail closed).
-async function hasPermission(issueKey, permission) {
-  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?issueKey=${issueKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
-  if (!res.ok) return false;
-  return (await res.json())?.permissions?.[permission]?.havePermission === true;
-}
-async function hasGlobalPermission(permission) {
-  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=${permission}`, { headers: { Accept: 'application/json' } });
-  if (!res.ok) return false;
-  return (await res.json())?.permissions?.[permission]?.havePermission === true;
-}
-async function hasProjectPermission(projectKey, permission) {
-  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permission}`, { headers: { Accept: 'application/json' } });
-  if (!res.ok) return false;
-  return (await res.json())?.permissions?.[permission]?.havePermission === true;
-}
+// Jira's own answer for the calling user: {PERMISSION: {havePermission}}. Non-2xx -> {} (fail closed).
+const permissionsOf = async (path) => {
+  const res = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
+  return res.ok ? (await res.json())?.permissions || {} : {};
+};
+const issuePermissions = (issueKey, names) => permissionsOf(route`/rest/api/3/mypermissions?issueKey=${issueKey}&permissions=${names}`);
+const hasPermission = async (issueKey, name) => (await issuePermissions(issueKey, name))[name]?.havePermission === true;
+const ADMIN = 'ADMINISTER_PROJECTS,BROWSE_PROJECTS,ADMINISTER';
 
 // Dashboard/resolver deps: all ledgers (cursor paged) and Jira calls made AS THE CALLING USER.
 const resolverDeps = {
@@ -133,8 +125,8 @@ const resolverDeps = {
       return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary, status: i.fields?.status?.name, statusCategory: i.fields?.status?.statusCategory?.key }));
     },
     canEdit: (issueKey) => hasPermission(issueKey, 'EDIT_ISSUES'),
-    canAdmin: (issueKey) => hasPermission(issueKey, 'ADMINISTER_PROJECTS'),
-    canAdminProject: (projectKey) => hasProjectPermission(projectKey, 'ADMINISTER_PROJECTS'),
+    canAdmin: async (issueKey) => budgetAdmin(await issuePermissions(issueKey, ADMIN)),
+    canAdminProject: async (projectKey) => budgetAdmin(await permissionsOf(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${ADMIN}`)),
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
     comment: jiraComment,
   },
@@ -158,7 +150,7 @@ const resolverDeps = {
 };
 // Per-install secret: plaintext only in KVS secret storage (encrypted at
 // rest), hash record in plain KVS. See src/secret.js.
-resolverDeps.jira.canSiteAdmin = () => hasGlobalPermission('ADMINISTER');
+resolverDeps.jira.canSiteAdmin = async () => (await permissionsOf(route`/rest/api/3/mypermissions?permissions=ADMINISTER`)).ADMINISTER?.havePermission === true;
 // Newest browsable issues first, as the calling user: sample-seed targets
 // (a judge who just created an issue seeds that one, not an old ticket).
 // /search/jql refuses unbounded JQL, and a bare ORDER BY is unbounded, so the

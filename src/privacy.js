@@ -4,10 +4,10 @@
 //   https://developer.atlassian.com/platform/forge/user-privacy-guidelines/
 // A weekly scheduled trigger runs this for each installation. The ledger keeps its amounts and dates; only the person
 // is removed from it, so receipts still add up.
-import { CLOSED_ACCOUNT, isGenericIdentity } from './budget.js';
+import { CLOSED_ACCOUNT, SAMPLE_AGENT, SAMPLE_SCRIPT, isGenericIdentity } from './budget.js';
 
 const ID_FIELDS = new Set(['who', 'by', 'approvedBy', 'rejectedBy', 'updatedBy']);
-const isAccount = (v) => typeof v === 'string' && !isGenericIdentity(v) && v !== 'sample-agent';
+const isAccount = (v) => typeof v === 'string' && !isGenericIdentity(v) && v !== SAMPLE_AGENT && v !== SAMPLE_SCRIPT;
 
 // Every account ID in a stored record, with the oldest time it was written: {id -> ISO time}.
 export function accountsIn(record, found = new Map(), at = null) {

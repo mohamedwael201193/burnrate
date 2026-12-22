@@ -4,7 +4,7 @@ import { Glyph } from '../../shared/Glyphs.jsx';
 
 // What just happened, shown as the thing it is: the agent's terminal, Jira's refusal, or the receipt.
 // The words are the hook's and the validator's own; the receipt is the approval event on the ledger.
-export default function Proof({ x, driving }) {
+export default function Proof({ x }) {
   const last = x.log.at(-1);
   const receipt = x.approval && x.budget.verdict !== 'over' && (!last || last.at <= x.approval.at || x.status === 'Done');
   if (receipt) return <Receipt x={x} />;
@@ -21,7 +21,7 @@ export default function Proof({ x, driving }) {
   return (
     <div className="proof tty" key={`t${x.log.length}`}>
       <p className="proof-h"><b>Claude Code</b><span>scripted agent, real hook</span></p>
-      {rows.length ? rows.map((e, i) => <Entry key={`${e.at}-${i}`} e={e} brief />) : <p className="say">{driving ? `Working on ${x.issueKey}.` : x.requests ? `${x.requests} requests so far, ${usd(x.budget.spentUsd)} on this ticket.` : 'Ready to start.'}</p>}
+      {rows.length ? rows.map((e, i) => <Entry key={`${e.at}-${i}`} e={e} brief />) : <p className="say">{x.requests ? `${x.requests} requests so far, ${usd(x.budget.spentUsd)} on this ticket.` : 'Ready to start.'}</p>}
     </div>
   );
 }
@@ -47,7 +47,7 @@ function Receipt({ x }) {
       <i className="slot" aria-hidden="true" />
       <div className="paper-out">
         <div className="paper">
-          <p className="paper-h">Increase approved</p>
+          <p className="paper-h">Increase approved <span>SAMPLE</span></p>
           <dl>
             <div><dt>Ticket</dt><dd>{x.issueKey}</dd></div>
             <div><dt>Approved by</dt><dd>You, a person</dd></div>
@@ -55,8 +55,7 @@ function Receipt({ x }) {
             <div><dt>Spent</dt><dd>{usd(x.budget.spentUsd)}</dd></div>
             <div className="sum"><dt>Increase</dt><dd>+{usd(a.amountUsd)}</dd></div>
           </dl>
-          <p className="paper-f">SAMPLE</p>
-          <span className="stamp yes">{x.status === 'Done' ? 'Done' : 'Approved'}</span>
+          <p className="paper-f"><span className="stamp yes">{x.status === 'Done' ? 'Done' : 'Approved'}</span></p>
         </div>
       </div>
     </div>

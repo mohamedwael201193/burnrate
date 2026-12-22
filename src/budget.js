@@ -23,6 +23,9 @@ export function isGenericIdentity(who) {
   return typeof who !== 'string' || !who.trim() || GENERIC_SET.has(who.trim().toLowerCase());
 }
 export const isVerifiedIdentity = (who) => !isGenericIdentity(who);
+// Names the app itself writes on sample rows. Neither is a Jira account, so neither is reported as one (src/privacy.js).
+export const SAMPLE_AGENT = 'sample-agent';
+export const SAMPLE_SCRIPT = 'sample-script';
 // Legacy requests predate identityVerified: derive it from the recorded requester.
 export function increaseIdentityVerified(req) {
   if (!req || isGenericIdentity(req.who)) return false;
@@ -164,6 +167,8 @@ export function normalizeLedger(l, issueKey) {
     if (!out.budgetSet) out.budgetUsd = 0;
   }
   delete out.sessionSrc.unknown; // pre-fix ledgers locked the shared id-less label to one source
+  const planIndex = unownedSamplePlan(out);
+  if (planIndex >= 0) return adoptSampleLedger(out, planIndex);
   out.projectKey = projectKeyOf(out.issueKey); // derived, never trusted from storage
   for (const k of ['overBudgetAt', 'overBudgetCommentedAt']) if (typeof out[k] !== 'string') out[k] = null;
   // Stop record: keep only a well-formed one; old ledgers derive it from stop events.
@@ -177,6 +182,32 @@ export function normalizeLedger(l, issueKey) {
     out.stopCount = out.events.filter((e) => e && e.kind === 'stop').length;
   }
   return out;
+}
+
+// Sample data written by the early seed script (scripts/seed-sample.mjs over telemetry) when every issue still
+// carried a default $5: no person ever set that $5, so "$2.37 of $5.00, within budget" beside a request that says
+// it is over $2.00 is a contradiction. Recognised only when nothing else is on the ledger: no budget or approval
+// event, every cent is the sample's, request by request, no hold, no real ask, no real stop, nothing evicted.
+// Returns the SAMPLE_PLAN index, or -1 (any doubt means the ledger is left exactly as it is).
+function unownedSamplePlan(l) {
+  if (l.sampleSeed || l.budgetSet !== true || l.budgetUsd !== DEFAULT_BUDGET_USD) return -1;
+  if (!(l.spentUsd > 0) || Math.abs(l.spentUsd - l.sampleSpendUsd) > 1e-6 || l.events.length >= MAX_EVENTS) return -1;
+  if (l.reservations.length || l.lastStop || l.stopCount) return -1;
+  const spends = l.events.filter((e) => e?.kind === 'spend');
+  if (!l.events.every((e) => e && (e.kind === 'increase-request' || (e.kind === 'spend' && isSampleSpend(e))))) return -1;
+  if (!l.increaseRequests.every((r) => r?.status === 'pending' && String(r.reason || '').startsWith('[SAMPLE]'))) return -1;
+  return SAMPLE_PLAN.findIndex((p) => p.costsUsd.length === spends.length
+    && p.costsUsd.every((c, i) => Math.abs(c - spends[i].deltaUsd) < 1e-6)
+    && l.increaseRequests.length === (p.increaseUsd > 0 ? 1 : 0)
+    && l.increaseRequests.every((r) => r.amountUsd === p.increaseUsd));
+}
+// Replace it with the app's own sample of the same scenario, so panel, dashboard, property and Done agree and
+// Clear sample works on it. Deterministic (dated by its first event): every read gives the same ledger until a write stores it.
+function adoptSampleLedger(l, planIndex) {
+  const fresh = emptyLedger(l.issueKey);
+  Object.assign(fresh, { gateSeenAt: l.gateSeenAt, gateLastSeenAt: l.gateLastSeenAt });
+  seedSampleLedger(fresh, planIndex, SAMPLE_SCRIPT, l.events[0].at);
+  return fresh;
 }
 
 export const RESERVATION_TTL_MS = 2*60*60*1000;
@@ -661,7 +692,7 @@ export function requestIncrease(l, amountUsd, reason = '', who = 'agent', opts =
   if (pending.length >= MAX_PENDING_INCREASES) {
     return { ...refusal('TOO_MANY_PENDING', `This issue already has ${MAX_PENDING_INCREASES} pending increase requests; a human must approve or reject one before another can be filed. Pending requests are never deleted to make room.`), ...summary(l, opts) };
   }
-  const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: reasonText, who, identityVerified, status: 'pending', at: now() };
+  const req = { id: nextId(l, 'inc', l.increaseRequests), amountUsd: amount, reason: reasonText, who, identityVerified, status: 'pending', at: opts?.at || now() };
   l.increaseRequests = [...pruneClosed(l.increaseRequests || [], MAX_INCREASE_REQUESTS - 1, (x) => x.status === 'pending'), req];
   pushEvent(l, { at: req.at, kind: 'increase-request', who, identityVerified, amountUsd: amount, id: req.id });
   l.updatedAt = req.at;
@@ -689,7 +720,7 @@ export function setBudget(l, budgetUsd, who = 'human', opts = null) {
 // Human-only path: wired to the issue panel / dashboard resolvers, deliberately NOT exposed over MCP.
 // amountUsd (optional) = partial approval: grant less than requested (never more). Omitted = full amount.
 // opts: { approverIsAdmin?: boolean, project?: projectCapInfo } — the resolver
-// passes the real ADMINISTER_PROJECTS result; it is never taken from a payload.
+// passes Jira's own answer (budgetAdmin in resolvers.js); it is never taken from a payload.
 export function approveIncrease(l, id, approver = 'human', amountUsd, opts = {}) {
   const req = (l.increaseRequests || []).find((r) => r.id === id && r.status === 'pending');
   if (!req) return { ok: false, reason: 'no pending request with that id', ...summary(l, opts) };
@@ -962,7 +993,7 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
       `[SAMPLE] Seeded demo data: this issue is ${fmtUsd(l.spentUsd)} spent against a ${fmtUsd(l.budgetUsd)} budget `
       + `and the agent is asking for ${fmtUsd(plan.increaseUsd)} more. Approve it in the panel to see Done unblock, `
       + 'or clear the sample — this is sample data, not real spend.',
-      'sample-agent', { identityVerified: false });
+      SAMPLE_AGENT, { identityVerified: false, at });
     if (out.ok) { request = out.request; request.sample = true; }
   }
   l.updatedAt = at;
@@ -986,7 +1017,7 @@ export function clearSampleLedger(l, actor, at = now()) {
   l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
   l.sampleSpendUsd = 0;
   const sampleStops = (l.events || []).filter((e) => e.kind === 'stop' && e.sample === true).length;
-  l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === 'sample-agent' || isSampleSpend(e)));
+  l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === SAMPLE_AGENT || isSampleSpend(e)));
   // A stop recorded against sample money goes with the sample; a real stop stays.
   if (l.lastStop?.sample) {
     const ev = [...l.events].reverse().find((e) => e.kind === 'stop');

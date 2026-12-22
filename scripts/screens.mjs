@@ -7,7 +7,7 @@
 //    390x844 at dpr 2. Scrolled to the bottom and back first so scroll reveals run. Each asserts the text
 //    "Sample scenario" instead of the banner.
 // Every shot: no horizontal overflow, no console or page errors, no visible text under 12px, settle 2000ms before the
-// capture (count-ups, meters and the receipt settle by then). The Approve flow runs last, after the harness shots, and mutates only the temp store.
+// capture (meters and the receipt settle by then). The Approve flow runs last, after the harness shots, and mutates only the temp store.
 // The repo's .build/local is never touched.
 //
 // Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)

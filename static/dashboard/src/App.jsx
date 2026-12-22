@@ -122,7 +122,8 @@ function Setup({ d, refresh }) {
       <header className="page-head">
         <h1>Put this site on the meter</h1>
         <p>
-          Five steps, no terminal admin work. Want to see it stop an agent first? Jump to step 3 and load the labelled sample.
+          Five steps. An admin does three things once: generate the install secret (step 1), press Enable tools in Atlassian
+          Administration (step 2), attach the validator to Done (step 5). To see an agent stopped first, load the labelled sample in step 3.
         </p>
       </header>
       <ol className="path">

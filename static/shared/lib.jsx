@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
-import { Num } from './motion.jsx';
 import { Glyph } from './Glyphs.jsx';
 
-export { Num };
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
 export { default as BurnCurve } from './BurnCurve.jsx';
 export { default as Meter, Scale, usedPct, pctText, costUnknown } from './Meter.jsx';
@@ -185,6 +183,7 @@ export function ConnectBlocks({ issueKey, info }) {
         <p className="note">
           <b>First, once per install, an admin turns the tools on:</b> Atlassian Administration, Apps, Sites, this site, Connected apps,
           Burnrate+, Details, <b>Enable tools</b>. They are off by default, and until then the sign-in page has no site to pick.
+          Burnrate cannot read that switch, so nothing here says whether it is on.
         </p>
         <CopyBlock title="Shell" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
         <p className="note">

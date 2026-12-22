@@ -76,9 +76,6 @@ a { color: var(--text); text-decoration-color: var(--cab-lo); text-decoration-th
 .err { color: var(--stop); }
 .ok { color: var(--go); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.numc { position: relative; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.numc-hold { visibility: hidden; }
-.numc-live { position: absolute; left: 0; top: 0; }
 
 .gl { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .gl .dot { fill: currentColor; stroke: none; }
@@ -254,7 +251,7 @@ a { color: var(--text); text-decoration-color: var(--cab-lo); text-decoration-th
 .pr-bars { display: block; width: 100%; height: 38px; margin-top: 18px; }
 .pr-stamp { display: block; width: max-content; margin: 18px auto 2px; padding: 6px 16px; border: 3px solid #0A7340; border-radius: 6px; color: #0A7340; font: 700 19px/1.2 var(--sans); font-stretch: 116%; transform: rotate(-7deg); mix-blend-mode: multiply; animation: stamp .34s var(--ease) both; }
 .pr[data-feeding="1"] .pr-stamp { visibility: hidden; animation: none; }
-@keyframes stamp { from { opacity: 0; transform: rotate(-16deg) scale(1.9); } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-11deg) scale(1.14); } }
 .pr-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
 
 /* ---------- journey ---------- */

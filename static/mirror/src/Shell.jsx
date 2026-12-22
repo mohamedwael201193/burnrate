@@ -82,10 +82,11 @@ export default function Shell({ mirror }) {
 
   const step = nextStep(x, { run, move, approve, dashboard: () => show(DASH), restart });
   const last = x.log.findLast((e) => e.t !== 'say');
-  const shut = !driving && (b.verdict === 'over' || b.verdict === 'unconfigured');
-  const denied = shut && last?.t === 'denied';
+  const closed = b.verdict === 'over' || b.verdict === 'unconfigured';
+  const shut = closed && !driving; // the gate itself comes down when the cab reaches it
+  const denied = closed && last?.t === 'denied';
   const call = driving || x.status === 'Done' ? null : denied ? { ...last, denied: true } : x.nextTool;
-  const doneText = x.status === 'Done' ? 'Closed' : shut ? (x.refusal ? 'Refused' : 'Try it') : 'Allowed';
+  const doneText = x.status === 'Done' ? 'Closed' : closed ? (x.refusal ? 'Refused' : 'Try it') : 'Allowed';
 
   return (
     <>
@@ -101,17 +102,17 @@ export default function Shell({ mirror }) {
         </header>
 
         <div className="say-it" aria-live="polite">
-          <h1 key={step.h}>{driving ? 'The meter is running.' : step.h}</h1>
-          <p>{driving ? `An AI agent is working on ${open}. Every request it makes costs money.` : step.p}</p>
+          <h1 key={step.h}>{step.h}</h1>
+          <p>{step.p}</p>
           {(error || x.saveError) && <p className="err" role="alert">{error || 'This browser blocks storage, so a reload starts the demo over.'}</p>}
         </div>
-        <Proof x={x} driving={driving} />
-        <Road x={x} spent={rolled ? b.spentUsd : 0} driving={driving} shut={shut} hit={denied ? x.log.length : 0} call={call} />
+        <Proof x={x} />
+        <Road x={x} parked={!rolled} driving={driving} shut={shut} hit={denied ? x.log.length : 0} call={call} />
 
         <div className="keys" role="group" aria-label="What you can do">
-          <Key who="The agent" lit={step.key === 'agent'} state={x.finished ? 'ok' : shut ? 'no' : 'ok'} disabled={busy || x.finished || x.status === 'Done'} onClick={run}
-            title={step.key === 'agent' ? step.label : 'Run next tool'} note={x.finished ? 'Work finished' : denied ? 'Denied' : shut ? 'Try it' : 'Allowed'} />
-          <Key who="Jira" lit={step.key === 'done'} state={shut ? 'no' : 'ok'} disabled={busy || x.status === 'Done'} onClick={() => move('Done')} title="Move to Done" note={doneText} />
+          <Key who="The agent" lit={step.key === 'agent'} state={x.finished || !closed ? 'ok' : 'no'} disabled={busy || x.finished || x.status === 'Done'} onClick={run}
+            title={step.key === 'agent' ? step.label : 'Run next tool'} note={x.finished ? 'Work finished' : denied ? 'Denied' : closed ? 'Try it' : 'Allowed'} />
+          <Key who="Jira" lit={step.key === 'done'} state={closed ? 'no' : 'ok'} disabled={busy || x.status === 'Done'} onClick={() => move('Done')} title="Move to Done" note={doneText} />
           {step.key === 'dashboard' || step.key === 'restart'
             ? <Key who="You" lit onClick={step.fn} title={step.label} note={step.key === 'dashboard' ? 'Every ticket, one ledger' : 'From the beginning'} state="ok" />
             : <Key who="You" lit={step.key === 'approve'} state={x.request ? 'ask' : 'ok'} disabled={busy || !x.request} onClick={approve}

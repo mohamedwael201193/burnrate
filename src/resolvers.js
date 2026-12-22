@@ -7,8 +7,8 @@
 //     bulkFetch(keys) -> [{key, summary, status, statusCategory?}]   issues the CALLING USER can browse (asUser), max 100 keys per call
 //     canBrowse(issueKey) -> boolean                caller has BROWSE_PROJECTS on the issue (asUser)
 //     canEdit(issueKey) -> boolean                  caller has EDIT_ISSUES on the issue (asUser)
-//     canAdmin(issueKey) -> boolean                 caller has ADMINISTER_PROJECTS on the issue (asUser)
-//     canAdminProject?(projectKey) -> boolean       caller has ADMINISTER_PROJECTS on the project (asUser)
+//     canAdmin(issueKey) -> boolean                 caller is a budget admin on the issue (asUser, see budgetAdmin)
+//     canAdminProject?(projectKey) -> boolean       caller is a budget admin on the project (asUser)
 //     comment?(issueKey, text) -> boolean           post a Jira comment as the app (fail-soft: never blocks the action)
 //   },
 //   getProjectCap?(projectKey) -> capUsd|{capUsd}|null     KVS key project-cap:<KEY> (wired in index.js)
@@ -47,6 +47,12 @@ const verifiedActor = (context) => {
   return id && !isGenericIdentity(id) ? id : null;
 };
 const NO_ACTOR = { ok: false, reason: 'This needs a verified Jira account; no account identity was provided, so it was refused.' };
+
+// Who counts as "project admin" everywhere in Burnrate, from Jira's mypermissions answer: the project's own
+// administrators, or a Jira administrator who can see the project (they can make themselves project admin at any
+// moment, so refusing them protected nothing). A Jira admin the project is hidden from stays refused.
+export const budgetAdmin = (p) => p?.ADMINISTER_PROJECTS?.havePermission === true
+  || (p?.ADMINISTER?.havePermission === true && p?.BROWSE_PROJECTS?.havePermission === true);
 
 // Fail closed: any error or a missing answer means "no".
 async function may(deps, fn, issueKey) {

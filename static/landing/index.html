@@ -27,10 +27,12 @@
   --ease: cubic-bezier(.16, 1, .3, 1);
   --limit: 76.923%;   /* 100% of budget on a 0 to 130% linear scale, as in the product */
   --gut: clamp(20px, 4vw, 56px);
+  --top: 76px; --pad: clamp(88px, 11vw, 168px);   /* sticky header height, and the space a section opens with */
   color-scheme: light;
 }
 * { box-sizing: border-box; }
-html { background: var(--ground); -webkit-text-size-adjust: 100%; }
+/* Nothing brought into view, by link, key or focus, may land under the sticky header. */
+html { background: var(--ground); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--top) + 24px); }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { margin: 0; overflow-x: clip; color: var(--text); background: var(--ground); font: 400 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
@@ -48,8 +50,7 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid #1D5BCB; outline-offset: 4px; border-radius: 6px; }
 .on-ink :focus-visible, .foot :focus-visible { outline-color: var(--hold-d); }
 .wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding-inline: var(--gut); }
-section { scroll-margin-top: 72px; }
-.sec { padding-block: clamp(88px, 11vw, 168px); }
+.sec { padding-block: var(--pad); scroll-margin-top: calc(16px - var(--pad)); }   /* a section link lands on its heading, not on the space above it */
 .lead { max-width: 56ch; margin-top: 22px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.5; color: var(--muted); }
 .tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 1.5px dashed currentColor; border-radius: 7px; font: 600 13px/1 var(--mono); white-space: nowrap; }
 
@@ -70,7 +71,7 @@ section { scroll-margin-top: 72px; }
 
 /* ---------- top bar ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--cab); transition: background .35s, color .35s; }
-.top .wrap { display: flex; align-items: center; gap: 32px; min-height: 76px; }
+.top .wrap { display: flex; align-items: center; gap: 32px; min-height: var(--top); }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 700; font-stretch: 112%; letter-spacing: -.02em; text-decoration: none; }
 .brand .bg { fill: var(--ink); transition: fill .35s; } .brand .fg { fill: var(--cab); transition: fill .35s; }
 .top nav { display: flex; gap: 28px; margin-left: auto; }
@@ -123,7 +124,6 @@ section { scroll-margin-top: 72px; }
 .read-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 20px; }
 .big { font-size: clamp(60px, 8.4vw, 124px) !important; line-height: .88; font-weight: 700; font-stretch: 114%; letter-spacing: -.05em; color: var(--cab) !important; font-variant-numeric: tabular-nums; }
 .beat.stop .big { color: var(--stop-d) !important; }
-.beat.stop.arm .big { color: var(--cab) !important; }
 .of { padding-bottom: 4px; font-size: 18px; color: var(--on-ink-2) !important; } .of b { color: var(--on-ink); }
 .mt { position: relative; display: block; height: clamp(68px, 8vw, 112px); }
 .mt i { position: absolute; inset: 0; -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 11px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 11px); }
@@ -131,7 +131,7 @@ section { scroll-margin-top: 72px; }
 .mt .on { background: linear-gradient(90deg, var(--cab) 0 var(--limit), var(--stop-d) var(--limit)); clip-path: inset(0 calc(100% - var(--at, 0%)) 0 0); transition: clip-path .5s var(--ease); }
 .mt .held { background: var(--hold-d); clip-path: inset(50% calc(100% - var(--to, 0%)) 0 var(--at, 0%)); transition: clip-path 1s var(--ease); }
 .mt .post { left: var(--limit); right: auto; top: -9px; bottom: -9px; width: 6px; margin-left: -4px; border-radius: 3px; background: #FFFFFF; box-shadow: 0 0 0 4px var(--ink); -webkit-mask: none; mask: none; transition: transform .6s var(--ease), background .3s; }
-.beat.stop .post { background: var(--stop-d); } .beat.stop.arm .post { background: #FFFFFF; }
+.beat.stop .post { background: var(--stop-d); }
 .arm .post.drops { transform: translateY(-120px); }
 .arm .held { --to: 0% !important; }
 .scale { position: relative; height: 20px; margin-top: 14px; color: var(--on-ink-2); font: 500 14px/20px var(--mono); }
@@ -140,7 +140,7 @@ section { scroll-margin-top: 72px; }
 .lamp { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding: 16px 18px; border-radius: 14px; background: rgb(255 255 255 / .07); transition: background .3s; }
 .lamp::before { content: ""; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%; background: var(--go-d); box-shadow: 0 0 0 4px rgb(69 219 145 / .16); transition: background .3s, box-shadow .3s; }
 .lamp.hold::before { background: var(--hold-d); box-shadow: 0 0 0 4px rgb(130 184 255 / .18); }
-.beat.stop:not(.arm) .lamp::before { border-radius: 3px; background: var(--stop-d); box-shadow: 0 0 0 4px rgb(255 107 94 / .2); }
+.beat.stop .lamp::before { border-radius: 3px; background: var(--stop-d); box-shadow: 0 0 0 4px rgb(255 107 94 / .2); }
 .lamp span { color: var(--on-ink-2); font-size: 15px; } .lamp b { grid-column: 2; font-size: 19px; line-height: 1.25; }
 .reqs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .reqs li { padding: 12px 6px; border-radius: 10px; background: rgb(255 255 255 / .07); color: var(--on-ink); font: 600 15px/1.2 var(--mono); text-align: center; transition: transform .4s var(--ease), background .3s, color .3s; }
@@ -154,7 +154,7 @@ section { scroll-margin-top: 72px; }
 .strip b { display: block; font-size: 18px; } .strip p { color: var(--muted); font-size: 16px; } .strip a { color: var(--text); font-weight: 650; text-underline-offset: 4px; }
 
 /* ---------- the dial: the reader runs the meter. A real range input lies over the ticks ---------- */
-.dial { scroll-margin-top: 92px; display: grid; gap: 28px; margin-top: clamp(48px, 6vw, 88px); padding: clamp(24px, 4vw, 60px); border-radius: 28px; color: var(--on-ink); background: linear-gradient(180deg, #292D36, var(--ink) 140px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 0 #08090B; }
+.dial { display: grid; gap: 28px; margin-top: clamp(48px, 6vw, 88px); padding: clamp(24px, 4vw, 60px); border-radius: 28px; color: var(--on-ink); background: linear-gradient(180deg, #292D36, var(--ink) 140px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 0 #08090B; }
 .dial p { margin: 0; }
 .dial .tag { color: var(--cab); }
 .dial .mt .on { transition: none; }
@@ -215,7 +215,7 @@ section { scroll-margin-top: 72px; }
 .pr-stamp { display: block; width: max-content; margin: 26px auto 4px; padding: 8px 22px; border: 4px solid var(--go); border-radius: 8px; color: var(--go); font: 700 27px/1.2 var(--sans); font-stretch: 116%; transform: rotate(-7deg); mix-blend-mode: multiply; }
 .pr[data-s="done"] .pr-stamp { animation: stamp .36s var(--ease) both; }
 .pr[data-s="feed"] .pr-stamp { visibility: hidden; }
-@keyframes stamp { from { opacity: 0; transform: rotate(-16deg) scale(1.9); } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-11deg) scale(1.14); } }
 .pr-bars { display: block; width: 100%; height: 48px; margin-top: 26px; }
 
 /* ---------- inside Jira ---------- */
@@ -307,7 +307,8 @@ section { scroll-margin-top: 72px; }
 }
 @media (max-width: 599px) {
   body { font-size: 16px; }
-  .top .wrap { min-height: 66px; gap: 16px; } .brand { font-size: 18px; }
+  :root { --top: 66px; }
+  .top .wrap { gap: 16px; } .brand { font-size: 18px; }
   .hero-cta .btn { flex: 1 1 100%; }
   .device { padding: 8px 8px 10px; border-radius: 18px; } .device-top { padding: 4px 8px 10px; }
   .beat { padding: 26px 20px 28px; border-radius: 22px; }
@@ -431,7 +432,7 @@ section { scroll-margin-top: 72px; }
         </div>
       </article>
 
-      <article class="beat stop" style="--k:3" data-from="1.93" data-to="2.37" data-steps="2.37">
+      <article class="beat stop" style="--k:3" data-from="1.93" data-to="2.37">
         <div>
           <span class="beat-n">4</span>
           <h3>Past the limit, the agent stops</h3>
@@ -677,22 +678,16 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
   /* ---------- the deck: each card runs the meter from the last reading to its own ---------- */
   var money = function (v) { return '$' + v.toFixed(2); };
   var at = function (v) { return (v / 2 / 1.3 * 100).toFixed(2) + '%'; };
-  function setBeat(b, v) { b.querySelector('[data-money]').textContent = money(v); b.querySelector('.mt').style.setProperty('--at', at(v)); }
-  function armBeat(b) { b.classList.add('arm'); if (b.dataset.steps) setBeat(b, +b.dataset.from); }
-  function roll(b, from, to, ms, done) {
-    var t0 = performance.now(), el = b.querySelector('[data-money]');
-    b.querySelector('.mt').style.setProperty('--at', at(to));
-    (function f(t) { var p = clamp((t - t0) / ms); el.textContent = money(p < 1 ? from + (to - from) * (1 - Math.pow(1 - p, 3)) : to); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(t0);
-  }
+  function fill(b, v) { b.querySelector('.mt').style.setProperty('--at', at(v)); }
+  function armBeat(b) { b.classList.add('arm'); fill(b, +b.dataset.from); if (b.dataset.steps) b.querySelector('[data-money]').textContent = money(+b.dataset.from); }
+  // The figure steps through the running totals of the requests shown, never through amounts in between.
   function runBeat(b) {
-    var steps = (b.dataset.steps || '').split(',').filter(Boolean).map(Number), li = all('.reqs li', b);
-    if (!steps.length) { b.classList.remove('arm'); return; }
-    var from = +b.dataset.from, i = 0;
+    var steps = (b.dataset.steps || '').split(',').filter(Boolean).map(Number), li = all('.reqs li', b), i = 0;
+    if (!steps.length) { b.classList.remove('arm'); fill(b, +b.dataset.to); return; }
     (function next() {
       if (i >= steps.length) { b.classList.remove('arm'); return; }
-      var to = steps[i];
-      if (li[i]) li[i].classList.add('in');
-      roll(b, from, to, li.length ? 260 : 700, function () { from = to; i += 1; setTimeout(next, li.length ? 90 : 0); });
+      li[i].classList.add('in'); fill(b, steps[i]); b.querySelector('[data-money]').textContent = money(steps[i]);
+      i += 1; setTimeout(next, 340);
     })();
   }
   if (!still) {

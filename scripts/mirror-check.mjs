@@ -5,35 +5,12 @@
 //        node scripts/mirror-check.mjs https://…                                          (the deployed page)
 //        env PW_DIR: playwright-core install dir with its browsers/ (default ~/.cache/burnrate-pw); SHOTS: folder for screenshots.
 import assert from 'node:assert';
-import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { launch, overlaps, serve } from './browser.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PW_DIR = process.env.PW_DIR || path.join(process.env.HOME || '', '.cache', 'burnrate-pw');
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(PW_DIR, 'browsers');
-const { chromium } = createRequire(path.join(PW_DIR, 'noop.js'))('playwright-core');
 const SHOTS = process.env.SHOTS;
-
-let url = process.argv[2];
-let server;
-if (!url) {
-  const dist = path.join(ROOT, 'static', 'mirror', 'dist');
-  const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-  server = http.createServer((req, res) => {
-    let f = path.join(dist, path.normalize(new URL(req.url, 'http://x').pathname));
-    if (f.endsWith('/')) f += 'index.html';
-    if (!f.startsWith(dist) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' });
-    return res.end(fs.readFileSync(f));
-  });
-  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
-  url = `http://127.0.0.1:${server.address().port}/`;
-}
-
-const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const { url, close } = process.argv[2] ? { url: process.argv[2], close() {} } : await serve('static/mirror/dist');
+const browser = await launch();
 const SIZES = { desktop: [1440, 900, 'light'], laptop: [1280, 720, 'dark'], tablet: [820, 1180, 'light'], phone: [390, 844, 'light'] };
 try {
   for (const [name, [width, height, colorScheme]] of Object.entries(SIZES)) {
@@ -54,6 +31,11 @@ try {
       assert.ok(low <= height, `all three keys are on the first screen ${when}: ${low} of ${height}`);
     };
 
+    // Every figure on the stage, on every frame from the first: always one the ledger holds, never one in between.
+    await page.addInitScript(() => {
+      window.figures = new Set();
+      (function f() { document.querySelectorAll('.road-usd').forEach((e) => window.figures.add(e.textContent)); requestAnimationFrame(f); })();
+    });
     // The story. The stop plays by itself; then refused, approved, resumed, Done.
     await page.goto(url);
     assert.match(await page.locator('.top').innerText(), /SAMPLE data, not live Jira/);
@@ -71,6 +53,12 @@ try {
     await shot('2-refused');
     await press('Approve +$1.00');
     await page.locator('.paper', { hasText: 'Increase approved' }).waitFor();
+    for (let i = 0; i < 14; i += 1) { // while the paper feeds, and after the stamp
+      assert.deepEqual(await overlaps(page, '.paper', '.paper-h, .paper dl > div, .stamp'), [], `nothing on the receipt overlaps, sample ${i}`);
+      await page.waitForTimeout(130);
+    }
+    const [slip, slot] = await Promise.all(['.paper .stamp', '.slot'].map((q) => page.locator(q).boundingBox()));
+    assert.ok(slip.y + slip.height <= slot.y, 'the settled stamp clears the slot');
     await says(/You approved \+\$1\.00/);
     await panel.locator('.ans', { hasText: 'Done gate: allowed' }).waitFor();
     await fits('when approved');
@@ -84,6 +72,11 @@ try {
     await press('See the dashboard');
     const dash = page.frameLocator('iframe.dash');
     await dash.getByText('Nothing is waiting for you').waitFor();
+    // The same three figures everywhere: road, panel, dashboard.
+    assert.equal(await page.locator('.road-usd').innerText(), '$2.48');
+    assert.equal(await panel.locator('.dp-big').innerText(), '$2.48');
+    await dash.getByText('$2.48').first().waitFor();
+    assert.deepEqual(await page.evaluate(() => [...window.figures]), ['$2.37', '$2.48']);
     await shot('5-dashboard');
     await page.getByRole('tab', { name: 'Panel on the ticket' }).click();
     await panel.locator('.dp-big').waitFor({ timeout: 300 }); // already loaded: a tab never waits
@@ -123,7 +116,7 @@ try {
     await ctx.close();
   }
   // The widths between: nothing on the road covers the readout or leaves the screen.
-  for (const [width, height] of [[320, 640], [360, 740], [821, 1100], [1024, 768], [1180, 820], [1920, 1080], [2560, 1440]]) {
+  for (const [width, height] of [[320, 640], [360, 740], [821, 1100], [1024, 768], [1180, 820], [1920, 842], [1920, 1080], [2560, 1440]]) {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.goto(url);
     await page.locator('.call-tag em').waitFor();
@@ -135,7 +128,7 @@ try {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `width-${width}.png`) });
     await page.close();
   }
-  console.log('ok seven more widths');
+  console.log('ok eight more widths');
   // Reduced motion: no opening drive, straight to the stop.
   const still = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
   await still.goto(url);
@@ -144,5 +137,5 @@ try {
   console.log(`mirror check passed: ${url}`);
 } finally {
   await browser.close();
-  server?.close();
+  close();
 }
