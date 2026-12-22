@@ -1,0 +1,123 @@
+# Burnrate+ architecture
+
+[Setup](SETUP.md) · [Trust](TRUST.md) · [Evidence](EVIDENCE.md) · [README](../README.md)
+
+One Forge app for Jira, one ledger per issue.
+
+## Diagrams
+
+<img src="screens/identity-architecture.png" alt="Architecture: the hook, the agent tools and Claude Code telemetry reach one ledger per issue in the Forge app; the ledger feeds the Done validator, the issue panel and the dashboard in Jira" width="100%">
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        CC[Claude Code]
+        HK[PreToolUse hook]
+        HU[Human in Jira]
+    end
+    subgraph Forge["Forge app"]
+        MCP[rovo:mcp tools]
+        WT[webtriggers: otel-ingest, mcp-endpoint]
+        RES[panel + dashboard resolvers]
+        VAL[Done workflow validator]
+        LED[(KVS ledger per issue)]
+    end
+    subgraph Jira
+        PROP[issue property burnrate]
+        WF[Done transition]
+    end
+    CC --> MCP --> LED
+    CC --> WT --> LED
+    HK --> WT
+    HU --> RES --> LED
+    LED --> PROP
+    WF --> VAL --> LED
+```
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Human
+    participant Agent as Claude Code
+    participant Hook as PreToolUse hook
+    participant Forge as Forge app (KVS ledger)
+    participant Jira
+    Human->>Forge: set issue budget in panel (Edit Issues)
+    Agent->>Forge: get-budget / reserve-budget (rovo:mcp)
+    Forge-->>Agent: reserved, or refused above the remainder
+    Agent->>Forge: OTLP api_request (cost_usd, request_id)
+    Forge->>Jira: mirror summary to issue property "burnrate"
+    Agent->>Hook: next tool call
+    Hook->>Forge: verdict?
+    Forge-->>Hook: over budget
+    Hook-->>Agent: permissionDecision: deny
+    Agent->>Forge: request-increase (allowlisted, cannot spend)
+    Human->>Forge: Approve +$X in panel (human only)
+    Note over Hook,Forge: budget rises, hook lets work resume
+    Agent->>Jira: move to Done
+    Jira->>Forge: workflow validator
+    Forge-->>Jira: refuse while spent >= budget
+```
+
+<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, not Done. Reservations are advisory by default ([opt-in policy](SETUP.md#optional-require-a-reservation-first)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
+
+## One meter
+
+<img src="readme/meter-anatomy.png" alt="Meter anatomy: yellow ticks are spent, half-height blue ticks are held and not spent, the post is 100 percent of budget, red is past the limit" width="100%">
+
+Yellow ticks are spent, half-height blue ticks are reserved and not spent, the post is 100% of budget, and red is past it. The same geometry renders in the panel, the dashboard and the landing, so the state reads identically everywhere.
+
+<img src="readme/flow.png" alt="Five-beat flow: reserve, spend, stop, ask, approve" width="100%">
+
+Five beats: reserve → spend lands → hook stops → agent asks → human approves. The agent can do four of them; the fifth is structurally human-only.
+
+## Modules
+
+- `manifest.yml` — modules, scopes, runtime; no external egress
+- `src/budget.js` — pure ledger: reserve, release, spend, verdict, approve, cheapest unblock inputs
+- `src/otel.js` / `src/ingest.js` — OTLP parsing, webtrigger handlers, secret check
+- `src/resolvers.js` — panel/dashboard resolvers, validator, permission checks
+- `src/index.js` — Forge wiring, KVS, issue-property mirror
+- `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
+- `src/unblock.js` — cheapest-unblock pricing
+- `hooks/burnrate-gate.mjs` — prices each request before it is sent · `hooks/burnrate-hook.mjs` — the stop between tool calls · `hooks/burnrate-setup.mjs` — connects a project folder in one command
+- `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
+- `static/` — Custom UI panel, dashboard, landing, identity
+- `test/` — 223 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+
+## Repo map
+
+| Path | What is in it |
+|---|---|
+| `manifest.yml` | Forge modules, scopes, runtime |
+| `src/` | The app: ledger, ingest, resolvers, MCP |
+| `hooks/` | The hook, the gate and the setup command |
+| `skills/budget-guard/` | Skill for the Rovo agent |
+| `static/` | Custom UI panel and dashboard, landing page, demo mirror |
+| `scripts/` | Judge path, replay, local harness, screenshot and page builders |
+| `test/` | Tests and redacted captured payloads |
+| `docs/` | These documents and [evidence captures](evidence/README.md) |
+
+## MCP tools
+
+Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MCP gateway may suffix the environment, e.g. `get-budget_development`).
+
+| Tool | Verb | What it does | Writes |
+|---|---|---|---|
+| `get-budget` | GET | Budget, spent, reserved, remaining, verdict, cheapest unblock | no |
+| `reserve-budget` | CREATE | Reserves USD from the unreserved remainder; refused if it does not fit or no human set a budget | reservation |
+| `release-budget` | UPDATE | Releases the unused part of your reservation (owner identity; humans can release any in the panel) | reservation |
+| `request-increase` | CREATE | Asks a human for more; max 3 pending per issue, identical asks deduped | request |
+| `spend-report` | GET | Totals, open reservations, recent events, requests, unreserved-spend flags | no |
+
+A refusal is data, not only a sentence. Every refused call carries a stable `code` and a `nextAction` beside the `reason`, for example `OVER_BUDGET` → `request_increase`, `PROJECT_CAP` → `ask_project_admin`, `TOO_MANY_PENDING` → `wait_for_human` (full list: `REFUSALS` in `src/budget.js`). Both MCP paths return it. The fallback also sends `structuredContent` and tool annotations. Annotations are hints for the client; the refusals are enforced on the server.
+
+There is no approve tool. A person approves in the issue panel. The webtrigger fallback (`mcp-endpoint`) runs the same logic with underscore names and does not count as the MCP path.
+
+JQL (verified live in production 2026-12-22): `burnrateVerdict = "over"`, `burnrateSpentUsd > 2`, `burnrateRemainingUsd < 0`.
+
+## Scopes
+
+`storage:app`, `read:jira-work`, `write:jira-work`. Jira only on purpose: one product, one install. No external egress: `manifest.yml` declares no `permissions.external`.

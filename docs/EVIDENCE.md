@@ -1,0 +1,124 @@
+# Burnrate+ evidence
+
+[Setup](SETUP.md) · [Trust](TRUST.md) · [Architecture](ARCHITECTURE.md) · [README](../README.md)
+
+What ran live, what was tested locally, and what has not been tested. Every capture is indexed in [docs/evidence](evidence/README.md).
+
+## Live run: passed and refused
+
+December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The second column says where each row ran. **Production** is what the install link gives you.
+
+| # | Where | What happened | Proof |
+|---|---|---|---|
+| 1 | Development | Real Claude Code OpenTelemetry spend landed on BURN-1 ($0.00449301, a short test session — recorded, not a typical budget); retries deduped, no double count (dedupe shown on 22 December, `foundation-live.json` #20) | [`LIVE-PROOF.md`](evidence/LIVE-PROOF.md), [`foundation-live.json`](evidence/foundation-live.json) |
+| 2 | Development | **Hook answered deny** over budget to a hand-run `PreToolUse` payload: budget $0.001, spent $0.00449301, `permissionDecision: deny` (2026-12-21T20:33:20Z) | [`HOOK-DENY-LIVE.md`](evidence/HOOK-DENY-LIVE.md) |
+| 3 | Development | **Done refused** by the workflow validator: Jira answered 400 at $2.37 of $2.00 (#27), a scripted person approved (#32), Done then passed with 204 (#37), 2026-12-22. A refusal was also seen on 21 December but not captured | [`foundation-live.json`](evidence/foundation-live.json) |
+| 4 | Development | **`rovo:mcp` OAuth live**: tools/list, get-budget, reserve $0.50 accepted, reserve $5 **refused** above the remainder, request-increase $0.25 created pending, release returned the hold (2026-12-21T22:28Z) | [`ROVO-OAUTH-LIVE.md`](evidence/ROVO-OAUTH-LIVE.md) |
+| 5 | **Local harness** | **A real agent on a 14-file refactor, the whole chain.** Budget $0.40: it reserved $0.30, its cost landed, at 80% it was told to wrap up and asked for +$0.15, Done was refused at $0.4256, a scripted click approved, and the same session finished with 21 of 21 tests and Done allowed. On $0.35 its next command was denied. The ledger equals Claude Code's own total in all five runs. The budget tools ran over the backup endpoint, not Atlassian MCP | [`BILLING-SESSION.md`](evidence/BILLING-SESSION.md), [`CODING-SESSION.md`](evidence/CODING-SESSION.md) |
+| 6 | Local | Rogue-agent drill: 4/4 break-out attempts refused with named reasons; human-approval control passed | `scripts/rogue-agent-drill.mjs`, in `npm test` |
+| 7 | Production | Deployed (v2.24.0), fresh uninstall + reinstall verified on a clean demo site (v2.11.0); Done gate attached in production and verified 2026-12-22 | [`evidence/README.md`](evidence/README.md) |
+| 8 | Development | **The controls on live Forge**, 2026-12-22: 96 captured checks and three real Claude Code sessions, on development version 2.7.0, which was removed afterwards. One wound down at the 80% note, two were denied at the limit. Two were approved and finished, and Done then passed. The people and their permission answers were scripted | [`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md) |
+| 9 | Production | **Jira refused Done**: BURN-1 at $2.37 of $2.00, sample data (2026-12-22T06:56:47Z, again on every version since, last 10:47:52Z on v2.23.0); `burnrateVerdict = "over"` returned BURN-1 only. The $2.00 is the app's own sample budget: until v2.20.0 an early script's $5.00 stood there, which nobody had set | [`PRODUCTION-DEPLOY.md`](evidence/PRODUCTION-DEPLOY.md) |
+
+**Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. All three checks pass. Clear sample.
+
+## What is real, what is test
+
+| Real and live | Test, sample, or local |
+|---|---|
+| Forge app on burnrate.atlassian.net; Done refusal and JQL on the production install; `rovo:mcp` OAuth, hook stops, approvals and whole sessions on the development install | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
+| Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in the README: local harness, production code, Jira edges faked, banner says so |
+| Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | The people and their permission answers in the 22 December development run: scripted, labelled |
+| 223/223 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
+
+## Tested
+
+<p align="center"><img src="readme/proof.png" alt="Live proof card. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 223 of 223 local tests" width="100%"></p>
+
+| Claim | How to verify | Source |
+|---|---|---|
+| Whole arc locally: reserve → measure → hook deny + stop record → human approve → Done gate | `npm run judge` (production handlers; KVS/Jira labelled stand-ins) | `scripts/judge.mjs`, pinned by `test/judge-command.test.js` |
+| Hook blocks the next tool over budget | Whole sessions on live Forge (development) and on the harness + `npm test` | [`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md), `hooks/burnrate-hook.mjs` |
+| Real OTel logs parse; retries dedupe; logs+metrics never double count | `npm test` on captured payloads | `src/otel.js`, `src/budget.js`, `test/fixtures/` |
+| Reserve refuses above the remainder; spend consumes holds; release works | `npm test` | `src/budget.js` |
+| No approve tool for agents | Read the tool list | `manifest.yml` `rovo:mcp`, `src/mcp.js` |
+| Done refused over budget | Production, 2026-12-22, sample data: [`PRODUCTION-DEPLOY.md`](evidence/PRODUCTION-DEPLOY.md) | `src/resolvers.js` `validate` |
+| `rovo:mcp` OAuth tool calls incl. a refused reserve | Live capture | [`ROVO-OAUTH-LIVE.md`](evidence/ROVO-OAUTH-LIVE.md) |
+| Four break-out attempts by a rogue agent are refused | `node scripts/rogue-agent-drill.mjs` | 4/4 refused, in `npm test` |
+| Cheapest unblock pricing, under-sized ask detection | `npm test` | `src/unblock.js` |
+| Fail-closed secret, permissions, browse filtering | `npm test` | `src/ingest.js`, `src/resolvers.js` |
+
+### Claim by claim
+
+"Tested locally" means `npm test` or a local run covers the claim. "Not yet verified live" means read from code or docs only.
+
+| Claim | Where in code | Verified how | State, and where |
+|---|---|---|---|
+| `PreToolUse` hook blocks the next tool call while over budget | `hooks/burnrate-hook.mjs` | Hand-run payload live 2026-12-21; three real Claude Code sessions live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Real `api_request` logs parse (`cost_usd`, `request_id`, issue key) | `src/otel.js` | Captured-payload tests; three real sessions live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Dedupe within last 5,000 request/datapoint ids per issue | `src/budget.js` | Tests; the same batch sent twice live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Delta + cumulative temporality; logs/metrics never double count | `src/otel.js`, `src/budget.js` | Tests; logs and metrics both on in real sessions live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Reserve/release/verdict incl. exact-budget = over | `src/budget.js` | Tests; live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Fail closed without the correct secret | `src/ingest.js` | Tests; live 401 on development, live 503 on production where no secret exists yet | verified live, both |
+| Agent tools include no approve tool | `manifest.yml`, `src/mcp.js` | Tests; tool list and a refused `approve_increase` call live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) | verified live, development |
+| Panel approve/set-budget need Edit Issues, approver recorded | `src/resolvers.js` | Tests; budget cut and raise clicked live 2026-12-21; approve, part, reject live on development 2026-12-22 ([`FOUNDATION-LIVE.md`](evidence/FOUNDATION-LIVE.md)) with scripted people | rules verified live, approve button not yet clicked in Jira |
+| `rovo:mcp` caller checks (Browse/Edit), refusals reveal nothing | `src/resolvers.js` | Stubbed tests; OAuth calls live | wiring verified live, development |
+| Validator refuses Done while over | `src/resolvers.js` | Live refusal → raise → pass on development; refusal on production 2026-12-22 | verified live, both |
+| Issue property mirrors the summary | `src/index.js` | Read back on BURN-1, 2 and 3 | verified live, production |
+| Dashboard browse-filtering fails closed | `src/resolvers.js` | Stubbed Jira answers | tested locally |
+| JQL on `burnrate` property | `manifest.yml` | Live queries 2026-12-22: verdict/spent/remaining/budget aliases all discriminate ([`PRODUCTION-API-PROOF.md`](evidence/PRODUCTION-API-PROOF.md)) | verified live, production |
+| No external egress | `manifest.yml` | No `permissions.external` | read from manifest |
+
+## Recorded runs
+
+### One run through the gate
+
+<p align="center"><a href="https://burnrate-james32135s-projects.vercel.app/#held"><img src="readme/held.png" alt="Column chart of one recorded run. Spend climbs to $0.3569 over 21 requests under a $0.40 limit. The next request is held. After an approval of $0.40 it goes on by itself, and the run ends at $0.5389 of $0.80 with 21 of 21 tests passing." width="100%"></a><br><sub>One recorded run through the gate. Real Claude Code, local stand-in for Jira, scripted approval. Every bar is in <a href="evidence/gate-session.json">the capture</a>.</sub></p>
+
+### Overshoot in the recorded session (`npm run replay`)
+
+| Fact | Value |
+|---|---|
+| Budget | $0.0012 |
+| Request that crossed it | 3rd, at $0.00139583 |
+| Requests that landed after crossing | 5, adding $0.00226384 over about 11.9 s |
+| Where it halted | $0.00365967 (3.05× budget) |
+| After approval | 12 requests, adding $0.00433596 |
+| Final | $0.00799563 over 20 requests, equal to Claude's own total |
+| Requests without a reservation | 20 of 20: this agent was not told to reserve. In the [coding session](evidence/CODING-SESSION.md) it reserved first |
+
+Local harness, real Claude Code cost, deliberately tiny budget, so the percentage is not representative. Not a saving: a human approved the rest, and there was no control run.
+
+**What if the budget had been different?** The same 20 recorded requests, replayed against caps nobody set (`npm run replay -- --cap 0.002,0.005` tries your own):
+
+| Cap | Reached at request | Landed after it |
+|---|---|---|
+| $0.0012 (the real budget) | 3 | 17 requests, $0.00659980 |
+| $0.002 | 5 | 15 requests, $0.00595852 |
+| $0.004 | 9 | 11 requests, $0.00391203 |
+| $0.006 | 15 | 5 requests, $0.00191699 |
+| $0.01 | not reached | recording ends at $0.00799563 |
+
+It helps pick the next budget. It is not a saving either: with less budget the agent might have asked for more, and a person might have approved it.
+
+### The first local recording, 21 December
+
+| Step | Issues |
+|---|---|
+| Real Claude Code cost recorded | 4 (BURN-1, 2, 3, 7), $0.01679988 in total |
+| Went over budget | 2 (BURN-1, BURN-7) |
+| Agent asked for more | 2 (BURN-1, BURN-7) |
+| Stopped mid-session by the hook | 1 (BURN-7) |
+| Person approved, session resumed and finished | 1 (BURN-7) |
+
+Local harness, from [`local-recording.json`](evidence/local-recording.json) and [`hook-session.json`](evidence/hook-session.json). Four issues are too few for a rate, so none is given.
+
+**Honest limits of these runs:** agent cost on Forge is sub-cent test money, and the largest sessions, $0.33 to $0.55, ran on the local harness; whole sessions ran on the local harness and on the development install, not on production, which has no install secret yet; no session has yet joined Atlassian MCP reservations and measured cost in one run; live-Jira screenshots of the current build and a fresh-stranger click-through of the install link are still pending; one sample +$1.00 request on BURN-1 is waiting for a person.
+
+## Not proven live
+
+`rovo:mcp` sign-in, agent cost and a recorded stop on the **production** install: an admin has to press **Enable tools** and generate the install secret there first. The Rovo agent. The weekly privacy job that reports stored account IDs to Atlassian and erases closed ones (`src/privacy.js`): deployed, not yet seen to run, and Atlassian may ask for one more permission. Dashboard hiding a project the viewer cannot see (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
+
+## Not done yet
+
+Demo video upload; measured-savings study (no savings number is claimed anywhere); Confluence support (see [Limitations](TRUST.md#limitations)).
