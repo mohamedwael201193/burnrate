@@ -16,7 +16,8 @@
     "judge": "node scripts/judge.mjs",
     "replay": "node scripts/replay.mjs",
     "build:ui": "npm --prefix static run build",
-    "harness": "node scripts/local-harness.mjs"
+    "harness": "node scripts/local-harness.mjs",
+    "reconcile": "node scripts/reconcile.mjs"
   },
   "type": "module",
   "version": "0.1.0"
