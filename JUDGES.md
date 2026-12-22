@@ -57,7 +57,7 @@ Two installs, never mixed. Production is what you install.
 
 Production is v2.22.0, deployed 22 December 2026. Local: `npm test` 197/197, `npm run judge` 16/16.
 
-**The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent reserved, was denied an edit at its limit, asked, was approved by a click in the panel, and finished a three-file bug fix. The ledger equals Claude Code's own total ([capture](docs/evidence/CODING-SESSION.md), and the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
+**The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent reserved, was denied an edit at its limit, asked, was approved by a scripted click in the panel, and finished a three-file bug fix. The ledger equals Claude Code's own total ([capture](docs/evidence/CODING-SESSION.md), and the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
 The production refusal is on sample data with the sample's $2.00 budget. Until v2.20.0 that ticket carried a $5.00 budget from an early script, which nobody had set.
 

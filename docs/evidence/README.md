@@ -58,7 +58,7 @@ site. The live site is burnrate.atlassian.net; production v2.22.0 was deployed 2
 | 2 | A person clicks Approve in the live panel and the budget moves | Before/after panel screenshots with the approval queue entry | Pending click. The same resolver was verified on live Forge with a scripted person (full, partial, reject). BURN-1 is waiting with a sample +$1.00 request; the approver must be a project admin or a Jira admin who can see the project |
 | 3 | A Claude Code session stopped mid-work by the hook on the **production** install | Transcript against production | Pending: needs the production install secret. Captured on the development install, see above |
 | 4 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending: an admin must press **Enable tools** on the production install, then sign in with `/mcp`. The OAuth proof above is on the development install |
-| 5 | Demo video uploaded | YouTube link | Pending: the owner uploads it. What it shows, shot by shot: [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md) |
+| 5 | Demo video uploaded | YouTube link | Built 22 December 2026, 2:19. Upload pending: the owner does it. What it shows, shot by shot, and where each part was filmed: [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md) |
 
 ## How to add an artifact
 

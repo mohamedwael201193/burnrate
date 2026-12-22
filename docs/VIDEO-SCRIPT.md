@@ -1,74 +1,72 @@
-# Burnrate+ demo video — script
+# Burnrate+ demo video
 
-Output: `burnrate-demo.mp4` (1920×1080, 2:52, under the 5-minute limit).
-Captions are burned into every scene; there is no voice track (silent audio
-track only), so the video reads correctly muted. Built with ffmpeg from the
-existing screens in `docs/screens/` plus the landing hero crop. The landing
-screenshot is cropped to the hero only. NOTE: this cut predates the live hook
-deny (2026-12-21T20:33:20Z) and the design-redo screens (regenerated
-2026-12-21); its on-screen "hook pending" wording is stale and scenes 1 and 9
-must be recut before upload — do not present this cut as current status. Dashboard and panel screens are the local recording and keep their
-on-screen "Local harness, recorded Claude Code spend. Not a live Forge site."
-banner; captions say so too.
+Length 2:19, 1920×1080, narrated, English captions. Status: built on 22 December 2026, **not uploaded yet**. The owner uploads it to YouTube as Public.
 
-## Honesty rules applied
+## Where each part was filmed
 
-- The $2.00 / $2.37 / +$1.00 numbers are a **sample scenario** and are labelled
-  "sample" on every scene that uses them. They are not real spend.
-- Recorded local amounts are fractions of a cent from short Claude Code test
-  sessions, and are described that way.
-- Verified live 2026-12-21: Forge deploy + install on
-  burnrate.atlassian.net, OpenTelemetry ingest (real spend landed), issue
-  property mirrored, Done refusal in Jira followed by a human budget raise and
-  Done passing, external MCP tools enabled in Atlassian Admin (development install only), install link
-  obtained (click-through: already-installed), backend tests 187/187 (local), the
-  `PreToolUse` hook deny at 2026-12-21T20:33:20Z (BURN-1 budget $0.001, spent
-  $0.00449301, `permissionDecision: deny`; `docs/evidence/HOOK-DENY-LIVE.md`), and
-  the `rovo:mcp` OAuth call verified live 2026-12-21T22:28Z
-  (`docs/evidence/ROVO-OAUTH-LIVE.md`).
-- Still pending, stated as pending and never claimed: the YouTube upload of
-  this video (production v2.20.0 was deployed 2026-12-22). This video cut predates
-  the hook and OAuth proofs, so its on-screen pending wording must be recut
-  (scenes 1 and 9) before upload.
-- No savings or impact figure is claimed; none has been measured.
+Every scene names its source on screen. In short:
 
-## Recut plan (not recorded yet)
-
-Open on the refusal, not on the landing page. Every shot names where it was
-filmed. Drop a shot rather than describe something the footage does not show.
-
-| Time | Shot | Say or caption | Needs first |
+| Source | Scenes | What is real | What is not |
 |---|---|---|---|
-| 0:00–0:12 | Claude Code: the tool call comes back denied | "This agent just ran out of budget. It cannot give itself more." | — |
-| 0:12–0:30 | The same Jira issue: meter past the post, request waiting | "The budget lives on the ticket. SAMPLE data." | Load sample on the live site |
-| 0:30–1:05 | Claude Code calling get-budget, then a refused reserve-budget, through `rovo:mcp` | "Through Atlassian's MCP, signed in as a Jira user. The refusal says what to do next." | **Enable tools** on the production install, then the `/mcp` sign-in. Expect tool names ending `_production` |
-| 1:05–1:35 | Jira refuses Done, a person approves in the panel, Done passes | "Only a person can approve. There is no tool for it." | One click on **Approve +$1.00** by a Jira admin (BURN-1 is over budget now) |
-| 1:35–2:05 | The whole recorded session: stopped, approved, resumed | "Local harness, real Claude Code cost." | — |
-| 2:05–2:30 | Terminal: `npm run replay` | "It stopped at 3.05 times a tiny budget. We publish how late it is." | — |
-| 2:30–2:50 | README, "Try to break it" | "Remove the hook and you are past the stop. Here is what still holds." | — |
-| 2:50–3:00 | Close card | "The meter runs. A person decides." | — |
+| Local stand-in for Jira | the agent chain, the dashboard | The Claude Code session, its cost, the hook, the ledger and the panel are the app's own code and a real agent | Jira is faked. The clicks were made by a script. The dashboard shows sample data |
+| Live Jira Cloud, **production** install | Jira refuses Done, and the JQL search | Requests to Jira's REST API and Jira's own answers, 22 December 2026 | The budget and spend on that issue are sample data. It is drawn from the recorded answers, not a screen recording of Jira |
+| Live Atlassian MCP, **development** install | the five tools | Calls made over OAuth on 21 December 2026 | It is drawn from the recorded calls, not a screen recording |
 
-## Scenes in the old cut
+No run has joined all of these in one go. The film does not say it did.
 
-| Time | On screen | Burned-in caption |
+## Scene by scene
+
+| Time | On screen | Narration |
 |---|---|---|
-| 0:00–0:14 | STOP card, sample pills $2.00 / $2.37 / +$1.00 | Sample: $2.00 budget, $2.37 spent, agent asks for +$1.00. A person must approve more before work resumes. STALE in this cut: hook deny verified live 2026-12-21T20:33:20Z — recut caption before upload. |
-| 0:14–0:30 | Landing hero (cropped) | Claude Code reports real cost over OpenTelemetry. Burnrate+ puts that cost on the ticket, not in a monthly invoice surprise. |
-| 0:30–0:48 | Sample budget bar and three steps | Sample numbers only: the agent cannot approve itself. It requests +$1.00; a human approves in the panel; budget becomes $3.00. |
-| 0:48–1:08 | Panel over budget (local recording) | This screen is the local harness, labelled on screen: recorded Claude Code spend, fractions of a cent from short test sessions. OTel ingest verified live 2026-12-21. |
-| 1:08–1:26 | Dashboard Setup tab (local recording) | Tools: get-budget, reserve-budget, release-budget, request-increase, spend-report. There is no approve tool for the agent. |
-| 1:26–1:44 | Panel "Done is blocked" (local recording) | Verified live in Jira 2026-12-21: Done was refused over budget, a human raised the budget, then Done passed. |
-| 1:44–2:00 | Panel after approval (local recording) | Local recording: approval clicked in the harness. In Jira, approve and set-budget require Edit Issues and record the approver. |
-| 2:00–2:16 | Dashboard Overview (local recording) | Local-recording dashboard: portfolio budget, real OpenTelemetry spend, reservations, and issues over budget in one view. |
-| 2:16–2:38 | Honest status table | STALE in this cut — recut: hook deny + Done refusal/raise/pass + `rovo:mcp` OAuth verified live, backend 187/187; no savings figure claimed. |
-| 2:38–2:52 | Close card | Burnrate+: real agent cost on the Jira issue, Done refused over budget, and no agent tool that can approve more. Sample scenario restated. |
+| 0:00 | Claude Code: the next edit comes back denied | This coding agent just tried to edit a file, and was refused. Its Jira ticket is out of budget. |
+| 0:06 | The problem, with the cost figure and its source | Teams now hand Jira tickets to coding agents. Anthropic puts the average cost at about thirteen dollars per developer, per active day. But nothing on the ticket shows what the work cost, and nobody on the ticket can say stop. Burnrate Plus gives the ticket a budget, and enforces it. |
+| 0:24 | The task, and a budget typed into the panel | Here is the whole chain, with a real agent and its real cost. A person sets the limit on the issue. A third of a cent, so it runs out on camera. |
+| 0:33 | The setup command and its check | One command connects a project folder, and says whether the next tool call would run. |
+| 0:39 | The agent works. Blue ticks, then yellow | The agent reserves money before it works. Those are the blue ticks. Then it fixes the first bug, and the real price of each request turns the ticks yellow. |
+| 0:51 | The denial, and the request | At the limit, its next edit is denied before it runs. The agent can ask for more, and say why. It has no tool to approve. |
+| 1:01 | Approve is clicked. The receipt prints | Only a person can. One click moves the limit, and prints a receipt. |
+| 1:07 | The same session finishes | The same session picks up, and finishes the job. Three of three tests pass, and the ledger matches Claude Code's own total, to eight decimals. |
+| 1:18 | Jira's own refusal, then the JQL search | And this is live Jira, on the production install, with sample data. The ticket is over budget, so Jira itself refuses to move it to Done. The budget is searchable too: one query finds every ticket over its limit. |
+| 1:32 | The MCP calls and the tool list | Agents reach the budget through Atlassian's own MCP server, using the Forge `rovo:mcp` module, signed in as a Jira user. Reserve fifty cents: accepted. Reserve five dollars: refused. There are five tools, and none of them approves. |
+| 1:50 | The dashboard | Team leads get every ticket on one dashboard: who is over, who is waiting, and the smallest approval that unblocks the work. |
+| 1:58 | What it runs on, and the measured overshoot | It is one Forge app, for Jira, with no servers of its own. And it is honest about its limit. Cost arrives after each request, so a ticket can overshoot. We measured that, and we publish it. |
+| 2:10 | Close | Play it in your browser, or load the sample on your own site in one click. Burnrate Plus. The meter runs. A person decides. |
 
-## Rebuild notes
+## Where the numbers come from
 
-Slides were composed at 1920×1080 from `docs/screens/*.png` (landing hero
-crop, panel-over, panel-approved, dashboard overview and setup) with headline
-and caption text, then concatenated with ffmpeg (`libx264`, CRF 20, 30 fps,
-0.4 s fades, silent AAC track, faststart). The hook block is now verified live
-(2026-12-21T20:33:20Z) and design-redo screens are regenerated, so rebuild
-from the new `docs/screens/` and update scenes 1 and 9 before upload; the `rovo:mcp` OAuth call has since landed (2026-12-21T22:28Z), so the
-status scene must show it verified. Do not reuse this cut as-is.
+| Said or shown | Source |
+|---|---|
+| The agent session: $0.0035 budget, denied at $0.0036, +$0.01 approved, $0.0088 at the end | [`evidence/CODING-SESSION.md`](evidence/CODING-SESSION.md) |
+| Jira refuses Done, and the JQL result | [`evidence/PRODUCTION-DEPLOY.md`](evidence/PRODUCTION-DEPLOY.md) |
+| Reserve $0.50 accepted, $5 refused, five tools | [`evidence/ROVO-OAUTH-LIVE.md`](evidence/ROVO-OAUTH-LIVE.md) |
+| About $13 per developer per active day | [Claude Code docs, "Manage costs"](https://code.claude.com/docs/en/costs) |
+| How far a ticket can overshoot | [`JUDGES.md`](../JUDGES.md) |
+
+The narration is a synthetic voice (Kokoro, open licence, run locally). There is no music. No savings figure is claimed, because none was measured. The filmed session is sped up where the label says so.
+
+## For the YouTube page
+
+Title:
+
+```
+Burnrate+: a budget on the Jira ticket that stops the coding agent
+```
+
+Description:
+
+```
+Burnrate+ is a Forge app for Jira. It puts a coding agent's real cost on the ticket, denies the agent's next tool call when the budget is gone, and lets only a person approve more.
+
+Play the demo in your browser: https://burnrate-mirror.vercel.app
+Judge guide: https://burnrate-james32135s-projects.vercel.app/judges.html
+Evidence: https://burnrate-james32135s-projects.vercel.app/proof.html
+
+The agent chain is a real Claude Code session on a local stand-in for Jira. The Done refusal is live Jira Cloud on the production install, with sample data. The MCP calls were recorded live on the development install. The narration is a synthetic voice.
+
+0:00 The agent is out of budget
+0:24 One agent, one small budget
+0:51 Denied, asked, approved, finished
+1:18 Live Jira refuses Done
+1:32 Through Atlassian MCP
+1:50 Dashboard and limits
+```

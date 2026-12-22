@@ -72,7 +72,7 @@ One Forge app, Jira only, no servers of our own and no outbound requests. An iss
 
 On the production install: Jira refused Done at $2.37 of $2.00 (sample data), and JQL found the over-budget issue.
 On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
-On a local stand-in for Jira, in the video: a real agent on a real bug fix reserved, was denied an edit at its limit, asked, was approved with a click, and finished with all tests passing.
+On a local stand-in for Jira, in the video: a real agent on a real bug fix reserved, was denied an edit at its limit, asked, was approved with a scripted click, and finished with all tests passing.
 Not yet on production: the MCP sign-in and an agent's own cost.
 
 ## Challenges, and what we learned
@@ -189,7 +189,7 @@ What cost time:
 ## AI tools used (required question)
 
 ```
-Claude Code (Claude Opus, Sonnet and Haiku) wrote and reviewed code, tests, documentation, the demo mirror and the video. The owner directed the work and made the product decisions. Claude Code is also the agent the product controls, and the sessions in our evidence are real Claude Code runs. [OWNER: add any other AI tool you used, then delete this bracket]
+Claude Code (Claude Opus, Sonnet and Haiku) wrote and reviewed code, tests, documentation, the demo mirror and the video. The video's narration is a synthetic voice (Kokoro, an open model run locally). The owner directed the work and made the product decisions. Claude Code is also the agent the product controls, and the sessions in our evidence are real Claude Code runs. [OWNER: add any other AI tool you used, then delete this bracket]
 ```
 
 ## Only the owner can do these
@@ -199,5 +199,5 @@ Claude Code (Claude Opus, Sonnet and Haiku) wrote and reviewed code, tests, docu
 - [ ] Team: if anyone else worked on this, invite them on Devpost and make sure they accepted before the deadline. If you worked alone, leave the team as you.
 - [ ] Survey questions are about you and your experience, so they are not drafted here.
 - [ ] Open the installation link on a site without Burnrate and run the four sample steps.
-- [ ] Upload the video to YouTube as **Public** and open it signed out.
+- [ ] Listen to the video once, then upload it to YouTube as **Public**, not as made for kids. Title, description and chapters are ready in [`VIDEO-SCRIPT.md`](VIDEO-SCRIPT.md#for-the-youtube-page). Add the caption file. Open the link signed out.
 - [ ] Check that no bracket is left in any field, then submit. After the deadline the form is locked.
