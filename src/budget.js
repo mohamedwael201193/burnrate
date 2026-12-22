@@ -318,7 +318,7 @@ export function summary(l, projectOpts = null) {
     forecast: forecast(l),
     overBudgetAt: l.overBudgetAt || null,
     sessions: Object.keys(l.sessions || {}).length,
-    openReservations: (l.reservations || []).filter((r) => r.status === 'open').map((r) => ({ id: r.id, remainingUsd: r.remainingUsd })),
+    openReservations: (l.reservations || []).filter((r) => r.status === 'open').map((r) => ({ id: r.id, remainingUsd: r.remainingUsd, via: r.via === 'atlassian' ? 'atlassian' : 'backup' })),
     // 'attached' means the validator has run at least once; gateLastSeenAt is
     // when it last ran. Neither proves it is still attached to the workflow.
     doneGate: l.gateSeenAt ? 'attached' : 'not-attached',
@@ -647,7 +647,7 @@ export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReserv
   if (kept.length >= MAX_RESERVATIONS) {
     return { ...refusal('TOO_MANY_RESERVATIONS', `This issue already has ${MAX_RESERVATIONS} open reservations; release or let one expire before reserving more. Open reservations are never evicted to make room.`), ...summary(l, opts) };
   }
-  const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now() };
+  const r = { id: nextId(l, 'res', l.reservations), amountUsd: amount, remainingUsd: amount, who, status: 'open', at: now(), via: opts?.via === 'atlassian' ? 'atlassian' : 'backup' };
   l.reservations = [...kept, r];
   l.updatedAt = r.at;
   pushEvent(l, { at: r.at, kind: 'reserve', who, amountUsd: amount, id: r.id });

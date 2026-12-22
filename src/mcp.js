@@ -138,7 +138,7 @@ function dispatch(name, args, l, who, opts = {}, project = null) {
     case 'spend_report':
       return text({ ...summary(l, project), forecast: forecast(l), events: (l.events || []).slice(-20), increaseRequests: (l.increaseRequests || []).slice(-20) });
     case 'reserve_budget': {
-      const out = reserve(l, args.amountUsd, who, { project });
+      const out = reserve(l, args.amountUsd, who, { project, via: opts.via });
       return text(out, !out.ok);
     }
     case 'release_budget': {

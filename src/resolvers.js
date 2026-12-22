@@ -83,7 +83,7 @@ export async function runAction(name, payload, deps, who) {
     const allowed = await may(deps, READS.has(name) ? 'canBrowse' : 'canEdit', issueKey);
     if (!allowed) return NO_ACCESS;
   }
-  const out = await callTool(name, { ...payload, issueKey }, deps, who, { identityVerified });
+  const out = await callTool(name, { ...payload, issueKey }, deps, who, { identityVerified, via: 'atlassian' });
   if (!out) return { ok: false, reason: `unknown tool ${name}` };
   return JSON.parse(out.content[0].text);
 }
