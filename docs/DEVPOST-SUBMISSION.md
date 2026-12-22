@@ -37,7 +37,7 @@ Best app with Atlassian MCP
 Bonus explanation, if asked:
 
 ```
-Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-budget, reserve-budget, release-budget, request-increase and spend-report. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Four of the five were called live over OAuth on 21 December 2026, including one refused reservation; spend-report was not.
+Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-budget, reserve-budget, release-budget, request-increase and spend-report. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Four of the five were called live over OAuth on the development install on 21 December 2026, including one refused reservation; spend-report was not. On 22 December the endpoint answered OAuth calls for this app with 5 tools without a _development suffix; get-budget, reserve-budget, release-budget and spend-report were called by our own script, not Claude Code. It points to the production install, but the reply does not name the environment.
 ```
 
 ## What it does (project description)
@@ -66,14 +66,14 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 223 tests.
+One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 324 tests. Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in the repository, tested locally, and not deployed.
 
 ## What ran live
 
 On the production install: Jira refused Done at $2.37 of $2.00 (sample data), and JQL found the over-budget issue.
 On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
 On a local stand-in for Jira, in the video: a real agent on a 14-file refactor with a $0.40 budget, asked for one file per step, reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved with a scripted click, and finished with all 21 tests passing. On a $0.35 budget its next command was denied. These sessions used our backup endpoint, not Atlassian MCP.
-Not yet on production: the MCP sign-in and an agent's own cost.
+Not yet on production: a Claude Code MCP sign-in and an agent's own cost.
 
 ## Challenges, and what we learned
 
@@ -82,7 +82,7 @@ Real runs found flaws no test had. Our hook also blocked the lookup Claude Code 
 
 ## Limits
 
-The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; it is not independent metering. The gate has run on a local stand-in for Jira, not yet against a live site. The Done check covers the issue budget, not the project cap, and lets work through if Burnrate itself fails. We have not measured savings and claim none.
+The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; it is not independent metering. The gate has run on a local stand-in for Jira, not yet against a live site. On the installed app the Done check covers the issue budget, not the project cap, and lets work through if Burnrate itself fails; the change to both is not deployed. We have not measured savings and claim none.
 
 ## What's next
 
@@ -94,7 +94,7 @@ The same whole session on the production install, more agents than Claude Code, 
 ```
 Built on Atlassian Forge (app ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) for Jira.
 Modules in manifest.yml: jira:issuePanel, jira:globalPage, jira:workflowValidator, jira:entityProperty, webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
-Atlassian MCP: the rovo:mcp module exposes five tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); the production sign-in is not confirmed yet.
+Atlassian MCP: the rovo:mcp module exposes five tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
 The Claude Code hook and the secret-protected webtrigger endpoint support the product. The bonus claim rests on rovo:mcp only.
 ```
 

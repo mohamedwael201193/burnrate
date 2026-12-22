@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production v2.23.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
+site. The live site is burnrate.atlassian.net; production runs v2.25.0 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment. Spend tickets, the unreported-spend rule, the cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are tested and seen locally, and **not deployed** to either install.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-21, development install)
 
@@ -30,10 +30,11 @@ site. The live site is burnrate.atlassian.net; production v2.23.0 was deployed 2
 | [`BILLING-SESSION.md`](BILLING-SESSION.md), [`billing-session.json`](billing-session.json) | A real agent on a 14-file refactor, five times on budgets from $0.20 to $1.00: reserve, cost, the 80% note, a denied command, ask, approve, finish, and the Done check refusing and allowing. Also how far each run went over, and two runs nothing stopped in time. Ledger equal to Claude Code's own total in all five | Local harness, real Claude Code (Opus), budget tools over the backup endpoint. **Not** Forge, **not** Atlassian MCP |
 | [`GATE-SESSION.md`](GATE-SESSION.md), [`gate-session.json`](gate-session.json) | The same refactor through the gate, which prices each model request before it is sent: seven runs on $0.20 to $0.40, none over. Three runs with Claude Code's own `--max-budget-usd` beside it | Local harness, real Claude Code (Opus) — **not** Forge, **not** live Jira |
 | [`CODING-SESSION.md`](CODING-SESSION.md), [`coding-session.json`](coding-session.json) | The whole chain with a real agent on a real bug fix: reserve, cost, an edit denied at the limit, ask, a click in the panel, finish, 3 of 3 tests. Ledger equal to Claude Code's own total, $0.00881633. A second run wound down at 80% without a denial | Local harness, real Claude Code (haiku), budget tools over the backup endpoint. **Not** Forge, **not** Atlassian MCP |
+| [`TICKET-SESSION.md`](TICKET-SESSION.md) | Two real Claude Code sessions with tickets required: refused without the MCP server, ran with it, Done waited for a confirmation | Local harness with a stand-in Atlassian MCP server. **Not** Forge |
 | [`JUDGE-RUN.md`](JUDGE-RUN.md) | The full output of one `npm run judge` | Local, stand-ins for Jira and storage |
 | [`SETUP-SESSION.md`](SETUP-SESSION.md) | A folder connected only by `burnrate-setup.mjs`: real Claude Code cost lands to the last digit, the agent stops at the limit, and a session started without the env file is denied | Local harness, real Claude Code (haiku) — **not** Forge |
 | [`local-recording.json`](local-recording.json) | Real Claude Code sessions' OpenTelemetry spend landing on issue ledgers, budgets set through the real resolver, MCP reserve/request flows | Local harness (`scripts/local-harness.mjs`) — **not** Forge, **not** live Jira |
-| `npm test` (223/223) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
+| `npm test` (324/324) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
 
 | [`hook-session.json`](hook-session.json) | Real Claude Code (haiku, high effort) session on BURN-7, budget $0.0012: read a.txt+b.txt, next tool denied by the PreToolUse hook at $0.0014 spent, agent called request_increase (+$0.05, `inc-1`), human approved in the resolver, same session resumed and completed all 8 files | Local harness (production `src/` + hook + OTel + MCP; Jira edges faked) — **not** live Forge |
 | [`../screens/sample-dashboard-desktop.png`](../screens/sample-dashboard-desktop.png), [`../screens/sample-panel-over-desktop.png`](../screens/sample-panel-over-desktop.png), [`../screens/landing-desktop.png`](../screens/landing-desktop.png) (+ mobile/within) | Fresh sample-scenario screens, SAMPLE-labelled ($2.37 of $2.00, +$1.00 pending, cheapest unblock +$0.38) | Local harness / static landing, regenerated 2026-12-22 — **not** live Jira |
@@ -45,6 +46,8 @@ site. The live site is burnrate.atlassian.net; production v2.23.0 was deployed 2
 | JQL search on the `burnrate` issue property; production install/secret state | [`docs/evidence/PRODUCTION-API-PROOF.md`](PRODUCTION-API-PROOF.md) | 2026-12-22T02:04–02:08Z: `burnrateVerdict = "within"` → BURN-1/2/3, `burnrateSpentUsd > 2` → BURN-1 only, remaining/budget aliases discriminate, counts agree. Production-only installs up-to-date (v2.16.0); both production webtriggers 503 fail-closed (no install secret generated yet, no legacy variable); `rovo:mcp` endpoint 401 without OAuth; pending SAMPLE +$1.00 on BURN-1 has no API approve path and needs project admin + panel click. |
 | Done validator runs in production on v2.17.0 and v2.19.0; storage reads no longer answer 404 | [`docs/evidence/PRODUCTION-DEPLOY.md`](PRODUCTION-DEPLOY.md) | 2026-12-22T03:47Z and 04:38Z: BURN-3 moved to Done with the validator running (within budget, so allowed; this is not a refusal). API metrics: 223 storage reads answered 404 in the 7 days before the deploy, none after. v2.18.0 confirmed it with a check that would show any fallback. The app's own icon is what Forge serves for the panel and the dashboard. |
 | Jira refuses Done over budget in production, v2.20.0; `over` JQL hit | [`docs/evidence/PRODUCTION-DEPLOY.md`](PRODUCTION-DEPLOY.md) | 2026-12-22T06:56:47Z: BURN-1 to Done answered 400 with Burnrate's message at $2.37 of $2.00 (SAMPLE data); BURN-2 and BURN-3 answered 204. `burnrateVerdict = "over"` → BURN-1 only. |
+
+| Hook reservation rule on hand-fed payloads; `rovo:mcp` OAuth calls (v2.25.0) | [`PRODUCTION-MCP.md`](PRODUCTION-MCP.md) | Our own script and hand-fed payloads, not Claude Code. The OAuth reply does not name the environment |
 
 ## Demo mirror (not live Jira)
 
@@ -58,8 +61,8 @@ site. The live site is burnrate.atlassian.net; production v2.23.0 was deployed 2
 | --- | --- | --- | --- |
 | 1 | Dashboard rollup across issues on the live site | Dashboard screenshots from the live site | Totals verified on live Forge (development, `FOUNDATION-LIVE.md`). The owner's browser saw the Issues, Activity and Setup tabs on production at 06:26Z (v2.19.0); no screenshot is in this folder |
 | 2 | A person clicks Approve in the live panel and the budget moves | Before/after panel screenshots with the approval queue entry | Pending click. The same resolver was verified on live Forge with a scripted person (full, partial, reject). BURN-1 is waiting with a sample +$1.00 request; the approver must be a project admin or a Jira admin who can see the project |
-| 3 | A Claude Code session stopped mid-work by the hook on the **production** install | Transcript against production | Pending: needs the production install secret. Captured on the development install, see above |
-| 4 | Production `rovo:mcp` OAuth tool names + live-Jira screenshots | OAuth call with `_production` tools; panel/dashboard screenshots in user Chrome | Pending: an admin must press **Enable tools** on the production install, then sign in with `/mcp`. The OAuth proof above is on the development install |
+| 3 | A Claude Code session stopped mid-work by the hook on the **production** install | Transcript against production | Pending. Captured on the development install, see above |
+| 4 | Claude Code calling production `rovo:mcp`, and live-Jira screenshots | A Claude Code transcript; panel and dashboard screenshots | Pending. Our own script has made OAuth calls, see `PRODUCTION-MCP.md` |
 | 5 | Demo video uploaded | YouTube link | Built 22 December 2026, 2:49. Upload pending: the owner does it. What it shows, shot by shot, and where each part was filmed: [`docs/VIDEO-SCRIPT.md`](../VIDEO-SCRIPT.md) |
 
 ## How to add an artifact

@@ -4,6 +4,8 @@
 
 Install the app in Jira, connect Claude Code, and change the settings.
 
+**Read this first.** Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. This page describes the repository. The install link, and the Setup tab you get from it, are v2.25.0.
+
 ## Setup for admins
 
 Jira only — do not add Confluence (see [Limitations](TRUST.md#limitations)).
@@ -23,23 +25,23 @@ Jira only — do not add Confluence (see [Limitations](TRUST.md#limitations)).
    npx forge install --site <your-site>.atlassian.net --product jira -e production
    ```
 
-   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production v2.23.0 installed/up-to-date on burnrate.atlassian.net.
+   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v2.25.0 on burnrate.atlassian.net.
 
-2. **Generate the install secret.** Dashboard → Setup tab → **Generate install secret** (site admin). No terminal needed. Without a secret both webtriggers return 503 with that instruction; a wrong secret gets 401. **Rotate secret** revokes the old value immediately.
+2. **Generate the install secret.** Dashboard → Setup tab → **Generate install secret** (site admin). No terminal needed. On a new install, this branch also sets spend tickets to **Required** at this step ([site settings](#site-settings)). Without a secret both webtriggers return 503 with that instruction; a wrong secret gets 401. **Rotate secret** revokes the old value immediately.
 
-3. **Attach the validator to Done.** Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish. Attached and refusal verified live on burnrate.atlassian.net; it refused BURN-1 in production on 2026-12-22.
+3. **Attach the validator to Done.** Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish. It refused BURN-1 in production on 2026-12-22, on sample data.
 
-4. **Enable external MCP.** Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate+ → Details → **Enable tools**. Off by default and set per installation; without it the sign-in page has no site to pick and Claude Code cannot reach `rovo:mcp`. On burnrate.atlassian.net it was on for the development install; the production install needs it again, not confirmed yet.
+4. **Enable external MCP.** Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate+ → Details → **Enable tools**. Off by default and set per installation; without it the sign-in page has no site to pick. With the reservation rule on, an agent cannot work without these tools. On 22 December the endpoint answered OAuth calls made by our own script ([what that shows](evidence/PRODUCTION-MCP.md)).
 
 5. **Try it in two minutes.** Open any issue → Burnrate panel → **Load sample** (admin, untouched issue): the labelled $2.00/$2.37 scenario writes to a real ledger, **Check the agent stop** denies, **Reserve $0.50 as the agent** and **Check the Done gate** refuse before approval, and all three pass after it, **Clear** restores the issue exactly. Sample writes nothing to Jira comments and is badged SAMPLE until cleared.
 
 ## Setup for Claude Code users
 
-One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in. Its last line there starts plain `claude`; the gate line below comes from these docs:
+One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in (this branch's tab adds `--actor`, your account ID). Its last line there starts plain `claude`; the gate line below comes from these docs. The downloaded files are whatever is published on the landing site; this branch's hook files are not deployed, so take them from the repository's `hooks/` folder to get what this page describes.
 
 ```
 curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs
-node burnrate-setup.mjs --issue BURN-1 --mcp "<mcp webtrigger URL>" --ingest "<ingest webtrigger URL>" --rovo "https://mcp.atlassian.com/forge/<APP_ID>"
+node burnrate-setup.mjs --issue BURN-1 --mcp "<mcp webtrigger URL>" --ingest "<ingest webtrigger URL>" --rovo "https://mcp.atlassian.com/forge/<APP_ID>" --actor "<your account ID>"
 source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
 ```
 
@@ -49,14 +51,14 @@ source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
 |---|---|
 | `hooks/burnrate-hook.mjs` | The hook. Kept if it is already there |
 | `hooks/burnrate-gate.mjs` | The gate: prices each model request before it is sent. Kept if it is already there |
-| `.claude/settings.local.json` | Two hook entries, merged into what the file has |
+| `.claude/settings.local.json` | Three hook entries (`SessionStart`, `PreToolUse`, `PostToolUse`), merged into what the file has |
 | `.claude/burnrate.env` | Cost reporting, the budget address and the secret. Readable by you only, and kept out of git |
 
 It also adds the budget tools to Claude Code, and ends by asking the hook what it would do now: `WOULD RUN` or `WOULD BE DENIED`. Ask again at any time with `node burnrate-setup.mjs --check`, which records no stop on the issue.
 
 **If you forget the `source` step, nothing runs unmetered.** Claude Code ignores cost reporting that comes from a project folder, so a person has to turn it on in their own shell. Without it the hook has no budget to read and denies every tool call.
 
-For the Atlassian tools, do admin step 4 first, then run `/mcp` in Claude Code, choose `burnrate` and sign in. To set everything up by hand, open **Set it up by hand instead** in the Setup tab; it has the full hook file too.
+The Atlassian tools are needed while the reservation rule is on, which is the default. Do admin step 4 first, then run `/mcp` in Claude Code, choose `burnrate` and sign in. To set everything up by hand, open **Set it up by hand instead** in the Setup tab; it has the full hook file too.
 
 ## The hook
 
@@ -81,26 +83,47 @@ Cost arrives with Claude Code's log export, every 5 seconds by default (`OTEL_LO
 
 What can still pass it: [the list](evidence/GATE-SESSION.md#what-can-still-pass-it).
 
-## Optional: require a reservation first
+## The reservation rule
 
-`BURNRATE_REQUIRE_RESERVATION` is off by default, and then nothing changes. **Deployed to development and production on 22 December. Tested locally only: not yet run live on either install.**
+On by default. **In this repository only, not deployed.** The hook refuses a tool call unless the issue has an open reservation made through the Atlassian MCP server (`rovo:mcp`). Over budget, everything is refused anyway.
 
-| Value | While the issue is within budget, a tool call is denied unless the issue has |
+| `BURNRATE_REQUIRE_RESERVATION` | A tool call needs |
 |---|---|
-| `atlassian` | an open reservation made through the Atlassian MCP action path (`rovo:mcp`) |
-| `1` or `true` | any open reservation, including one made through the backup webtrigger |
+| unset, blank, `atlassian`, or anything unrecognised | a reservation made through the Atlassian MCP server |
+| `1`, `true`, `yes`, `on`, `any` | any open reservation, the backup endpoint's included |
+| `0`, `false`, `no`, `off` | no reservation. Ignored where the site requires spend tickets |
 
-To turn it on, add `export BURNRATE_REQUIRE_RESERVATION='atlassian'` to `.claude/burnrate.env` and start Claude Code from a shell that has read it. Running the setup command again keeps the line. `yes`, `on` and `any` mean the same as `1`; any other value counts as `atlassian`.
+The denial carries `RESERVATION_REQUIRED` and the next action `reserve_budget`. `reserve-budget` itself, and `ToolSearch` loading only it, pass. When a reservation is used up, released or expired (2 hours), the agent reserves again. The budget check goes over the backup webtrigger. Subagents share their parent's session, so they work on its reservation.
 
-The denial carries `RESERVATION_REQUIRED` and the next action `reserve_budget`. `reserve-budget` itself, and `ToolSearch` loading only it, pass. When a reservation is used up, released or expired, the agent must reserve again.
+## Spend tickets
 
-Limits:
+A reservation made through the Atlassian MCP server returns a one-time ticket. The `PostToolUse` entry redeems it, which binds the reservation to that session. The session's reported cost then counts against that reservation, up to its amount, and for 10 minutes after it closes. Backup reservations get no ticket.
 
-- The budget check itself still goes over the backup webtrigger.
-- The reservation belongs to the issue, not to one agent. A Rovo agent's reservation goes through the same action path, so it counts too.
-- The hook is a local file.
-- `atlassian` needs the app version that stores where a reservation came from. That version is deployed to development and production (22 December). On an older version no reservation carries that mark, so every tool call except reserving and the four that always pass is denied.
-- It needs the hook file from this version. Setup keeps a hook file that is already there, so replace an older one by hand.
+Cost that no ticket covers is **held** where the site requires tickets: it is not counted as spend, it counts against the budget, and Done waits until a person confirms it. A ticket proves who reserved and for which issue. It does not prove the amount.
+
+Send an `idempotencyKey` with `reserve-budget`: a retry then returns the same reservation instead of holding the money twice.
+
+## Site settings
+
+Dashboard → **Rules for this site**. Only a site admin can change them.
+
+| Setting | Values | Without a record |
+|---|---|---|
+| Spend tickets | Required: cost with no ticket is held. Optional: it counts as spend | Optional. A new install is set to Required when its first secret is generated |
+| If Burnrate cannot check a budget at Done | Let it through, or Block it | Let it through |
+
+With "Let it through", an outage can let an issue close unchecked. The setting is read from the same storage that may be failing: a running instance uses the value it last read, and otherwise lets Done through.
+
+## The Done rules
+
+Done is refused when the issue is over budget; when its project is at its cap and agents have worked on the issue; when an agent reservation has no reported cost; or when cost is held. For the last two, someone with Edit Issues opens the panel and chooses **Confirm spend**, typing what the work cost, 0 included. The confirmer may be the account the agent used; that is recorded and shown.
+
+## Moving an existing install
+
+1. Deploy the app **before** you publish the new hook files.
+2. On the server, ticket handling changes nothing until a site admin sets tickets to **Required**. Two Done rules do apply at once: new agent reservations without reported cost now wait at Done, and a project cap, if you set one, is now enforced at Done.
+3. A hook file from an earlier version cannot redeem tickets. Delete `hooks/burnrate-hook.mjs` and run the setup line again; setup keeps a file that is already there.
+4. The reservation rule is on for the new hook. To opt out on one machine, set `BURNRATE_REQUIRE_RESERVATION=off` in `.claude/burnrate.env`. It is ignored when the site requires tickets.
 
 ## Settings
 
@@ -112,7 +135,8 @@ Set these in `.claude/burnrate.env` or in the shell that starts Claude Code.
 | `BURNRATE_MCP_URL` | none | The address of the budget (the backup webtrigger) |
 | `BURNRATE_SECRET` | none | The install secret |
 | `BURNRATE_FAIL_CLOSED` | on | `false` lets tool calls through when the budget cannot be read |
-| `BURNRATE_REQUIRE_RESERVATION` | off | [Require a reservation first](#optional-require-a-reservation-first) |
+| `BURNRATE_REQUIRE_RESERVATION` | `atlassian` | [The reservation rule](#the-reservation-rule) |
+| `BURNRATE_ACTOR` | none | The account ID that reserves. A ticket reserved by another account is not redeemed |
 | `BURNRATE_MCP_SERVER` | none | One more server name whose Burnrate tools always pass |
 | `BURNRATE_HOOK_TIMEOUT_MS` | 4000 | How long the hook waits for the budget, at least 250 |
 | `BURNRATE_GATE_WAIT` | 300 | Seconds the gate waits for a person before it stops. Continue with `--continue` |
@@ -130,6 +154,9 @@ Set these in `.claude/burnrate.env` or in the shell that starts Claude Code.
 | Every tool call is denied with "could not check the budget" | The hook cannot reach the app. It denies on purpose when it cannot check | Check `BURNRATE_MCP_URL`, `BURNRATE_SECRET` and `BURNRATE_ISSUE` |
 | The denial says "BURNRATE_MCP_URL is not set" | Claude Code was started without the address of the budget | Start it from a shell that has read the file: `source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude` (or plain `claude`, with the hook alone) |
 | "Not checked yet" on Move to Done | The validator is not on the Done transition, or nobody has used that transition since | An admin adds it (install step 3) |
+| `RESERVATION_REQUIRED` | No open reservation counts | Enable the tools, sign in with `/mcp`, and let the agent call `reserve-budget` there |
+| `TICKET_REQUIRED` or another `TICKET_` code | This session holds no usable ticket (none, expired, used by another session, wrong account or issue) | Reserve again through the Atlassian MCP server; check `BURNRATE_ISSUE` and `BURNRATE_ACTOR` |
+| "A person must confirm" on Done | Cost was held, or a reservation has no reported cost | Panel → **Confirm spend** |
 | Approve is refused | The request has no verified person behind it, or it is your own | A project admin, or a Jira admin who can see the project, approves it |
 | The Atlassian sign-in shows no site to pick | The app's tools are not enabled | A site admin enables them (install step 4) |
 
@@ -140,9 +167,10 @@ To see what the hook would do now, without recording a stop on the issue: `node 
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 223 unit + captured-payload tests, incl. rogue drill | no |
+| `npm test` | 324 unit + captured-payload tests, incl. rogue drill | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |
 | `npm run harness` | Local server running the same handlers (dev only, needs `build:shim`) | no |
+| `npm run reconcile -- --reported <file> --billed <file>` | Compares reported cost with a provider usage export you downloaded | no |
 | `node scripts/rogue-agent-drill.mjs` | 4 break-out attempts, all must refuse | no |
 | `node scripts/otlp-capture.mjs` | Local OTLP receiver writing fixtures | no |

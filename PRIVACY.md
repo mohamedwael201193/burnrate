@@ -1,6 +1,8 @@
 # Burnrate+ privacy policy
 
-Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-22.
+Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-23.
+
+Production runs v2.25.0. Items marked "new" below belong to spend tickets and Confirm spend, which are in the repository and not deployed to either install.
 
 ## In short
 
@@ -13,8 +15,12 @@ Burnrate+ keeps an AI budget per Jira issue. It runs on Atlassian Forge and stor
 | Issue key, budget, spend, token counts, reservations, model names | Forge storage, on your site | The budget itself |
 | Session IDs and shortened hashes of request IDs from the agent's telemetry | Forge storage | So the same request is never counted twice |
 | Name of a tool the agent was stopped before, for example `Bash` | Forge storage | The stop record in the panel |
+| New: a shortened hash of the session ID a ticket is bound to, and of cost held for that session | Forge storage | So cost counts against the right reservation |
+| New: hashes of spend tickets and of idempotency keys, and cost held for want of a ticket | Forge storage | To check a ticket, to make a retry safe, and so a person can confirm the cost |
+| New: when spend is confirmed, the confirmer's **account ID**, the amount, the time and their note | Forge storage | The receipt for that decision |
+| New: the site settings record, with the account ID of who changed it and when (on a new install, who generated the first secret) | Forge storage | To apply the site's rules |
 | The reason an agent or person typed for a budget request or a rejection | Forge storage, and in a Jira comment on that issue for a request | So a person can decide |
-| **Atlassian account ID** of whoever set a budget, reserved, asked, approved, rejected, seeded the sample or generated the secret | Forge storage | Receipts, and the rule that nobody approves their own request |
+| **Atlassian account ID** of whoever set a budget, reserved, asked, approved, rejected, set a project cap, seeded the sample or generated the secret (new: or confirmed spend, or changed a site setting) | Forge storage | Receipts, and the rule that nobody approves their own request |
 | The install secret | Forge secret storage, encrypted; a hash beside it | To check the agent's requests |
 | Budget totals and verdict for the issue | The `burnrate` property on the Jira issue | So JQL can search them. No account ID is in it |
 
@@ -24,7 +30,7 @@ An account ID is the only personal data the app keeps on purpose. It stores no n
 
 Claude Code's telemetry can carry more than cost, for example a user's email address, depending on how you set it up. Burnrate+ reads the issue key, session ID, request ID, model, cost and token counts from each message and discards the rest. It does not store or log the message.
 
-That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input.
+That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input. New: after a reservation it also sends the app the one-time ticket, the session ID and, if you set `BURNRATE_ACTOR`, your account ID.
 
 The optional gate runs on your own machine, between Claude Code and the Anthropic API. It passes each request on with your own sign-in, and asks the same API to count its tokens first. It stores no prompts, answers or sign-ins, and sends Burnrate+ only the issue key, session ID, request ID, model, cost and token counts. When a request does not fit the budget, it also sends an increase request: an amount and a short reason, which are stored like any other budget request.
 

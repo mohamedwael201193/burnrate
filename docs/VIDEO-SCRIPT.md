@@ -42,7 +42,7 @@ The opening and the scene at 1:29 are the $0.35 run. Everything from 0:23 to 1:2
 |---|---|
 | Both agent runs, 12 of 14 files, 21 tests, the overshoot in cents | [`evidence/BILLING-SESSION.md`](evidence/BILLING-SESSION.md) |
 | Seven more runs through the gate, none over | [`evidence/GATE-SESSION.md`](evidence/GATE-SESSION.md) |
-| Up to 3.05× on limits under one cent | [`README.md`](../README.md#overshoot-in-the-recorded-session-npm-run-replay) |
+| Up to 3.05× on limits under one cent | [`EVIDENCE.md`](EVIDENCE.md#overshoot-in-the-recorded-session-npm-run-replay) |
 | Jira refuses Done, and the JQL result | [`evidence/PRODUCTION-DEPLOY.md`](evidence/PRODUCTION-DEPLOY.md) |
 | Reserve $0.50 accepted, $5 refused, five tools | [`evidence/ROVO-OAUTH-LIVE.md`](evidence/ROVO-OAUTH-LIVE.md) |
 | About $13 per developer per active day | [Claude Code docs, "Manage costs"](https://code.claude.com/docs/en/costs) |

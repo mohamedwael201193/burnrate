@@ -2,15 +2,18 @@
 
 **A Jira issue gets an AI budget. Through the optional gate, a model request the issue cannot pay for is not sent. Done is refused over the limit, and only a person can approve more.**
 
+**What you install is not all of this repository.** Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install.
+
 Category: **Apps for Software Teams**. Bonus: **Best app with Atlassian MCP**, through the Forge `rovo:mcp` module.
 
 ## Pick a way in
 
 | You have | Do this | You see |
 |---|---|---|
+| A Jira site and no terminal | [Follow the no-terminal script](docs/JUDGE-NO-TERMINAL.md) | It says which steps are verified in code only |
 | A browser, 1 minute | [Play the demo mirror](https://burnrate-mirror.vercel.app). The stop plays by itself, then press the black key | The agent denied, Done refused, your approval, then Done. The app's own screens, rules and hook on sample data, with a scripted agent. Not live Jira |
 | A Jira site, 2 minutes | [Install Burnrate+](https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira), open any issue, find the Burnrate panel, click **Load sample** | $2.37 of $2.00 refused three times, then allowed after you approve |
-| Claude Code and that Jira site, 5 minutes | Dashboard, **Setup** tab: generate the secret, paste the command into a project folder | Your own agent's cost on the ticket, and its next tool call denied once the ticket is over. We have run this on the development install and locally, not yet on production ([table below](#what-ran-live-and-where)) |
+| Claude Code and that Jira site, 5 minutes | Dashboard, **Setup** tab: generate the secret, paste the command into a project folder | Your own agent's cost on the ticket, and its next tool call denied once the ticket is over. We have run this on the development install and locally, not yet with a Claude Code session on production ([table below](#what-ran-live-and-where)) |
 | 20 seconds | [See a request held](https://burnrate-james32135s-projects.vercel.app/#held) | One recorded run, bar by bar: the next request did not fit the budget and waited, the approval came, that same request went on, all tests passed. Real agent, local stand-in for Jira, scripted approval |
 | Nothing but this page | [Read a recorded run](docs/evidence/JUDGE-RUN.md) of `npm run judge`. With the repository you can run it: no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
 
@@ -35,9 +38,9 @@ The checks are dry runs of the real rules on a copy of the ledger. For Jira itse
 ## With your own agent
 
 1. **Setup** tab, step 1: a site admin clicks **Generate install secret**.
-2. Step 2: type your issue key, copy the command, run it in a project folder. It downloads three readable files, asks for the secret, and ends with `WOULD RUN` or `WOULD BE DENIED` for the next tool call on that issue.
+2. Step 2: type your issue key, copy the command, run it in a project folder. It downloads three readable files (the published ones; this branch's hook is in `hooks/`), asks for the secret, and ends with `WOULD RUN` or `WOULD BE DENIED` for the next tool call on that issue.
 3. In the issue's Burnrate panel, set a small budget, for example $0.05.
-4. `source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude`, then give it work. Each model request is priced before it is sent, and one the ticket cannot pay for waits for a person to approve more. The gate waits 300 s by default (`BURNRATE_GATE_WAIT`), then stops, and you continue with `--continue`. Its cost appears on the ticket within seconds. Plain `claude`, the line the Setup tab still shows, works too, with the hook alone: at 100% its next tool call is denied.
+4. `source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude`, then give it work. Each model request is priced before it is sent, and one the ticket cannot pay for waits for a person to approve more. The gate waits 300 s by default (`BURNRATE_GATE_WAIT`), then stops, and you continue with `--continue`. Its cost appears on the ticket within seconds. Plain `claude`, the line the Setup tab still shows, works too, with the hook alone: at 100% its next tool call is denied. With this repository's hook the first tool call is refused until the agent reserves through the Atlassian MCP server, so enable the tools first ([setup](docs/SETUP.md#the-reservation-rule)).
 
 **The Atlassian MCP tools** need one more switch, once per install: Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, **Enable tools**. Then `/mcp` in Claude Code and sign in. You get `get-budget`, `reserve-budget`, `release-budget`, `request-increase` and `spend-report`. There is no approve tool. Ask for: "get-budget on the issue, reserve 0.50 USD, then reserve 5 USD." The second one is refused.
 
@@ -49,16 +52,17 @@ Two installs, never mixed. Production is what you install.
 |---|---|---|
 | Jira refuses Done over budget | **Yes**, 22 December, sample data ([capture](docs/evidence/PRODUCTION-DEPLOY.md)) | **Yes**, 22 December ([capture](docs/evidence/foundation-live.json) #27, #32, #37; the approver was scripted) |
 | JQL on the budget, for example `burnrateVerdict = "over"` | **Yes**, 22 December | **Yes** |
-| A whole Claude Code session stopped, approved and finished | Not yet: no install secret there | **Yes**, 22 December ([capture](docs/evidence/FOUNDATION-LIVE.md)). Three sessions: one wound down at the 80% note, two were denied at the limit, two were approved and finished. The person who approved was scripted |
-| The agent's cost on the ticket | Not yet, same reason | **Yes**, equal to Claude Code's own total to 8 decimals |
-| `rovo:mcp` tools over OAuth, one reservation refused | Not yet: **Enable tools** is not confirmed there | **Yes**, 21 December ([capture](docs/evidence/ROVO-OAUTH-LIVE.md)) |
+| A whole Claude Code session stopped, approved and finished | Not yet | **Yes**, 22 December ([capture](docs/evidence/FOUNDATION-LIVE.md)). Three sessions: one wound down at the 80% note, two were denied at the limit, two were approved and finished. The person who approved was scripted |
+| The agent's cost on the ticket | Not yet | **Yes**, equal to Claude Code's own total to 8 decimals |
+| `rovo:mcp` tools over OAuth | 22 December, our own script, not Claude Code; the endpoint points to production but the reply does not name the environment ([capture](docs/evidence/PRODUCTION-MCP.md)) | **Yes**, 21 December, one reservation refused ([capture](docs/evidence/ROVO-OAUTH-LIVE.md)) |
 | Approve in full, in part, reject; own request refused | Not yet clicked | **Yes**, 22 December, scripted people |
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
-| Opt-in: require a reservation before work (`BURNRATE_REQUIRE_RESERVATION`) | Deployed, not run live | Deployed, not run live. Tested locally only |
+| Reservation rule in the hook | Earlier opt-in form, hand-fed payloads, 22 December ([capture](docs/evidence/PRODUCTION-MCP.md)) | Deployed, not run live |
+| Reservation on by default, tickets, new Done rules, Confirm spend | Not deployed | Not deployed. Tested locally; [one local session](docs/evidence/TICKET-SESSION.md) |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production is v2.24.0, deployed 22 December 2026. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 223/223, `npm run judge` 16/16.
+Production runs v2.25.0. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 324/324, `npm run judge` 23/23.
 
 **The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). **Then the same work through the gate:** at $0.3569 of $0.40 it held the next request, a scripted approval came, the same request went on by itself, and the agent finished with 21 of 21 tests passing ([seven runs](docs/evidence/GATE-SESSION.md), after the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
@@ -70,13 +74,13 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 **So can an issue never go over budget?** With the hook alone it can, because cost arrives after each request. On budgets of $0.20 to $0.40 the same refactor ended $0.03 to $0.13 over, and on budgets under one cent at 1.2× to 3.05× the limit. So we built the gate, which checks *before* each request. In seven runs of the same refactor, on $0.20 to $0.40, none ended over. That is a local harness and one task, not a proof for every case; [what can still pass the gate](docs/evidence/GATE-SESSION.md#what-can-still-pass-it) is a short list.
 
-**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Reported spend still lands, is flagged when it was not reserved, and Done is still refused over budget.
+**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Over budget, Done is still refused. In this repository, where a site requires spend tickets, cost without a ticket is held and Done waits for a person.
 
-**Can it be made to reserve first?** Optionally. `BURNRATE_REQUIRE_RESERVATION` is off by default. Set to `atlassian`, the hook denies work until the issue has an open reservation made through `rovo:mcp` ([details and limits](README.md#optional-require-a-reservation-first)). Deployed to development and production; tested locally, not run live.
+**Does it have to reserve first?** In this repository, yes by default: without an Atlassian MCP reservation the first tool call is refused. A machine can set `BURNRATE_REQUIRE_RESERVATION=off`, unless the site requires tickets ([details](docs/SETUP.md#the-reservation-rule)). Not deployed; the installed v2.25.0 has the rule as an opt-in.
 
 **Can the agent approve its own increase?** No tool lets it, and an editor cannot approve their own request. An admin can approve their own, for one-person sites, and the receipt says so.
 
-**Is the spend figure trustworthy?** Through the gate it is worked out from the usage in each API answer, and it equals Claude Code's own total to the last digit in every run. Without the gate it is Claude Code's own report. Both come from the developer's machine, sent with an install secret. The secret proves who holds it, not that the number is true.
+**Is the spend figure trustworthy?** Through the gate it is worked out from the usage in each API answer, and it equals Claude Code's own total to the last digit in every run. Without the gate it is Claude Code's own report. Both come from the developer's machine, sent with an install secret. The secret proves who holds it, not that the number is true. A spend ticket adds who reserved and for which issue, not the amount. `npm run reconcile` compares totals with a provider export you download.
 
 **How big is the problem?** Anthropic puts the average for Claude Code at about $13 per developer per active day, and under $30 for 90% of users ([Manage costs](https://code.claude.com/docs/en/costs), read 22 December 2026). Burnrate does not claim to lower that. It shows which ticket spent it and lets a person say stop.
 
@@ -94,15 +98,15 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. 96 captured checks in [`docs/evidence`](docs/evidence/README.md) |
+| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. `npm test` 324/324, 96 captured checks in [`docs/evidence`](docs/evidence/README.md) |
 | Design | The [mirror](https://burnrate-mirror.vercel.app) and the panel: one meter everywhere for spent, held and limit. One paste connects an agent |
-| Potential impact | Anyone who runs coding agents on tickets. The panel prices the smallest approval that unblocks the work, and the dashboard shows cost per Done issue. No savings figure is claimed |
+| Potential impact | Anyone who runs coding agents on tickets. The panel prices the smallest approval that unblocks the work, and the dashboard shows cost per Done issue. No savings figure is claimed. Project cap, 80% alert and unreserved-spend flags are on the dashboard |
 | Innovation | The ticket's budget is enforced at four points on measured cost: when work is reserved, before each model request (when started through the gate), before each tool call, and at Done. The agent can ask but has no way to approve. **An approval on the ticket releases the very request that was held,** so nobody restarts the agent. The gate waits 300 s by default (`BURNRATE_GATE_WAIT`), then stops, and you continue with `--continue` |
 | Presentation | This page, the mirror, the video |
 
 ## Reproduce locally
 
-1. `npm run judge`: reserve, measure, hook deny, approve, Done, through the production handlers. Jira and storage are labelled stand-ins.
+1. `npm run judge`: reserve, measure, hook deny, approve, Done, then tickets and Confirm spend, 23/23 steps, through this repository's handlers. Jira and storage are labelled stand-ins.
 2. `npm test`: the rules, captured Claude Code payloads, and a rogue agent whose four break-out attempts are refused.
 3. `npm run replay`: the recorded session, request by request, and how far past its budget it stopped.
 

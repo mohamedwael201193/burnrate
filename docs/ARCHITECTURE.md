@@ -4,6 +4,8 @@
 
 One Forge app for Jira, one ledger per issue.
 
+Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. The diagrams and lists below describe the repository; the architecture image predates tickets.
+
 ## Diagrams
 
 <img src="screens/identity-architecture.png" alt="Architecture: the hook, the agent tools and Claude Code telemetry reach one ledger per issue in the Forge app; the ledger feeds the Done validator, the issue panel and the dashboard in Jira" width="100%">
@@ -29,6 +31,7 @@ flowchart LR
     CC --> MCP --> LED
     CC --> WT --> LED
     HK --> WT
+    HK -->|redeem ticket| WT
     HU --> RES --> LED
     LED --> PROP
     WF --> VAL --> LED
@@ -46,7 +49,8 @@ sequenceDiagram
     participant Jira
     Human->>Forge: set issue budget in panel (Edit Issues)
     Agent->>Forge: get-budget / reserve-budget (rovo:mcp)
-    Forge-->>Agent: reserved, or refused above the remainder
+    Forge-->>Agent: reserved with a one-time ticket, or refused
+    Hook->>Forge: redeem ticket for this session (PostToolUse)
     Agent->>Forge: OTLP api_request (cost_usd, request_id)
     Forge->>Jira: mirror summary to issue property "burnrate"
     Agent->>Hook: next tool call
@@ -56,12 +60,13 @@ sequenceDiagram
     Agent->>Forge: request-increase (allowlisted, cannot spend)
     Human->>Forge: Approve +$X in panel (human only)
     Note over Hook,Forge: budget rises, hook lets work resume
+    Human->>Forge: Confirm spend, if cost is missing or held
     Agent->>Jira: move to Done
     Jira->>Forge: workflow validator
-    Forge-->>Jira: refuse while spent >= budget
+    Forge-->>Jira: refuse while over, capped, unreported or held
 ```
 
-<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, not Done. Reservations are advisory by default ([opt-in policy](SETUP.md#optional-require-a-reservation-first)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
+<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, and Done on issues agents worked on. A reservation is required by default ([the rule](SETUP.md#the-reservation-rule)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
 
 ## One meter
 
@@ -82,10 +87,12 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `src/index.js` — Forge wiring, KVS, issue-property mirror
 - `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
 - `src/unblock.js` — cheapest-unblock pricing
+- `src/ticket.js` — one-time spend tickets · `src/settings.js` — the two site settings · `src/privacy.js` — account ID reporting and erasure
+- `scripts/reconcile.mjs` — reported cost against a downloaded provider export
 - `hooks/burnrate-gate.mjs` — prices each request before it is sent · `hooks/burnrate-hook.mjs` — the stop between tool calls · `hooks/burnrate-setup.mjs` — connects a project folder in one command
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI panel, dashboard, landing, identity
-- `test/` — 223 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 324 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Repo map
 
@@ -107,7 +114,7 @@ Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MC
 | Tool | Verb | What it does | Writes |
 |---|---|---|---|
 | `get-budget` | GET | Budget, spent, reserved, remaining, verdict, cheapest unblock | no |
-| `reserve-budget` | CREATE | Reserves USD from the unreserved remainder; refused if it does not fit or no human set a budget | reservation |
+| `reserve-budget` | CREATE | Reserves USD from the unreserved remainder; refused if it does not fit or no human set a budget. Takes an optional `idempotencyKey`; through `rovo:mcp` it returns a one-time ticket | reservation |
 | `release-budget` | UPDATE | Releases the unused part of your reservation (owner identity; humans can release any in the panel) | reservation |
 | `request-increase` | CREATE | Asks a human for more; max 3 pending per issue, identical asks deduped | request |
 | `spend-report` | GET | Totals, open reservations, recent events, requests, unreserved-spend flags | no |

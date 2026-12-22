@@ -12,6 +12,9 @@ to send the details.
 | "bad secret" (HTTP 401) | The secret was rotated. Copy the new one from Setup |
 | Every tool call is denied with "could not check the budget" | The hook cannot reach the app. Check `BURNRATE_MCP_URL`, `BURNRATE_SECRET` and `BURNRATE_ISSUE`. It denies on purpose when it cannot check |
 | Every tool call is denied with "BURNRATE_MCP_URL is not set" | Claude Code was started without the address of the budget. Start it with `source .claude/burnrate.env && claude` |
+| `RESERVATION_REQUIRED` | The agent has to reserve through the Atlassian MCP server before other tools. Enable the app's tools, then sign in with `/mcp`. This rule is in the repository's hook, on by default |
+| `TICKET_REQUIRED` or another `TICKET_` code | The session holds no usable spend ticket. Reserve again through the Atlassian MCP server, and check `BURNRATE_ISSUE` and `BURNRATE_ACTOR`. Tickets are not deployed yet |
+| "A person must confirm" on Move to Done | An agent reserved and reported no cost, or cost arrived without a ticket. Open the panel and choose **Confirm spend**. Not deployed yet |
 | "Not checked yet" on Move to Done | An admin has not added the Burnrate validator to the Done transition, or nobody has used that transition since |
 | Approve is refused | The request has no verified person behind it, or it is your own. A project admin, or a Jira admin who can see the project, can approve it |
 | The Atlassian sign-in for the MCP tools shows no site to pick | A site admin has to enable the app's tools once: Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, **Enable tools** |
