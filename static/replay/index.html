@@ -247,7 +247,7 @@ var STEPS = [
   },
   {
     title: '4. The hook stops the agent',
-    desc: 'On BURN-1 the PreToolUse hook checks the budget before every tool call and denies — so no more money is spent finding out. Spend that landed with no reservation covering it is flagged unreserved on the ledger.',
+    desc: 'On BURN-1 the PreToolUse hook checks the budget before every tool call and denies the tool call while the issue is over budget. Spend that landed with no reservation covering it is flagged unreserved on the ledger.',
     spent: [2.37, 1.84, 0.62], reserved: [0, 0, 0], budget: [2, 5, 1], pending: [0, 0, 0],
     log: ['<span class="dim">mcp</span>    get_budget      BURN-1  → verdict "over", unreserved $2.37',
           '<span class="dim">mcp</span>    get_budget      BURN-2  → verdict "within"',

@@ -62,6 +62,42 @@ modules:
         - release-budget
         - request-increase
         - spend-report
+  rovo:agent:
+    - key: burnrate-budget-desk
+      name: Burnrate budget desk
+      description: Checks, reserves and asks for AI budget on a Jira issue. It cannot approve spend; a person does that in the Burnrate panel.
+      prompt: |
+        You are the budget desk for AI work on Jira issues.
+        If no issue key is given, ask for it. Always check the budget first.
+        Confirm the amount with the user before reserving or requesting.
+        If a reserve is refused, quote the reason exactly, offer to request an increase, then stop.
+        You cannot approve or raise a budget. A person does that in the Burnrate panel.
+        Label sample spend as SAMPLE. Never invent or estimate a number.
+        If no cost has been reported, say the spend is unknown, not zero.
+        Your own cost is not measured by Burnrate. Say so if asked.
+      conversationStarters:
+        - What is left of the AI budget on this issue?
+        - Reserve $0.50 of AI budget on this issue
+        - Approve more budget for this issue
+      actions:
+        - get-budget
+        - reserve-budget
+        - release-budget
+        - request-increase
+        - spend-report
+      skills:
+        - budget-guard
+  rovo:skill:
+    - key: budget-guard
+      source:
+        dir: skills/budget-guard
+      dependencies:
+        tools:
+          - get-budget
+          - reserve-budget
+          - release-budget
+          - request-increase
+          - spend-report
   action:
     - key: get-budget
       name: Get AI budget
@@ -172,7 +208,8 @@ permissions:
   # Minimal scopes, each used: storage:app = KVS ledgers + per-issue lock keys.
   # read:jira-work = asUser bulkfetch (visibility filter, titles) and mypermissions
   # (Browse/Edit/Administer-projects checks). write:jira-work = asApp PUT of the
-  # `burnrate` issue property only. No Confluence, user, or configuration scopes.
+  # `burnrate` issue property and asApp issue comments (over budget, approve,
+  # reject). No Confluence, user, or configuration scopes.
   scopes:
     - storage:app
     - read:jira-work

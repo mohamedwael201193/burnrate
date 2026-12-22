@@ -718,7 +718,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
 
 <section id="status" class="sec wrap rv" aria-labelledby="status-title">
   <h2 id="status-title">Status</h2>
-  <p class="status-intro">Live on burnrate.atlassian.net (development environment). Verified live 2026-12-21: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny (hand-run payload), rovo:mcp OAuth calls, external MCP enabled, install-link click-through (already-installed). Backend tests 144/144. Pending items are marked pending — nothing pending is claimed as working.</p>
+  <p class="status-intro">Live on burnrate.atlassian.net (production since 2026-12-22). Verified live 2026-12-21 on the development install: deploy, install, OTel ingest, issue property, fallback MCP reserve, validator attached to Done, Done refusal + human raise + Done pass, hook deny (hand-run payload), rovo:mcp OAuth calls, external MCP enabled, install-link click-through (already-installed). Backend tests 158/158. Pending items are marked pending — nothing pending is claimed as working.</p>
 
   <details class="status-group" open>
     <summary><h3>Verified live</h3></summary>
@@ -753,7 +753,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
     <summary><h3>Tested locally</h3></summary>
     <div class="status-grid">
       <div class="item">Reserve, spend, verdict and approval logic</div>
-      <div class="st tested">Tested locally (npm test, backend 144/144); fallback MCP reserve verified live</div>
+      <div class="st tested">Tested locally (npm test, backend 158/158); fallback MCP reserve verified live</div>
 
       <div class="item">Real Claude Code sessions against the local harness</div>
       <div class="st tested">Recorded locally: real haiku sessions incl. a whole session stopped mid-task by the hook, human-approved, resumed and completed (2026-12-22, local harness); fresh sample screens regenerated 2026-12-22</div>
@@ -901,7 +901,7 @@ claude mcp add --transport http burnrate "https://mcp.atlassian.com/forge/&lt;AP
       if (over && !playApproved) {
         el('play-status').textContent = 'Hook stop: the next tool call is denied. The agent asked for +$1.00 (sample) and waits — no agent tool can approve it.';
         msg.hidden = false;
-        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied so no more money is spent. (Sample wording.)';
+        msg.textContent = 'Burnrate budget guard: BURN-1 is OVER budget — spent ' + money(spent) + ' of ' + money(playBudget) + '. This tool call is denied. Do not retry it: each retry costs another model request. (Sample wording.)';
       } else if (over && playApproved) {
         el('play-status').textContent = 'Over the raised budget too. The hook stops the next tool call again; another human decision is needed. Reset to replay the sample.';
         msg.hidden = false;

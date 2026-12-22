@@ -270,6 +270,8 @@ export function summary(l, projectOpts = null) {
     budgetUsd: round(budget),
     budgetSet: isBudgetSet(l),
     spentUsd: round(l.spentUsd),
+    // false = no agent has reported anything yet, so $0.00 spent means unknown, not free.
+    costReported: (l.spentUsd || 0) > 0 || Object.keys(l.sessions || {}).length > 0,
     unreservedUsd: round(l.unreservedUsd || 0),
     unreservedSpend: (l.unreservedUsd || 0) > 0,
     reservedUsd: reserved,
@@ -752,6 +754,52 @@ export function projectTotals(ledgers, caps = {}, at = now()) {
         : forecastFromEvents(rows.flatMap((l) => l.events || []), remainingUsd, at),
     };
   });
+}
+
+// Receipt totals across issues, SAMPLE money kept apart from real money. Pure:
+// reads ledgers, writes nothing. An issue holding sample data counts under
+// sample; it also counts under real once real spend lands on it, and counts as
+// real "over budget" only if the real spend alone reaches the budget. Requests
+// are the retained ones (MAX_INCREASE_REQUESTS per issue). The difference between
+// asked and approved is "requested, not granted" (pending included) - it is not
+// a saving, so it is never labelled one.
+export function receiptTotals(ledgers) {
+  const blank = () => ({ issues: 0, overBudget: 0, stops: 0, spentUsd: 0, unreservedUsd: 0, requestedUsd: 0, grantedUsd: 0, requestedNotGrantedUsd: 0, unreservedShare: null });
+  const out = { real: blank(), sample: blank() };
+  const add = (bucket, key, n) => { out[bucket][key] = round(out[bucket][key] + n); };
+  for (const l of ledgers || []) {
+    if (!l) continue;
+    const events = l.events || [];
+    const hasSample = holdsSample(l) || (l.sampleSpendUsd || 0) > 0;
+    const sampleSpent = round(l.sampleSpendUsd || 0);
+    const realSpent = Math.max(0, round((l.spentUsd || 0) - sampleSpent));
+    const unreserved = l.unreservedUsd || 0;
+    const sampleUnreserved = Math.min(unreserved, round(events
+      .filter((e) => e.kind === 'spend' && (e.sample === true || isSampleSpend(e)))
+      .reduce((n, e) => n + (e.unreservedUsd || 0), 0)));
+    add('sample', 'spentUsd', sampleSpent);
+    add('real', 'spentUsd', realSpent);
+    add('sample', 'unreservedUsd', sampleUnreserved);
+    add('real', 'unreservedUsd', Math.min(realSpent, Math.max(0, unreserved - sampleUnreserved)));
+    if (hasSample) out.sample.issues += 1;
+    if (!hasSample || realSpent > 0) out.real.issues += 1;
+    if (verdict(l) === 'over') {
+      const realAlone = !hasSample || (realSpent > 0 && isExhausted(realSpent, isBudgetSet(l) ? l.budgetUsd : 0));
+      out[realAlone ? 'real' : 'sample'].overBudget += 1;
+    }
+    const sampleStops = events.filter((e) => e.kind === 'stop' && e.sample === true).length;
+    out.sample.stops += sampleStops;
+    out.real.stops += Math.max(0, (l.stopCount || 0) - sampleStops);
+    for (const r of l.increaseRequests || []) {
+      const bucket = r.sample === true || String(r.reason || '').startsWith('[SAMPLE]') ? 'sample' : 'real';
+      const granted = r.status === 'approved' ? (r.approvedUsd ?? r.amountUsd) : 0;
+      add(bucket, 'requestedUsd', r.amountUsd || 0);
+      add(bucket, 'grantedUsd', granted);
+      add(bucket, 'requestedNotGrantedUsd', (r.amountUsd || 0) - granted);
+    }
+  }
+  for (const t of Object.values(out)) if (t.spentUsd > 0) t.unreservedShare = round(t.unreservedUsd / t.spentUsd);
+  return out;
 }
 
 // CSV export data: accepts ledgers or dashboard summary rows (title/status carried through when present).

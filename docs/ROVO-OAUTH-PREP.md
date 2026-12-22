@@ -52,8 +52,8 @@ secret).
    Write down: budget, spent, reserved, remaining, verdict.
 2. Prefer running this while BURN-1 is **within** budget, and/or in a Claude
    Code session **without** the Burnrate `PreToolUse` hook wired. Reason: the
-   hook allowlists only `get-budget` and `request-increase`; while over
-   budget it will deny `reserve-budget` before the call reaches Atlassian.
+   hook allowlists only `get-budget`, `spend-report`, `request-increase` and
+   `release-budget`; while over budget it will deny `reserve-budget` before the call reaches Atlassian.
    A hook deny is not a `rovo:mcp` failure — do not record it as one.
 3. The Atlassian account used for consent must have Browse + Edit Issues on
    BURN-1 (the owner account does). A read-only account will pass
@@ -206,7 +206,7 @@ not from this prep file. If only some tools passed, say exactly which.
 | `MCP_UNAUTHENTICATED` on tool call (asUser) | Known forum bug class on some installs; or wrong site picked at consent | Confirm consent site was `burnrate.atlassian.net`; re-authenticate and pick it explicitly; confirm Jira-only install. Record exact error; do not claim the proof. |
 | Calls succeed but numbers don't match BURN-1 panel | Wrong site authorized, or fallback server used (underscore tool names) | Check tool names are hyphenated; `claude mcp get burnrate` URL must be the `mcp.atlassian.com/forge/<app-id>` URL; re-consent picking `burnrate.atlassian.net`. |
 | `get-budget` works, writes refused with no numbers | Consent account lacks Edit Issues on BURN-1 (by design: refusal reveals nothing) | Use the owner account, or grant Edit Issues; retest. This is correct behaviour, not a bug. |
-| `reserve-budget` denied before any network call, hook message shown | `PreToolUse` hook active and issue over budget (only get/request are allowlisted) | Retest within budget or without the hook wired (Preconditions step 2). Record as hook behaviour, not `rovo:mcp` failure. |
+| `reserve-budget` denied before any network call, hook message shown | `PreToolUse` hook active and issue over budget (only get-budget, spend-report, request-increase and release-budget are allowlisted) | Retest within budget or without the hook wired (Preconditions step 2). Record as hook behaviour, not `rovo:mcp` failure. |
 | Reserve of the "fits" amount refused | Live remaining is smaller than assumed (spend landed since precondition check, or an earlier reservation is still open) | Re-run `get-budget`, recompute amounts from actual remaining, retry once. Note the amounts actually used in evidence. |
 | `request-increase` refused | Amount over $1000 cap, or invalid issue key | Use a small amount and exact key `BURN-1`. |
 | OAuth consent offers no site picker / wrong account | Browser already signed in to another Atlassian account | User signs in with the owner account in that browser profile, then restart authenticate. Never share credentials with the agent to "fix" this. |

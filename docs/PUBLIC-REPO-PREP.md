@@ -184,7 +184,7 @@ Consistent (spot-verified in code):
 - **No self-approval** (`approveIncrease` refuses requester == approver);
   **raising a budget needs project admin** (`src/resolvers.js`); panel
   approve/set-budget need Edit Issues. ✔
-- **Hook fail-closed by default**, `get-budget`/`request-increase` always pass,
+- **Hook fail-closed by default**, `get-budget`/`spend-report`/`request-increase`/`release-budget` always pass,
   denies at spent ≥ budget (`hooks/burnrate-hook.mjs`). **Validator fail-open**
   on app error (`src/resolvers.js`, manifest description). ✔
 - **Scopes minimal, no egress**: `storage:app`, `read:jira-work`,

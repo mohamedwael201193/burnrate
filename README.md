@@ -2,7 +2,7 @@
 
 **Burnrate+ is an Atlassian Forge app for Jira that stops an AI agent before its next tool call when its issue is over its AI budget — the agent reserves through `rovo:mcp`, real Claude Code cost lands on the ticket, Done is refused while over budget, and only a human can approve more.**
 
-Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app with Atlassian MCP** (Forge `rovo:mcp` module only). No Teamwork Graph claim. No Rovo agent claim. Prove the whole arc locally in one command, no Atlassian account: `npm run judge` (reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step; KVS/Jira are labelled stand-ins, live proofs in `docs/evidence/`).
+Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app with Atlassian MCP** (Forge `rovo:mcp` module only). No Teamwork Graph claim. No Rovo agent claim: Rovo agent included, production proof pending (in this repo's manifest, not in the deployed v2.13.0). Prove the whole arc locally in one command, no Atlassian account: `npm run judge` (reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step; KVS/Jira are labelled stand-ins, live proofs in `docs/evidence/`).
 
 <p align="center">
   <a href="https://burnrate-james32135s-projects.vercel.app"><img src="docs/readme/banner.svg" alt="Burnrate+: per-issue AI budgets for Jira. The fuse burns, the gate decides." width="100%"></a>
@@ -13,11 +13,11 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
   <a href="https://burnrate.atlassian.net"><img src="https://img.shields.io/badge/JIRA-burnrate.atlassian.net-151517?style=for-the-badge&labelColor=151517&color=F96808" alt="Jira site"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira_only-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="Forge, Jira only">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-150%2F150-151517?style=for-the-badge&labelColor=151517&color=4FE08B" alt="150 of 150 tests">
+  <img src="https://img.shields.io/badge/TESTS-158%2F158-151517?style=for-the-badge&labelColor=151517&color=4FE08B" alt="158 of 158 tests">
   <img src="https://img.shields.io/badge/LICENSE-MIT-151517?style=for-the-badge&labelColor=151517&color=5E5F68" alt="MIT license">
 </p>
 
-<h3 align="center">Every Jira issue gets an AI budget, measured from real agent spend.<br>Over budget, the agent is stopped before its next tool call — and only a human can approve more.</h3>
+<h3 align="center">Give any Jira issue an AI budget, measured from real agent spend.<br>Over budget, the agent is stopped before its next tool call — and only a human can approve more.</h3>
 
 <p align="center">
   <b><a href="https://burnrate-james32135s-projects.vercel.app">Live landing</a></b> &nbsp;·&nbsp;
@@ -29,10 +29,10 @@ Codegeist category: **Apps for Software Teams** · Bonus claimed: **Best app wit
 </p>
 
 > [!IMPORTANT]
-> **No agent tool can approve budget.** The five MCP tools can read, reserve, release and *ask* — approval exists only as a human click in the Jira panel, checked against Jira permissions. Spend is agent-reported OpenTelemetry, secret-authenticated: Burnrate guarantees the stop, the Done refusal and the human gate once spend is on the ledger, not unforgeable metering. Full trust model below.
+> **No agent tool can approve budget.** The five MCP tools can read, reserve, release and *ask* — approval exists only as a human click in the Jira panel, checked against Jira permissions. Spend is agent-reported OpenTelemetry, secret-authenticated: once spend is on the ledger, Burnrate denies the next tool call while the hook is installed, refuses Done and keeps approval human-only. It is not unforgeable metering. Full trust model below.
 
 > [!TIP]
-> Verify the core yourself in under a minute, no Atlassian account needed: `npm run judge` — reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step, exit non-zero if any gate does not hold. Then `npm test` — 150/150, including the rogue-agent drill (4/4 break-out attempts refused).
+> Verify the core yourself in under a minute, no Atlassian account needed: `npm run judge` — reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step, exit non-zero if any gate does not hold. Then `npm test` — 158/158, including the rogue-agent drill (4/4 break-out attempts refused).
 
 **See it** &nbsp; [How it works](#how-it-works) · [Tour of the product](#tour-of-the-product) · [Live run](#live-run-passed-and-refused) · [Proof](#proof)<br>
 **Trust it** &nbsp; [Trust model](#trust-model) · [What is real, what is test](#what-is-real-what-is-test) · [Limitations](#limitations)<br>
@@ -125,17 +125,33 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 
 ## Live run: passed and refused
 
-Verified live on **burnrate.atlassian.net** (production, Jira only), December 2026. Evidence files are in [`docs/evidence/`](docs/evidence/).
+Verified live on **burnrate.atlassian.net** (production, Jira only), December 2026. The 21 December proofs (rows 1–4) were on the **development** install; production is row 7. Evidence files are in [`docs/evidence/`](docs/evidence/).
 
 | # | What happened | Proof |
 |---|---|---|
 | 1 | Real Claude Code OpenTelemetry spend landed on BURN-1 ($0.00449301, a short test session — recorded, not a typical budget); retries deduped, no double count | `docs/evidence/LIVE-PROOF.md` |
-| 2 | **Hook denied the next tool call** over budget: budget $0.001, spent $0.00449301, `permissionDecision: deny` (2026-12-21T20:33:20Z) | `docs/evidence/HOOK-DENY-LIVE.md` |
+| 2 | **Hook answered deny** over budget to a hand-run `PreToolUse` payload: budget $0.001, spent $0.00449301, `permissionDecision: deny` (2026-12-21T20:33:20Z) | `docs/evidence/HOOK-DENY-LIVE.md` |
 | 3 | **Done refused** by the workflow validator at $0.001 vs $0.0045 spent; a human raised the budget in the panel; Done then passed | live Jira, 2026-12-21 |
 | 4 | **`rovo:mcp` OAuth live**: tools/list, get-budget, reserve $0.50 accepted, reserve $5 **refused** above the remainder, request-increase $0.25 created pending, release returned the hold (2026-12-21T22:28Z) | `docs/evidence/ROVO-OAUTH-LIVE.md` |
 | 5 | A whole real Claude Code session was stopped mid-task by the hook, asked for +$0.05, a human approved, the same session resumed and completed (local harness running production code, labelled as such) | `docs/evidence/HOOK-SESSION.md` |
 | 6 | Rogue-agent drill: 4/4 break-out attempts refused with named reasons; human-approval control passed | `scripts/rogue-agent-drill.mjs`, in `npm test` |
 | 7 | Production deployed (v2.13.0, stop record included), fresh uninstall + reinstall verified on a clean demo site; Done gate attached in production and verified 2026-12-22 | `docs/evidence/README.md` |
+
+**Expected numbers on a fresh install:** Load sample: $2.37 of $2.00, SAMPLE. Reserve $0.50: refused. Done check: refused. Approve +$1.00: budget $3.00. Both checks pass. Clear sample.
+
+### Overshoot in the recorded session (`npm run replay`)
+
+| Fact | Value |
+|---|---|
+| Budget | $0.0012 |
+| Request that crossed it | 3rd, at $0.00139583 |
+| Requests that landed after crossing | 5, adding $0.00226384 over about 11.9 s |
+| Where it halted | $0.00365967 (3.05× budget) |
+| After approval | 12 requests, adding $0.00433596 |
+| Final | $0.00799563 over 20 requests, equal to Claude's own total |
+| Requests without a reservation | 20 of 20 |
+
+Local harness, real Claude Code cost, deliberately tiny budget, so the percentage is not representative. Not a saving: a human approved the rest, and there was no control run.
 
 **Honest limits of these runs:** recorded live spend is sub-cent test-session money, so scale is shown with the labelled sample; the whole-session stop ran against the local harness, not live Forge; live-Jira screenshots of the current build and a fresh-stranger click-through of the install link are still pending; one sample +$1.00 request sits pending human admin approval on BURN-1.
 
@@ -166,10 +182,10 @@ Verified live on **burnrate.atlassian.net** (production, Jira only), December 20
 
 | Real and live | Test, sample, or local |
 |---|---|
-| Forge production on burnrate.atlassian.net; hook deny, Done refusal + human raise + pass, `rovo:mcp` OAuth tool calls | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
+| Forge app on burnrate.atlassian.net; on the development install: hook deny (hand-run payload), Done refusal + human raise + pass, `rovo:mcp` OAuth tool calls | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
 | Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in this README: local harness, production code, Jira edges faked, banner says so |
 | Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | Whole-session hook stop: local harness, labelled; live-Forge session run pending |
-| 150/150 tests, CI builds the UI on every push | JQL aliases declared in the manifest, no live query run yet |
+| 158/158 tests, CI builds the UI on every push | JQL aliases declared in the manifest, no live query run yet |
 
 ### Not proven live
 JQL search on the `burnrate` property; dashboard browse-filtering against real Jira answers (stub-tested); fresh-stranger browser click-through of the install link; live-Jira screenshots of the current build.
@@ -179,7 +195,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 
 ## Proof
 
-<p align="center"><img src="docs/readme/proof.svg" alt="Live proof card: hook deny, Done refusal, rovo:mcp OAuth, rogue drill 4 of 4, 150 of 150 tests" width="100%"></p>
+<p align="center"><img src="docs/readme/proof.svg" alt="Live proof card: hook deny, Done refusal, rovo:mcp OAuth, rogue drill 4 of 4, 158 of 158 tests" width="100%"></p>
 
 | Claim | How to verify | Source |
 |---|---|---|
@@ -201,7 +217,7 @@ Demo video upload; measured-savings study (no savings number is claimed anywhere
 
 | Claim | Where in code | Verified how | State |
 |---|---|---|---|
-| `PreToolUse` hook blocks the next tool call while over budget | `hooks/burnrate-hook.mjs` | Live 2026-12-21T20:33:20Z deny capture | verified live |
+| `PreToolUse` hook blocks the next tool call while over budget | `hooks/burnrate-hook.mjs` | Live 2026-12-21T20:33:20Z deny capture (hand-run payload) | verified live |
 | Real `api_request` logs parse (`cost_usd`, `request_id`, issue key) | `src/otel.js` | Captured-payload tests | tested locally |
 | Dedupe within last 5,000 request/datapoint ids per issue | `src/budget.js` | Tests incl. retry-after-401 probe | tested locally |
 | Delta + cumulative temporality; logs/metrics never double count | `src/otel.js`, `src/budget.js` | Tests incl. session-eviction replay | tested locally |
@@ -293,8 +309,9 @@ Budget numbers update on the telemetry export interval (60 s default; `OTEL_METR
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 150 unit + captured-payload tests, incl. rogue drill | no |
+| `npm test` | 158 unit + captured-payload tests, incl. rogue drill | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
+| `npm run replay` | Replays the recorded session and prints the overshoot numbers | no |
 | `npm run harness` | Local server running the same handlers (dev only, needs `build:shim`) | no |
 | `node scripts/rogue-agent-drill.mjs` | 4 break-out attempts, all must refuse | no |
 | `node scripts/otlp-capture.mjs` | Local OTLP receiver writing fixtures | no |
@@ -336,16 +353,17 @@ flowchart LR
 - `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
 - `src/unblock.js` — cheapest-unblock pricing
 - `hooks/burnrate-hook.mjs` — the stop
+- `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI panel, dashboard, landing, identity
-- `test/` — 150 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 158 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Judging criteria map
 
-Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** (`rovo:mcp`, OAuth-verified live). No Teamwork Graph claim; no Rovo agent claim.
+Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** (`rovo:mcp`, OAuth-verified live). No Teamwork Graph claim; no Rovo agent claim (Rovo agent included, production proof pending).
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 150/150 · [Architecture](#architecture) |
+| Technological implementation | [How it works](#how-it-works) · [Live run](#live-run-passed-and-refused) · `npm test` 158/158 · [Architecture](#architecture) |
 | Design | [Tour](#tour-of-the-product) · [live landing](https://burnrate-james32135s-projects.vercel.app) · fuse identity across panel, dashboard, landing |
 | Potential impact | [The problem](#the-problem) · cheapest unblock · project cap + 80% alert · unreserved-spend flagging |
 | Innovation | Hook stops the agent before its next tool; no approve tool exists; Done refused on measured spend |

@@ -267,7 +267,7 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
       action: 'deny',
       stopRecorded,
       reason: `Burnrate budget guard: ${headline}${project} `
-        + 'This tool call is denied so no more money is spent. Do not retry it. '
+        + 'This tool call is denied. Do not retry it: each retry costs another model request. '
         + (stopRecorded
           ? `This stop was recorded on ${issue} (agent stopped before ${input.tool_name || 'this tool call'}). `
           : 'This stop could not be recorded on the issue; the denial stands. ')

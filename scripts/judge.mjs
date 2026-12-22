@@ -28,6 +28,7 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { emptyLedger, normalizeLedger, summary, fmtUsd } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { TOOLS } from '../src/mcp.js';
@@ -200,6 +201,17 @@ export async function runJudge({ log = console.log } = {}) {
     const toolNames = TOOLS.map((t) => t.name);
     refused('no agent approve tool', !toolNames.some((n) => /approve/i.test(n)),
       `agent tools are exactly [${toolNames.join(', ')}] — approval is not one of them`);
+    // Manifest check only: the Rovo agent has not been run on a live site.
+    const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+    const listOf = (module, key) => {
+      const body = manifest.match(new RegExp(`\\n  ${module}:\\n((?: {4}.*\\n)+)`))?.[1] || '';
+      const items = body.match(new RegExp(` +${key}:\\n((?: +- [\\w-]+\\n)+)`))?.[1] || '';
+      return [...items.matchAll(/- ([\w-]+)/g)].map((m) => m[1]).sort().join(', ');
+    };
+    const five = listOf('rovo:mcp', 'tools');
+    step('Rovo agent + skill: same five tools, none approves',
+      five.split(', ').length === 5 && listOf('rovo:agent', 'actions') === five && listOf('rovo:skill', 'tools') === five && !/approve/i.test(five),
+      `manifest lists [${five}] for rovo:mcp, rovo:agent and rovo:skill (manifest check only; agent not proven live)`);
     perms.canAdmin = false; // the agent account is an editor, not a project admin
     const selfApprove = await approve(panelCtx(AGENT, { id: ask.request.id }), deps);
     refused('agent self-approve', selfApprove.ok === false, selfApprove.reason);

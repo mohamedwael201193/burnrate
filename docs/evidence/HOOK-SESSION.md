@@ -20,5 +20,6 @@ task: read 8 files one tool call at a time (Read, then `sleep 2`).
 5. Same session resumed (`--resume`), read the remaining files, replied with
    all 8 facts and `COMPLETED-AFTER-APPROVAL`.
 
-Phase costs (Claude-reported, landed via OTel): phase 1 $0.00366,
-phase 2 $0.00800. Raw capture: [`hook-session.json`](hook-session.json).
+Costs (Claude-reported, landed via OTel): phase 1 $0.00366; phase 2 added
+$0.00434; $0.00800 is the session total. `npm run replay` recomputes the
+overshoot. Raw capture: [`hook-session.json`](hook-session.json).

@@ -15,7 +15,7 @@
     <text x="64" y="74" font-size="15" letter-spacing="3" fill="#A9AAB2">FORGE · JIRA · rovo:mcp · OPENTELEMETRY</text>
     <text x="62" y="148" font-size="72" font-weight="800" fill="#F4F4F5">Burnrate<tspan fill="#F96808">+</tspan></text>
     <text x="64" y="196" font-size="27" font-weight="600" fill="#F4F4F5">The fuse burns. <tspan fill="#F96808">The gate decides.</tspan></text>
-    <text x="64" y="236" font-size="18" fill="#A9AAB2">Every Jira issue gets an AI budget. Real agent spend lands on the ticket,</text>
+    <text x="64" y="236" font-size="18" fill="#A9AAB2">Give any Jira issue an AI budget. Real agent spend lands on the ticket,</text>
     <text x="64" y="264" font-size="18" fill="#A9AAB2">the hook stops the next tool call over budget, and only a human approves more.</text>
   </g>
   <!-- fuse schematic: burnt segment, ember, reserved hatch, gate at budget -->

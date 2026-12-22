@@ -21,7 +21,7 @@
 //   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
 // }
 import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD } from './budget.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
@@ -313,6 +313,7 @@ export async function getDashboard(req, deps) {
     queue,
     projectCaps,
     projects: projectTotals(rows, projectCaps),
+    receipts: receiptTotals(rows),
     csv: exportCsv(ledgerRows),
     connect: await getConnectInfo(req, deps),
     secret: await secretStatusFor(deps, req?.context),
