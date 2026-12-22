@@ -54,6 +54,10 @@ export default function Shell({ mirror }) {
     const out = JSON.parse(await mirror.invoke('approve', JSON.stringify({ id: x.request.id }), open)); // the panel's own button calls the same resolver
     if (!out.ok) throw new Error(out.reason);
   });
+  const confirm = () => act(async () => {
+    const out = JSON.parse(await mirror.invoke('confirmSpend', JSON.stringify({ amountUsd: b.heldUsd, note: 'Demo: confirmed as reported' }), open));
+    if (!out.ok) throw new Error(out.reason);
+  });
   const show = (to) => { window.location.hash = to; app.current?.scrollIntoView({ block: 'start', behavior: prefersReduced() ? 'auto' : 'smooth' }); };
   const restart = () => act(async () => {
     await mirror.reset();
@@ -79,13 +83,14 @@ export default function Shell({ mirror }) {
     return () => { cancelAnimationFrame(go); clearTimeout(opening.current); };
   }, [round]);
 
-  const step = nextStep(x, { run, move, approve, dashboard: () => show(DASH), restart });
+  const step = nextStep(x, { run, move, approve, confirm, dashboard: () => show(DASH), restart });
   const last = x.log.findLast((e) => e.t !== 'say');
   const closed = b.verdict === 'over' || b.verdict === 'unconfigured';
   const shut = closed && !driving; // the gate itself comes down when the cab reaches it
   const denied = closed && last?.t === 'denied';
   const call = driving || x.status === 'Done' ? null : denied ? { ...last, denied: true } : x.nextTool;
-  const doneText = x.status === 'Done' ? 'Closed' : closed ? (x.refusal ? 'Refused' : 'Try it') : 'Allowed';
+  const waits = closed || b.heldUsd > 0; // Jira also refuses Done while cost is on hold
+  const doneText = x.status === 'Done' ? 'Closed' : waits ? (x.refusal ? 'Refused' : 'Try it') : 'Allowed';
 
   return (
     <>
@@ -111,9 +116,9 @@ export default function Shell({ mirror }) {
         <div className="keys" role="group" aria-label="What you can do">
           <Key who="The agent" lit={step.key === 'agent'} state={x.finished || !closed ? 'ok' : 'no'} disabled={busy || x.finished || x.status === 'Done'} onClick={run}
             title={step.key === 'agent' ? step.label : 'Run next tool'} note={x.finished ? 'Work finished' : denied ? 'Denied' : closed ? 'Try it' : 'Allowed'} />
-          <Key who="Jira" lit={step.key === 'done'} state={closed ? 'no' : 'ok'} disabled={busy || x.status === 'Done'} onClick={() => move('Done')} title="Move to Done" note={doneText} />
-          {step.key === 'dashboard' || step.key === 'restart'
-            ? <Key who="You" lit onClick={step.fn} title={step.label} note={step.key === 'dashboard' ? 'Every ticket, one ledger' : 'From the beginning'} state="ok" />
+          <Key who="Jira" lit={step.key === 'done'} state={waits ? 'no' : 'ok'} disabled={busy || x.status === 'Done'} onClick={() => move('Done')} title="Move to Done" note={doneText} />
+          {['dashboard', 'restart', 'confirm'].includes(step.key)
+            ? <Key who="You" lit disabled={busy} onClick={step.fn} title={step.label} note={{ dashboard: 'Every ticket, one ledger', restart: 'From the beginning', confirm: 'Cost is waiting' }[step.key]} state={step.key === 'confirm' ? 'ask' : 'ok'} />
             : <Key who="You" lit={step.key === 'approve'} state={x.request ? 'ask' : 'ok'} disabled={busy || !x.request} onClick={approve}
               title={x.request ? `Approve +${usd(x.request.amountUsd)}` : 'Approve more'} note={x.request ? 'The agent is asking' : x.approvedUsd > 0 ? `+${usd(x.approvedUsd)} approved` : 'Nothing to approve'} />}
         </div>
@@ -147,7 +152,7 @@ export default function Shell({ mirror }) {
               <label className={`status${x.status === 'Done' ? ' is-done' : ''}`}><span>Status</span>
                 <select value={x.status} disabled={busy} onChange={(e) => move(e.target.value)}>{STATUSES.map((v) => <option key={v}>{v}</option>)}</select>
               </label>
-              {x.refusal && b.verdict === 'over' && <div className="refusal"><b>{open} did not move to Done</b><p>{x.refusal.message}</p></div>}
+              {x.refusal && waits && <div className="refusal"><b>{open} did not move to Done</b><p>{x.refusal.message}</p></div>}
               <Session x={x} busy={busy} subagent={() => act(() => mirror.trySubagent(open))} />
               {x.comments.length > 0 && <><h4>Comments</h4><ul className="comments">{x.comments.map((c, i) => <li key={`${c.at}-${i}`}><b>Burnrate</b><p>{c.text}</p></li>)}</ul></>}
             </aside>

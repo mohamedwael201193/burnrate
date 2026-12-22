@@ -12,6 +12,10 @@
 //   5. books the billed cost on the issue when the answer ends, under the API's own request ID. Claude Code reports the same
 //      request a few seconds later with the same ID, and the ledger counts it once
 //
+// It needs no spend ticket of its own. It books under the session ID Claude Code puts on each request
+// (x-claude-code-session-id), which is taken to be the one the hook redeems the reservation's ticket for (not measured here,
+// see burnrate-hook.mjs). Where they differ, before the ticket is redeemed, or with no such header, the ledger holds the cost instead of counting it (HTTP 403), and the gate counts it as booked.
+//
 // What can still pass it: a prompt cache entry that Anthropic drops early (the re-read costs more than was held), web search
 // results, prices this file does not know, another machine spending on the same issue at the same moment, and an agent that is
 // started without it. Requests and keys go only to the API address you already use; nothing of them is stored or logged.
@@ -124,7 +128,10 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
 
   const post = async (url, body, ms = 8000) => {
     const r = await fetchImpl(url, { method: 'POST', headers: secret, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) {
+      const held = r.status === 403 && Array.isArray((await r.json().catch(() => null))?.results);
+      throw Object.assign(new Error(`HTTP ${r.status}`), { held });
+    }
     return r.json().catch(() => ({}));
   };
   const tool = async (name, args) => {
@@ -137,8 +144,9 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
   const left = async () => {
     const b = await tool('get_budget');
     if (b.issueKey !== issue || !Number.isFinite(b.spentUsd)) throw new Error('that was not this issue\'s budget');
-    const own = b.budgetSet ? b.budgetUsd - b.spentUsd : 0;
-    const cap = Number.isFinite(b.projectCapUsd) ? b.projectCapUsd - b.projectSpentUsd : Infinity;
+    // Cost the ledger holds for want of a ticket is not spend, but it may have been spent, so it cannot be spent again.
+    const own = b.budgetSet ? b.budgetUsd - b.spentUsd - (Number(b.heldUsd) || 0) : 0;
+    const cap = Number.isFinite(b.projectCapUsd) ? b.projectCapUsd - b.projectSpentUsd - (Number(b.projectHeldUsd) || 0) : Infinity;
     return { usd: Math.min(own, cap), pending: b.pendingIncreases || 0, budgetUsd: b.budgetUsd };
   };
   const held = () => [...open].reduce((s, h) => s + h.usd, 0);
@@ -152,7 +160,12 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
       a('cache_read_tokens', n(usage.cache_read_input_tokens)), a('cache_creation_tokens', n(usage.cache_creation_input_tokens)), ...(id ? [a('request_id', id)] : [])];
     const payload = { resourceLogs: [{ resource: { attributes: [a('burnrate.issue', issue)] }, scopeLogs: [{ logRecords: [{ body: { stringValue: 'claude_code.api_request' }, attributes }] }] }] };
     for (let i = 0; i < 4; i += 1) {
-      try { await post(ingest, payload); free(h); return true; } catch { await sleep(500 * 2 ** i); }
+      try { await post(ingest, payload); free(h); return true; } catch (e) {
+        // 403 with the ledger's results: the cost is recorded there, as held. left() subtracts it, so holding it here
+        // too would count it twice, and sending it again changes nothing. A 403 without them is somebody else's.
+        if (e.held) { log({ kind: 'held', usd }); free(h); return true; }
+        await sleep(500 * 2 ** i);
+      }
     }
     log({ kind: 'not-booked', usd }); // stays held here, so it still counts against this session
     return false;

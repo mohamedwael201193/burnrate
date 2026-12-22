@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Connects one project folder to one Jira issue's Burnrate budget, then checks that it works.
 //
-//   node burnrate-setup.mjs --issue BURN-1 --mcp <mcp webtrigger URL> --ingest <ingest webtrigger URL> [--rovo <Forge MCP URL>]
-//   node burnrate-setup.mjs --check        only ask what the hook would answer now
+//   node burnrate-setup.mjs --issue BURN-1 --mcp <mcp webtrigger URL> --ingest <ingest webtrigger URL> [--rovo <Forge MCP URL>] [--actor <account ID>]
+//   node burnrate-setup.mjs --check        only ask what the hook would answer now, and whether the reservation rule is on
 //
 // The Burnrate Setup tab in Jira prints the first line with your site's values. What it does, all inside this folder:
 //   1. hooks/burnrate-hook.mjs       the PreToolUse hook, and hooks/burnrate-gate.mjs, which prices each model request before it
@@ -14,6 +14,9 @@
 // Plain claude works too. Then only the hook checks the budget, before each tool call, so the last answers can go over it.
 // Claude Code ignores cost reporting set by a project folder, so a person has to turn it on in their own shell. Without the
 // file the hook has no address to ask and denies every tool call, so a forgotten step cannot spend unseen.
+// The reservation rule is on: the agent's first tool call is refused until it has reserved through the Atlassian MCP server.
+// The hook binds that reservation to the session when the reserve call returns. A person can turn the rule off with
+// BURNRATE_REQUIRE_RESERVATION=off in .claude/burnrate.env, unless a site admin requires spend tickets.
 // The secret is asked for on screen and never printed. It is sent only to the two URLs given here.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,11 +32,14 @@ const ENV_FILE = '.claude/burnrate.env';
 const START = `source ${ENV_FILE} && node ${GATE} claude`;
 const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/;
+const RESERVE_MATCHER = '^mcp__.*__reserve[-_]budget.*$'; // anchored: Claude Code reads a matcher as an unanchored regex
+const REDEEMS = 'export async function redeem('; // a hook without it cannot redeem tickets
 const safeUrl = (u) => /^https:\/\//i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)([:/]|$)/i.test(u);
 
 export function parseArgs(argv) {
   const out = { check: argv.includes('--check') };
-  for (const name of ['issue', 'mcp', 'ingest', 'rovo']) {
+  for (const name of ['issue', 'mcp', 'ingest', 'rovo', 'actor']) {
     const i = argv.indexOf(`--${name}`);
     if (i >= 0) out[name] = String(argv[i + 1] || '').trim();
   }
@@ -41,6 +47,7 @@ export function parseArgs(argv) {
   if (!ISSUE_KEY.test(out.issue || '')) throw new Error('--issue needs a Jira issue key, for example BURN-1');
   for (const name of ['mcp', 'ingest']) if (!safeUrl(out[name] || '')) throw new Error(`--${name} needs the https address shown in the Burnrate Setup tab`);
   if (out.rovo && !safeUrl(out.rovo)) throw new Error('--rovo needs an https address');
+  if (out.actor !== undefined && !ACCOUNT_ID.test(out.actor)) throw new Error('--actor needs your Atlassian account ID, as the Burnrate Setup tab prints it');
   return out;
 }
 
@@ -63,7 +70,7 @@ const quote = (v) => `'${String(v).replaceAll("'", "'\\''")}'`;
 export const toShell = (values) => `${Object.entries(values).map(([k, v]) => `export ${k}=${quote(v)}`).join('\n')}\n`;
 export const fromShell = (text) => Object.fromEntries([...text.matchAll(/^export (\w+)='(.*)'$/gm)].map(([, k, v]) => [k, v.replaceAll("'\\''", "'")]));
 
-// The one setting a person adds to the file by hand, quoted or not. A second run keeps it.
+// The one setting a person changes in the file by hand, quoted or not. A second run keeps it.
 const POLICY = 'BURNRATE_REQUIRE_RESERVATION';
 const readEnvFile = (file) => {
   if (!fs.existsSync(file)) return {};
@@ -72,24 +79,37 @@ const readEnvFile = (file) => {
   return { ...fromShell(text), ...(added ? { [POLICY]: added[2] } : {}) };
 };
 
-// Adds our two hook entries. Everything else in the file stays, and running it twice adds nothing twice.
+// Adds our three hook entries. Everything else in the file stays, and running it twice adds nothing twice.
 export function mergeSettings(current) {
   const next = { ...current, hooks: { ...current.hooks } };
   const mine = (entry) => (entry.hooks || []).some((h) => String(h.command || '').includes('burnrate-hook.mjs'));
   const entry = { hooks: [{ type: 'command', command: HOOK_COMMAND, timeout: 10 }] };
   next.hooks.SessionStart = [...(next.hooks.SessionStart || []).filter((x) => !mine(x)), entry];
   next.hooks.PreToolUse = [...(next.hooks.PreToolUse || []).filter((x) => !mine(x)), { matcher: '*', ...entry }];
+  next.hooks.PostToolUse = [...(next.hooks.PostToolUse || []).filter((x) => !mine(x)), { matcher: RESERVE_MATCHER, ...entry }];
   return next;
 }
 
 // What the installed hook would answer to the next tool call. It asks the real budget and records no stop on the issue.
 export async function check({ dir, env, fetchImpl = fetch }) {
-  const { decide, sessionBriefing } = await import(pathToFileURL(path.join(dir, HOOK)));
-  const quiet = (url, init) => (String(url).endsWith('/burnrate/stop') ? Promise.resolve(new Response('{}')) : fetchImpl(url, init));
+  const { decide, sessionBriefing, parseBudget, reservationPolicy } = await import(pathToFileURL(path.join(dir, HOOK)));
+  let budget = null;
+  const quiet = async (url, init) => {
+    if (String(url).endsWith('/burnrate/stop')) return new Response('{}');
+    const res = await fetchImpl(url, init);
+    if (res.ok) budget = parseBudget?.(await res.clone().json().catch(() => null)) || budget;
+    return res;
+  };
   const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' }, env, fetchImpl: quiet });
-  const briefing = d.reason || d.context ? '' : String(await sessionBriefing({ env, fetchImpl }) || '').split(' Reserve with')[0].replace(/^Burnrate: this session works on \S+\. /, '');
+  const briefing = d.reason || d.context ? '' : String(await sessionBriefing({ env, fetchImpl }) || '').split(/ (?:Reserve with|Your first step)/)[0].replace(/^Burnrate: this session works on \S+\. /, '');
   const text = String(d.reason || d.context || briefing).replace(/^Burnrate( budget guard)?: /, '').split(' This tool call is denied.')[0];
-  return { denied: d.action === 'deny', unread: /could not check the budget/.test(text), text };
+  // An older hook has no rule of this kind to report.
+  const policy = reservationPolicy?.(env, budget);
+  const rule = !reservationPolicy || !budget ? null
+    : budget.ticketsRequired === true ? 'RULE ON   a site admin requires spend tickets: each session reserves through the Atlassian MCP server before any other tool. No local setting turns that off.'
+      : !policy ? `RULE OFF  no reservation is needed before tools run. Remove ${POLICY} from ${ENV_FILE} to turn the rule on.`
+        : `RULE ON   a reservation ${policy === 'any' ? 'from either MCP server' : 'made through the Atlassian MCP server'} is needed before other tools. ${POLICY}=off in ${ENV_FILE} turns this off.`;
+  return { denied: d.action === 'deny', unread: /could not check the budget/.test(text), text, rule };
 }
 
 function askSecret() {
@@ -136,6 +156,7 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   const report = async (values) => {
     const c = await check({ dir, env: values, fetchImpl });
     if (c.unread) { say(`NOT CONNECTED  ${c.text}`); return 1; }
+    if (c.rule) say(c.rule);
     say(`${c.denied ? 'WOULD BE DENIED' : 'WOULD RUN'}  the next tool call on ${values.BURNRATE_ISSUE}. ${c.text}`.trim());
     return 0;
   };
@@ -149,19 +170,24 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   if (!secret || /[\s<>]/.test(secret)) throw new Error('That is not an install secret. Nothing was changed');
 
   const texts = {};
-  for (const [name, url, sign, what] of [[HOOK, HOOK_URL, 'export async function decide(', 'hook'], [GATE, GATE_URL, 'export function createGate(', 'gate']]) {
+  for (const [name, url, sign, what] of [[HOOK, HOOK_URL, REDEEMS, 'hook'], [GATE, GATE_URL, 'export function createGate(', 'gate']]) {
     if (fs.existsSync(path.join(dir, name))) continue;
     texts[name] = await download(url, fetchImpl);
     if (!texts[name].includes(sign)) throw new Error(`Could not download the ${what} from ${url}. Nothing was changed. Run the same line again`);
   }
   for (const name of [HOOK, GATE]) {
-    if (!texts[name]) { say(`kept   ${name}`); continue; }
+    if (!texts[name]) {
+      const old = name === HOOK && !fs.readFileSync(path.join(dir, name), 'utf8').includes(REDEEMS);
+      say(old ? `OLD    ${name} is from an earlier version and cannot redeem tickets: delete it and run this line again` : `kept   ${name}`);
+      continue;
+    }
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), texts[name]);
     say(`added  ${name}`);
   }
 
-  const values = { ...envFor({ ...args, secret }), ...(POLICY in saved ? { [POLICY]: saved[POLICY] } : {}) };
+  const actor = args.actor || saved.BURNRATE_ACTOR;
+  const values = { ...envFor({ ...args, secret }), [POLICY]: POLICY in saved ? saved[POLICY] : 'atlassian', ...(actor ? { BURNRATE_ACTOR: actor } : {}) };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(mergeSettings(settings), null, 2)}\n`);
   fs.writeFileSync(envFile, toShell(values), { mode: 0o600 });

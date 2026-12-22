@@ -140,11 +140,13 @@ export function CopyBlock({ text, label, title }) {
 const PH_INGEST = '<ingest webtrigger URL: forge webtrigger list>';
 const PH_MCP = '<mcp webtrigger URL: forge webtrigger list>';
 const PH_ROVO = 'https://mcp.atlassian.com/forge/<APP_ID>';
+const PH_ACTOR = '<your Atlassian account ID>';
 const SETUP_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs'; // hooks/burnrate-setup.mjs, served next to the landing page
 
 // Exact env vars + MCP commands for Claude Code. URLs come from getConnectInfo; when missing they are visible placeholders.
-export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
+export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl, accountId }) {
   const ingest = ingestUrl || PH_INGEST;
+  const actor = (mcpUrl && accountId) || PH_ACTOR; // no real addresses (the demo mirror): no real account either
   const env = [
     'export CLAUDE_CODE_ENABLE_TELEMETRY=1',
     'export OTEL_METRICS_EXPORTER=otlp',
@@ -160,13 +162,15 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl }) {
     'export BURNRATE_SECRET="<install secret from Setup>"',
     `export BURNRATE_ISSUE="${issueKey || 'PROJ-123'}"`,
     'export BURNRATE_FAIL_CLOSED="true"',
+    'export BURNRATE_REQUIRE_RESERVATION="atlassian"',
+    `export BURNRATE_ACTOR="${actor}"`,
   ].join('\n');
   const hooks = [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"' }];
   const hookSettings = JSON.stringify({
-    hooks: { SessionStart: [{ hooks }], PreToolUse: [{ matcher: '.*', hooks }] },
+    hooks: { SessionStart: [{ hooks }], PreToolUse: [{ matcher: '.*', hooks }], PostToolUse: [{ matcher: '^mcp__.*__reserve[-_]budget.*$', hooks }] },
   }, null, 2);
   return {
-    quick: `curl -fsSLO ${SETUP_URL}\nnode burnrate-setup.mjs --issue ${issueKey || 'PROJ-123'} \\\n  --mcp "${mcpUrl || PH_MCP}" \\\n  --ingest "${ingest}" \\\n  --rovo "${rovoMcpUrl || PH_ROVO}"`,
+    quick: `curl -fsSLO ${SETUP_URL}\nnode burnrate-setup.mjs --issue ${issueKey || 'PROJ-123'} \\\n  --mcp "${mcpUrl || PH_MCP}" \\\n  --ingest "${ingest}" \\\n  --rovo "${rovoMcpUrl || PH_ROVO}" \\\n  --actor "${actor}"`,
     env,
     forgeMcp: `claude mcp add --transport http burnrate "${rovoMcpUrl || PH_ROVO}"`,
     hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <install secret from Setup>"`,
@@ -193,6 +197,12 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
           next tool call on {key || 'the issue'} would run or be denied. Then start the agent
           with <span className="mono">source .claude/burnrate.env &amp;&amp; claude</span>.
           To ask again at any time: <span className="mono">node burnrate-setup.mjs --check</span>.
+        </p>
+        <p className="note">
+          The reservation rule is on: the agent&apos;s first step is to reserve through the Atlassian MCP server, and until then its
+          other tool calls are denied. <span className="mono">--actor</span> is your account; sign in to the Atlassian MCP server with the same one.
+          To turn the rule off, set <span className="mono">BURNRATE_REQUIRE_RESERVATION=off</span> in <span className="mono">.claude/burnrate.env</span>.
+          Where a site admin requires spend tickets, that setting is ignored.
         </p>
         {!info?.ingestUrl && <p className="note err">The two webtrigger addresses were not provided by the backend, so replace the bracketed placeholders.</p>}
       </section>
@@ -232,6 +242,7 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
         <p className="note">
           Before every tool call it checks this issue&apos;s budget. From 80% spent it tells the agent to finish and ask, and denies
           subagents. At 100% it denies every call except the four Burnrate tools that cannot spend, and records the stop on the issue.
+          After a reserve call it redeems the ticket in the reply, which binds that reservation to the session.
           Atlassian adds <span className="mono">_development</span> or <span className="mono">_production</span> to those tool names; both pass.
           If the budget cannot be read, it denies too; <span className="mono">BURNRATE_FAIL_CLOSED=false</span> turns that off. It never approves anything.
         </p>

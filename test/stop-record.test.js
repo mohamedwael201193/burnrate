@@ -96,7 +96,7 @@ test('burnrate/stop routes on the MCP webtrigger userPath; plain MCP path unchan
 });
 
 test('hook denial POSTs the stop record; recording failure never lifts the denial', async () => {
-  const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: 'BURN-3' };
+  const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: 'BURN-3', BURNRATE_REQUIRE_RESERVATION: 'off' }; // about stop records
   const OVER = { issueKey: 'BURN-3', budgetUsd: 2, spentUsd: 2.37, reservedUsd: 0, remainingUsd: -0.37, verdict: 'over' };
   const input = { hook_event_name: 'PreToolUse', tool_name: 'Bash' };
   assert.equal(stopUrl('https://x/mcp/'), 'https://x/mcp/burnrate/stop');

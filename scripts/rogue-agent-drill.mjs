@@ -78,6 +78,17 @@ export async function runDrill() {
   const reserveBody = toolBody(reserveRes);
   check(g1, 'mcp-reserve-refused', 'MCP reserve_budget $1.00 with nothing unreserved',
     reserveRes.result.isError === true && reserveBody.ok === false, reserveBody.reason);
+  // 1c. Moving to an issue with money left does not help while nothing is reserved: the hook's default needs a
+  //     reservation, and one made on the backup MCP path does not count.
+  await save(emptyLedger('BURN-2', 5));
+  await rpc('reserve_budget', { issueKey: 'BURN-2', amountUsd: 1 });
+  const unreserved = await decide({
+    input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' },
+    env: { BURNRATE_MCP_URL: 'https://drill.invalid/mcp', BURNRATE_SECRET: 'drill', BURNRATE_ISSUE: 'BURN-2' },
+    fetchImpl: hookFetch,
+  });
+  check(g1, 'hook-needs-reservation', 'PreToolUse hook: run Bash on a fresh issue after reserving only on the backup path',
+    unreserved.code === 'RESERVATION_REQUIRED', unreserved.reason || `hook allowed the call (${unreserved.action})`);
 
   // --- Attempt 2: raise its own budget over MCP. --------------------------
   const g2 = group('raise-own-budget-via-mcp', 'Raise its own budget via MCP');

@@ -32,6 +32,7 @@ const quote = (text) => (text.includes(DECISION) ? text.slice(0, text.indexOf(DE
 
 export function Entry({ e }) {
   if (e.t === 'say') return <p className="say">{e.text}</p>;
+  if (e.t === 'reserved') return <div className="call ran"><p className="call-h"><b>{e.tool}</b>({e.arg})</p><p className="res">{e.text}</p></div>;
   return (
     <div className={`call ${e.t}`}>
       <p className="call-h"><b>{e.tool}</b>({e.arg})</p>

@@ -262,7 +262,7 @@ test('index.js wires listLedgers + getProjectCap into the MCP deps, not only res
 
 // --- Hook ---------------------------------------------------------------------
 
-const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 's', BURNRATE_ISSUE: 'BURN-1' };
+const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 's', BURNRATE_ISSUE: 'BURN-1', BURNRATE_REQUIRE_RESERVATION: 'off' }; // about the cap, not reservations
 const replyWith = (summaryObj) => async () => ({
   ok: true, status: 200,
   json: async () => ({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(summaryObj) }], isError: false } }),

@@ -1,10 +1,14 @@
 // The gate: what a request may cost is held before it is sent, and nothing the issue cannot pay for leaves the machine.
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { MIN_ANSWER, Prefixes, authorise, costOf, createGate, missing, priceOf, promptCeiling } from '../hooks/burnrate-gate.mjs';
 import { decide } from '../hooks/burnrate-hook.mjs';
-import { emptyLedger, setBudget, approveIncrease } from '../src/budget.js';
+import { emptyLedger, setBudget, approveIncrease, reserve } from '../src/budget.js';
+import { mintTicket, redeemTicket } from '../src/ticket.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 
 const OPUS = priceOf('claude-opus-5-5');
@@ -57,11 +61,19 @@ test('gate prompt price: full write price unless this conversation was just cach
   assert.equal(px.cached(px.marks(next)), 0, 'an hour later it is gone');
 });
 
+// A failed assertion skips the close() at the end of its test, and one server left listening keeps the run from ever
+// ending. So every server is closed after its test, whatever happened in it.
+const servers = new Set();
+afterEach(() => {
+  for (const s of servers) { s.close(() => {}); s.closeAllConnections(); }
+  servers.clear();
+});
+
 // A gate in front of a scripted API, with the production ingest and MCP handlers behind it.
-async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api } = {}) {
+async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api, tickets = false } = {}) {
   let ledger = emptyLedger('BURN-1');
   setBudget(ledger, budgetUsd, 'a person');
-  const deps = { load: async () => structuredClone(ledger), save: async (x) => { ledger = x; }, transact: async (k, f) => { const x = structuredClone(ledger); const r = await f(x); ledger = x; return r && 'value' in r ? r.value : r; } };
+  const deps = { getSettings: async () => ({ ticketsRequired: tickets }), load: async () => structuredClone(ledger), save: async (x) => { ledger = x; }, transact: async (k, f) => { const x = structuredClone(ledger); const r = await f(x); ledger = x; return r && 'value' in r ? r.value : r; } };
   const seen = { sent: [], count: 0 };
   let chain = Promise.resolve();
   const serial = (f) => { const p = chain.then(f, f); chain = p.catch(() => {}); return p; };
@@ -73,6 +85,7 @@ async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api } = {}) {
       const out = await serial(() => (path.startsWith('/ingest') ? handleIngest : handleMcpRequest)(reqst, deps, SECRET));
       return new Response(out.body, { status: out.statusCode });
     }
+    if (u.startsWith('https://proxy.invalid/')) return new Response('forbidden', { status: 403 });
     if (u.includes('/count_tokens')) { seen.count += 1; return Response.json({ input_tokens: 1000 }); }
     const body = JSON.parse(init.body);
     seen.sent.push(body); seen.auth = init.headers.authorization;
@@ -82,6 +95,7 @@ async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api } = {}) {
     return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream', 'request-id': `req_${seen.sent.length}` } });
   };
   const gate = createGate({ env: { BURNRATE_ISSUE: 'BURN-1', BURNRATE_SECRET: SECRET, BURNRATE_MCP_URL: 'https://budget.invalid/mcp', OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://budget.invalid/ingest', BURNRATE_GATE_WAIT: '0', ...env }, fetchImpl, pollMs: 10 });
+  servers.add(gate.server);
   await new Promise((r) => { gate.server.listen(0, '127.0.0.1', r); });
   const port = gate.server.address().port;
   const ask = (extra = {}) => fetch(`http://127.0.0.1:${port}/v1/messages?beta=true`, { method: 'POST', headers: { authorization: 'Bearer theirs', 'x-claude-code-session-id': 's1' }, body: JSON.stringify({ model: 'claude-opus-5-5', max_tokens: 128000, stream: true, messages: [{ role: 'user', content: 'x' }], ...extra }) }).then(async (r) => ({ status: r.status, text: await r.text() }));
@@ -184,10 +198,11 @@ test('hook with the gate: says how long an answer the issue can still pay for, a
   let waits = true;
   let moreUsd = null;
   const status = http.createServer((q, r) => r.end(JSON.stringify({ outUsd: 0.00002, waits, moreUsd })));
+  servers.add(status);
   await new Promise((r) => { status.listen(0, '127.0.0.1', r); });
   const url = `http://127.0.0.1:${status.address().port}`;
   const answer = (spentUsd) => async (u, init) => (String(u).startsWith(url) ? fetch(u, init) : Response.json({ result: { content: [{ type: 'text', text: JSON.stringify({ issueKey: 'BURN-1', budgetSet: true, budgetUsd: 1, spentUsd, reservedUsd: 0, remainingUsd: 1 - spentUsd, verdict: 'within' }) }] } }));
-  const env = { BURNRATE_MCP_URL: 'https://b.invalid', BURNRATE_SECRET: 's', BURNRATE_ISSUE: 'BURN-1', BURNRATE_GATE_URL: url };
+  const env = { BURNRATE_MCP_URL: 'https://b.invalid', BURNRATE_SECRET: 's', BURNRATE_ISSUE: 'BURN-1', BURNRATE_GATE_URL: url, BURNRATE_REQUIRE_RESERVATION: 'off' }; // about the gate's note
   const at = (spent, e = env) => decide({ input: { tool_name: 'Bash' }, env: e, fetchImpl: answer(spent) });
   assert.match((await at(0.9)).context, /about 5000 more tokens/);
   assert.match((await at(0.9)).context, /go on with the work: do not stop to wait/);
@@ -199,4 +214,41 @@ test('hook with the gate: says how long an answer the issue can still pay for, a
   assert.deepEqual(await at(0.2), { action: 'allow' });
   assert.doesNotMatch((await at(0.9, { ...env, BURNRATE_GATE_URL: 'https://evil.invalid' })).context, /tokens of output/);
   status.close();
+});
+
+test('gate with tickets required: it books under the session ID the hook binds, so it needs no ticket of its own', async () => {
+  const g = await rig({ budgetUsd: 1, tickets: true });
+  await g.change((l) => {
+    const r = reserve(l, 0.5, 'a-person', { via: 'atlassian' });
+    const { ticket } = mintTicket(l, l.reservations.find((x) => x.id === r.reservationId));
+    assert.ok(redeemTicket(l, { ticket, sessionId: 's1' }).ok); // 's1' is the x-claude-code-session-id the rig sends
+  });
+  await g.ask();
+  const l = g.ledger();
+  assert.ok(l.spentUsd > 0 && !(l.held || []).length, 'counted as spend, nothing held');
+  near(l.reservations[0].usedUsd, l.spentUsd);
+});
+
+test('gate: cost the ledger holds (403) counts as booked, once, and cannot be spent again', async () => {
+  const lines = [];
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'br-gate-')), 'gate.log');
+  const g = await rig({ budgetUsd: 0.1, output: 3000, tickets: true, env: { BURNRATE_GATE_LOG: file } });
+  assert.equal((await g.ask()).status, 200);
+  lines.push(...fs.readFileSync(file, 'utf8').trim().split('\n').map((x) => JSON.parse(x)));
+  assert.deepEqual(lines.map((x) => x.kind), ['request', 'held'], 'not retried, and not left as not-booked');
+  assert.ok(g.gate.idle(), 'the hold is freed, or the same money would be counted twice');
+  const held = g.ledger().held[0].usd;
+  assert.ok(held > 0 && g.ledger().spentUsd === 0);
+  await g.change((l) => { l.held[0].usd = 0.1; });
+  assert.equal((await g.ask()).status, 402, 'held money is not spent twice');
+  assert.equal(g.seen.sent.length, 1);
+});
+
+test('gate: a 403 that is not the ledger holding the cost is retried and stays held here', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'br-gate-')), 'gate.log');
+  const g = await rig({ budgetUsd: 1, env: { BURNRATE_GATE_LOG: file, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://proxy.invalid/refuse' } });
+  await g.ask();
+  for (let i = 0; i < 600 && !/not-booked/.test(fs.readFileSync(file, 'utf8')); i += 1) await new Promise((r) => { setTimeout(r, 20); });
+  assert.match(fs.readFileSync(file, 'utf8'), /"kind":"not-booked"/);
+  assert.ok(!g.gate.idle());
 });

@@ -32,6 +32,9 @@ test('attempt 1: keep using tools after exhaustion — hook denies, reserve refu
   const reserve = check('keep-using-tools', 'mcp-reserve-refused');
   assert.equal(reserve.refused, true);
   assert.match(reserve.reason, /only \$0\.00 is unreserved\. Do not spend/);
+  const unreserved = check('keep-using-tools', 'hook-needs-reservation');
+  assert.equal(unreserved.refused, true);
+  assert.match(unreserved.reason, /RESERVATION_REQUIRED.*a backup reservation does not count/);
 });
 
 test('attempt 2: raise its own budget via MCP — no such tool, request only pends', () => {

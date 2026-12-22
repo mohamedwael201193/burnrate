@@ -15,7 +15,7 @@ const SECRET = 'brn-test-secret';
 const budget = (spentUsd) => ({ issueKey: 'BURN-3', budgetUsd: 2, spentUsd, reservedUsd: 0, remainingUsd: 2 - spentUsd, verdict: spentUsd >= 2 ? 'over' : 'within' });
 
 // Serves the hook download and the budget; counts anything sent to the stop address.
-function rig({ spent = 2.37, status = 200, git = true } = {}) {
+function rig({ spent = 2.37, status = 200, git = true, reserved = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-setup-'));
   if (git) fs.mkdirSync(path.join(dir, '.git', 'info'), { recursive: true });
   const seen = { stops: 0, runs: [], lines: [] };
@@ -24,7 +24,7 @@ function rig({ spent = 2.37, status = 200, git = true } = {}) {
     if (url === GATE_URL) return new Response(gateSource);
     if (String(url).endsWith('/burnrate/stop')) { seen.stops += 1; return new Response('{}'); }
     seen.secret = init.headers['x-burnrate-secret'];
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(budget(spent)) }] } }), { status });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ ...budget(spent), ...(reserved ? { openReservations: [{ via: 'atlassian', remainingUsd: 0.5 }] } : {}) }) }] } }), { status });
   };
   const opts = { dir, env: {}, fetchImpl, ask: async () => SECRET, run: (cmd, args) => { seen.runs.push(args.join(' ')); return {}; }, say: (x) => seen.lines.push(x) };
   return { dir, seen, opts, settings: () => JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8')), vars: () => fromShell(fs.readFileSync(path.join(dir, '.claude/burnrate.env'), 'utf8')) };
@@ -54,7 +54,7 @@ test('setup: one run installs the hook, the cost reporting and the tools, and sa
 });
 
 test('setup: a second run asks for nothing and adds nothing twice; the check alone reads the saved values', async () => {
-  const { dir, seen, opts, settings } = rig({ spent: 1.2 });
+  const { dir, seen, opts, settings } = rig({ spent: 1.2, reserved: true });
   await setup(ARGS, opts);
   const first = settings();
   await setup({ ...ARGS, issue: 'BURN-3' }, { ...opts, ask: async () => { throw new Error('asked again'); } });
@@ -62,7 +62,8 @@ test('setup: a second run asks for nothing and adds nothing twice; the check alo
   assert.equal(fs.readFileSync(path.join(dir, '.git/info/exclude'), 'utf8').split('.claude/settings.local.json').length, 2);
   seen.lines.length = 0;
   assert.equal(await setup(parseArgs(['--check']), opts), 0);
-  assert.deepEqual(seen.lines, ['WOULD RUN  the next tool call on BURN-3. AI budget $2.00, spent $1.20, reserved $0.00, remaining $0.80.']);
+  assert.match(seen.lines[0], /^RULE ON {3}a reservation made through the Atlassian MCP server/);
+  assert.deepEqual(seen.lines.slice(1), ['WOULD RUN  the next tool call on BURN-3. AI budget $2.00, spent $1.20, reserved $0.00, remaining $0.80.']);
 });
 
 test('setup: other settings and other hooks in the file survive', () => {
@@ -113,17 +114,50 @@ test('setup: the env file is read back by a real shell exactly as written', () =
   assert.equal(out, `${values.A}|${values.OTEL_EXPORTER_OTLP_HEADERS}`);
 });
 
-test('setup: a reservation rule added to the env file by hand survives a second run, and the check applies it', async () => {
-  for (const line of ["export BURNRATE_REQUIRE_RESERVATION='atlassian'", 'export BURNRATE_REQUIRE_RESERVATION=atlassian # strict', 'BURNRATE_REQUIRE_RESERVATION="atlassian"']) {
+test('setup: a fresh file turns the rule on; what a person writes by hand survives a second run, and the check applies it', async () => {
+  for (const [line, value, rule, verdict] of [
+    ["export BURNRATE_REQUIRE_RESERVATION='off'", 'off', /^RULE OFF/, /^WOULD RUN /],
+    ['export BURNRATE_REQUIRE_RESERVATION=off # my choice', 'off', /^RULE OFF/, /^WOULD RUN /],
+    ['BURNRATE_REQUIRE_RESERVATION="any"', 'any', /^RULE ON {3}a reservation from either/, /^WOULD BE DENIED .*RESERVATION_REQUIRED/],
+    ['', 'atlassian', /^RULE ON {3}a reservation made through the Atlassian/, /^WOULD BE DENIED .*RESERVATION_REQUIRED/],
+  ]) {
     const { dir, seen, opts, vars } = rig({ spent: 1.2 });
     await setup(ARGS, opts);
-    assert.ok(!('BURNRATE_REQUIRE_RESERVATION' in vars()), 'off unless a person adds it');
+    assert.equal(vars().BURNRATE_REQUIRE_RESERVATION, 'atlassian', 'written explicitly on a fresh file');
     fs.appendFileSync(path.join(dir, '.claude/burnrate.env'), `${line}\n`);
     seen.lines.length = 0;
     assert.equal(await setup(parseArgs(['--check']), opts), 0);
-    assert.match(seen.lines[0], /^WOULD BE DENIED .*RESERVATION_REQUIRED/, line);
+    assert.match(seen.lines[0], rule, line);
+    assert.match(seen.lines[1], verdict, line);
     await setup(ARGS, opts);
-    assert.equal(vars().BURNRATE_REQUIRE_RESERVATION, 'atlassian', line);
+    assert.equal(vars().BURNRATE_REQUIRE_RESERVATION, value, line);
     assert.equal(seen.stops, 0);
   }
+});
+
+test('setup: three hooks, once each however often it runs, beside hooks already there; --actor is kept', async () => {
+  const { dir, opts, settings, vars } = rig();
+  fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
+  const theirs = { matcher: 'Edit', hooks: [{ type: 'command', command: 'node format.mjs' }] };
+  fs.writeFileSync(path.join(dir, '.claude/settings.local.json'), JSON.stringify({ hooks: { PostToolUse: [theirs] } }));
+  await setup(parseArgs(['--issue', 'BURN-3', '--mcp', URLS.mcp, '--ingest', URLS.ingest, '--actor', '712020:a-person']), opts);
+  await setup(ARGS, opts);
+  const { hooks } = settings();
+  assert.deepEqual([hooks.SessionStart.length, hooks.PreToolUse.length, hooks.PostToolUse.length], [1, 1, 2]);
+  assert.deepEqual(hooks.PostToolUse[0], theirs);
+  assert.equal(vars().BURNRATE_ACTOR, '712020:a-person', 'kept by a run without --actor');
+  const reserve = new RegExp(hooks.PostToolUse[1].matcher);
+  for (const name of ['mcp__burnrate__reserve-budget', 'mcp__atlassian__reserve-budget_production', 'mcp__burnrate-backup__reserve_budget']) assert.ok(reserve.test(name), name);
+  for (const name of ['Bash', 'mcp__burnrate__get-budget', 'x_mcp__burnrate__reserve-budget']) assert.ok(!reserve.test(name), name);
+  assert.throws(() => parseArgs(['--issue', 'BURN-3', '--mcp', URLS.mcp, '--ingest', URLS.ingest, '--actor', '<your Atlassian account ID>']), /--actor/);
+});
+
+test('setup: a hook file from an earlier version is left as it is, and the person is told what to do', async () => {
+  const { dir, seen, opts } = rig();
+  fs.mkdirSync(path.join(dir, 'hooks'), { recursive: true });
+  const old = 'export async function decide() { return { action: "allow" }; }\nexport const sessionBriefing = async () => null;\n';
+  fs.writeFileSync(path.join(dir, 'hooks/burnrate-hook.mjs'), old);
+  await setup(ARGS, opts);
+  assert.equal(fs.readFileSync(path.join(dir, 'hooks/burnrate-hook.mjs'), 'utf8'), old);
+  assert.equal(seen.lines.filter((l) => /^OLD .*delete it and run this line again/.test(l)).length, 1);
 });

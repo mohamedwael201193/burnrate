@@ -3,8 +3,13 @@
 // handlers (plus the validator logic) on a file-backed store (.build/local/). It serves the dist-shim UI builds and answers
 // POST /invoke/<resolver> for shared/shim-bridge.js.
 //
-// WHAT IS FAKED: only the Jira edges, i.e. issue visibility, issue titles/status, the EDIT_ISSUES check and the webtrigger
-// URLs. There is no Forge runtime, no Jira, no Forge KVS (a JSON file instead) and no Atlassian MCP gateway (rovoMcpUrl is null).
+// WHAT IS FAKED: only the Atlassian edges, i.e. issue visibility, issue titles/status, the EDIT_ISSUES check, the webtrigger
+// URLs, and the Atlassian MCP gateway: /atlassian stands in for it. There is no Forge runtime, no Jira and no Forge KVS (a
+// JSON file instead). rovoMcpUrl stays null.
+//
+// The hook's reservation rule is on by default and only a reservation made through the Atlassian path counts, so register
+// the stand-in too:  claude mcp add --transport http atlassian http://127.0.0.1:4747/atlassian --header "x-burnrate-secret: <secret>"
+// Its reserve reply carries a ticket, which the hook redeems at /mcp/burnrate/ticket.
 // Everything else (OTLP parsing, ledger accounting, MCP tools, increase/approve logic, validator) is the production code.
 //
 // Usage: node scripts/local-harness.mjs [--port 4747] [--reset]      (secret: env HARNESS_SECRET, default "local-harness-secret"; data dir: env HARNESS_DIR, default .build/local)
@@ -13,8 +18,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emptyLedger } from '../src/budget.js';
-import { handleIngest, handleMcpRequest } from '../src/ingest.js';
+import { callTool } from '../src/mcp.js';
+import { checkSecret, handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { resolverFns, validate } from '../src/resolvers.js';
+import { normalizeSettings } from '../src/settings.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
@@ -43,6 +50,8 @@ const deps = {
     canAdminProject: async () => true,
     listRecentIssues: async (limit = 10) => Object.keys(issues()).slice(-limit).reverse().map((key) => ({ key })), // sample-seed targets, newest first
   },
+  // HARNESS_TICKETS=required starts the site as a new install does; unset is an existing install.
+  getSettings: async () => normalizeSettings(process.env.HARNESS_TICKETS ? { tickets: process.env.HARNESS_TICKETS } : null),
   connect: { webTriggerUrl: async (k) => `http://127.0.0.1:${PORT}/${k === 'otel-ingest' ? 'ingest' : 'mcp'}`, appId: () => undefined },
 };
 
@@ -85,6 +94,16 @@ http.createServer((req, res) => {
         let rpc; try { rpc = JSON.parse(body); } catch { /* */ }
         log({ kind: 'mcp', status: out.statusCode, method: rpc?.method, tool: rpc?.params?.name, args: rpc?.params?.arguments });
         return send(res, out.statusCode, out.body);
+      }
+      if (p === '/atlassian') { // same protocol and secret as /mcp, but a tool call counts as the Atlassian path
+        const auth = await checkSecret(forgeReq(req, body, '/atlassian'), SECRET);
+        let rpc; try { rpc = JSON.parse(body); } catch { /* */ }
+        const call = auth.ok && rpc?.method === 'tools/call'; // answered here only: passing it on too would run the tool twice
+        const out = call ? null : await handleMcpRequest(forgeReq(req, body, '/atlassian'), deps, SECRET);
+        log({ kind: 'atlassian', status: out?.statusCode ?? 200, method: rpc?.method, tool: rpc?.params?.name, args: rpc?.params?.arguments });
+        if (!call) return send(res, out.statusCode, out.body);
+        const result = await callTool(rpc.params?.name, rpc.params?.arguments || {}, deps, 'local-human', { via: 'atlassian', identityVerified: true });
+        return send(res, 200, { jsonrpc: '2.0', id: rpc.id, ...(result ? { result } : { error: { code: -32602, message: `Unknown tool: ${rpc.params?.name}` } }) });
       }
       if (p.startsWith('/invoke/')) {
         const name = decodeURIComponent(p.slice(8));

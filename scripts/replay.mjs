@@ -89,6 +89,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     `After human approval            ${r.requestsAfterApproval} requests, +${usd(r.addedAfterApprovalUsd)}`,
     `Final                           ${usd(r.finalUsd)} over ${r.requests} requests (Claude's own total ${usd(r.claudeReportedUsd)})`,
     `Requests without a reservation  ${r.requestsWithoutReservation} of ${r.requests}`,
+    'Recorded before the reservation rule became the default: today the hook refuses a tool call until the agent has reserved.',
     'A deliberately tiny budget, so the percentage is not representative. Not a saving: a human approved the rest, and there was no control run.',
     '',
     'What if the budget had been different? The same recorded requests against each cap:',

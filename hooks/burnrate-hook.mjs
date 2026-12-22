@@ -11,13 +11,22 @@
 // Wired to SessionStart as well, it opens the session with the budget and these rules; that
 // part only ever adds context and prints nothing if the budget cannot be read.
 //
+// By default a tool call also needs an open reservation, made with reserve-budget through the Atlassian MCP server. Wired to
+// PostToolUse for that tool, the hook takes the one-time ticket out of the reply and redeems it for this session
+// (POST <BURNRATE_MCP_URL>/burnrate/ticket), so the reservation is bound to the session and its reported cost counts against
+// it. It never prints the ticket, and a failure there only adds context: it cannot stop or crash a session. Where a site
+// admin requires tickets, only a reservation bound to this session counts, whatever BURNRATE_REQUIRE_RESERVATION says.
+// Subagents share their parent's session id, so they work on its reservation; a cleared or new session has a new id and
+// must reserve its own. The ticket depends on the hook's session_id being the session.id in Claude Code's telemetry. The hooks
+// page does not say so; it was measured on 23 December 2026 in a local session (Claude Code 2.1.356): the same id in both.
+//
 // The four Burnrate tools that cannot spend money are always allowed through, unchecked:
 //   get-budget / get_budget             (read the verdict)
 //   spend-report / spend_report         (read the ledger)
 //   request-increase / request_increase (ask a human for more; no agent tool can approve)
 //   release-budget / release_budget     (hand back a reservation; it can only free budget)
-// reserve-budget is not one of them: over budget it would be refused anyway. With
-// BURNRATE_REQUIRE_RESERVATION on it is let past that one rule only, and still denied over budget.
+// reserve-budget is not one of them: over budget it would be refused anyway. It is let past the
+// reservation rule only, and still denied over budget.
 // Atlassian's Forge MCP gateway suffixes tool names with the environment
 // (request-increase_development, get-budget_production), so those two exact
 // suffixes pass too — any other suffix (request-increase_evil) is checked.
@@ -41,10 +50,12 @@
 //                          network error, bad reply) the tool call is denied. Set to "false"
 //                          (or "0" / "open") to fail open and let work continue unchecked.
 //   BURNRATE_HOOK_TIMEOUT_MS  optional, default 4000.
-//   BURNRATE_REQUIRE_RESERVATION  optional. Off when unset, blank, 0, false, no or off. "atlassian": a tool call
-//                          needs an open reservation with money left, made with reserve-budget through the Atlassian
-//                          MCP server. 1, true, yes, on or any: an open reservation from either server counts.
-//                          Anything else is treated as "atlassian".
+//   BURNRATE_REQUIRE_RESERVATION  optional. On when unset or blank. "atlassian": a tool call needs an open
+//                          reservation with money left, made with reserve-budget through the Atlassian MCP server.
+//                          1, true, yes, on or any: an open reservation from either server counts. Off only for
+//                          0, false, no or off. Anything else is treated as "atlassian". Ignored where the site
+//                          requires spend tickets.
+//   BURNRATE_ACTOR         optional. The Atlassian account ID that reserves; a ticket reserved by another is not redeemed.
 //   BURNRATE_MCP_SERVER    optional. Exact MCP server name if you registered Burnrate
 //                          under a name other than burnrate / burnrate-backup / atlassian / rovo.
 //
@@ -53,10 +64,11 @@
 //
 // Allow means NO output and exit 0: the hook makes no permission decision, so Claude Code's
 // normal permission prompts still apply. It never auto-approves a tool call.
-// Deny is the documented PreToolUse JSON decision on stdout, exit 0.
+// Deny is the documented PreToolUse JSON decision on stdout, exit 0. PostToolUse only ever prints additionalContext.
 //
 // Wiring: copy .claude/settings.example.json to .claude/settings.json (see that file).
 
+import crypto from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -104,10 +116,26 @@ export function isReserveCall(input = {}, extraServer) {
 }
 
 // null = off; 'any' = any open reservation; 'atlassian' = only one made through the Atlassian MCP server.
-function reservationPolicy(env = {}) {
+// A site admin who requires spend tickets has decided for every machine, so a local setting cannot loosen it.
+export function reservationPolicy(env = {}, budget = null) {
+  if (budget?.ticketsRequired === true) return 'atlassian';
   const v = String(env.BURNRATE_REQUIRE_RESERVATION ?? '').trim().toLowerCase();
-  if (['', '0', 'false', 'no', 'off'].includes(v)) return null;
-  return ['1', 'true', 'yes', 'on', 'any'].includes(v) ? 'any' : 'atlassian'; // unrecognised is strict
+  if (['0', 'false', 'no', 'off'].includes(v)) return null;
+  return ['1', 'true', 'yes', 'on', 'any'].includes(v) ? 'any' : 'atlassian'; // unset, blank or unrecognised is strict
+}
+
+// The name a ledger gives a session (sessionTag in src/ticket.js): the raw id is never on it.
+export const sessionTag = (id) => (typeof id === 'string' && id.trim() ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 16) : null);
+
+// Money reported without a ticket that covers it. It is not spend, but it may have been spent, so it is explained
+// wherever it changes what the agent may do.
+function heldNote(budget) {
+  const held = Number(budget?.heldUsd);
+  if (!(held > 0)) return '';
+  const codes = (budget.held || []).map((h) => h.code);
+  const over = codes.filter((c) => c === 'TICKET_OVER_AMOUNT').length;
+  const why = over && over === codes.length ? 'beyond what its reservation covers' : over ? 'without a valid ticket or beyond what one covers' : 'without a valid ticket';
+  return ` Another ${fmt(held)} was reported ${why}: it is not counted as spend until a ticket covers it or a person confirms it, but it counts against the budget.`;
 }
 
 export function failClosed(env = {}) {
@@ -297,12 +325,107 @@ export async function sessionBriefing({ env = {}, fetchImpl = fetch } = {}) {
   if (b.issueKey && b.issueKey !== cfg.issue) return null;
   const ask = 'Call the Burnrate request-increase tool (fallback name: request_increase), then wait: only a person can approve, in Jira.';
   if (b.verdict === 'unconfigured' || b.budgetSet === false) return `Burnrate: ${cfg.issue} has no AI budget set, so tool calls will be denied. ${ask}`;
-  if (isOver(b)) return `Burnrate: ${cfg.issue} has no AI budget left (issue spend ${fmt(b.spentUsd)} of ${fmt(b.budgetUsd)}), so tool calls will be denied. ${ask}`;
-  return `Burnrate: this session works on ${cfg.issue}. AI budget ${fmt(b.budgetUsd)}, spent ${fmt(b.spentUsd)}, reserved ${fmt(b.reservedUsd)}, remaining ${fmt(b.remainingUsd)}. `
-    + 'Reserve with reserve-budget before expensive work. '
-    + (reservationPolicy(env) ? `A reservation${reservationPolicy(env) === 'atlassian' ? ', made through the Atlassian MCP server,' : ''} is required before other tools. ` : '')
+  if (isOver(b)) return `Burnrate: ${cfg.issue} has no AI budget left (issue spend ${fmt(b.spentUsd)} of ${fmt(b.budgetUsd)}), so tool calls will be denied.${heldNote(b)} ${ask}`;
+  const policy = reservationPolicy(env, b);
+  const first = policy
+    ? `Your first step: call reserve-budget${policy === 'atlassian' ? ' through the Atlassian MCP server' : ''} with issueKey "${cfg.issue}", amountUsd and an idempotencyKey. `
+      + `A reservation${policy === 'atlassian' ? ', made through the Atlassian MCP server,' : ''} is required before other tools. `
+    : 'Reserve with reserve-budget before expensive work. ';
+  return `Burnrate: this session works on ${cfg.issue}. AI budget ${fmt(b.budgetUsd)}, spent ${fmt(b.spentUsd)}, reserved ${fmt(b.reservedUsd)}, remaining ${fmt(b.remainingUsd)}.${heldNote(b)} `
+    + first
     + `From ${WIND_DOWN_SHARE * 100}% spent, starting subagents is denied; at 100% every tool call is denied. Only a person can approve more.`
     + (env.BURNRATE_GATE_URL ? ' Each request is also priced before it is sent. If the issue cannot pay for the next one, the gate asks a person for more by itself, so do not stop early to ask: do the work in small steps, one small file or edit each.' : '');
+}
+
+// The denial for a session with no reservation that counts. unbound: an Atlassian reservation with a ticket is open,
+// but this session does not hold it, so the way out is a ticket of its own.
+function noReservation({ budget, issue, policy, unbound }) {
+  // Cost this issue has on hold is taken over by a ticket, so it does not block the reservation that ticket belongs to.
+  const adopted = policy === 'atlassian' ? Number(budget.heldUsd) || 0 : 0;
+  const capped = budget.projectRemainingUsd != null && Number(budget.projectRemainingUsd) + adopted <= 0;
+  const empty = capped || Number(budget.remainingUsd) + adopted <= 0;
+  const where = policy === 'atlassian' ? ' It must be made with reserve-budget through the Atlassian MCP server, not the burnrate-backup server: a backup reservation does not count.' : '';
+  const ask = `call request-increase (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason, then wait for a person.`;
+  const key = 'an idempotencyKey (a value new to this reservation; repeat it if you retry)';
+  const code = unbound ? 'TICKET_REQUIRED' : 'RESERVATION_REQUIRED';
+  let text;
+  if (unbound) {
+    text = `${issue} has an open reservation, but it is not bound to this session, and this site requires spend tickets. `
+      + 'Call reserve-budget again through the Atlassian MCP server, with the same idempotencyKey if you made that reservation a moment ago, or a new one, so that this session gets its own ticket. '
+      + (empty ? `There may be nothing left to reserve: if a new reservation is refused, ${ask} ` : '');
+  } else {
+    const next = capped
+      ? 'There is nothing left to reserve because the project cap is fully committed, so do not keep calling reserve-budget: ask a project admin to raise the project cap, then wait.'
+      : empty
+        ? `There is nothing left to reserve, so do not keep calling reserve-budget: ${ask}`
+        : `Call reserve-budget with issueKey "${issue}", amountUsd and ${key}.`;
+    text = `${issue} has no open reservation that counts, with ${fmt(budget.remainingUsd)} remaining to reserve. `
+      + `An earlier reservation may have been used up, released or expired.${where} ${next} `;
+  }
+  return {
+    action: 'deny',
+    code,
+    nextAction: 'reserve_budget',
+    reason: `Burnrate budget guard: ${code} (nextAction: reserve_budget). ${text.trim()}${heldNote(budget)} `
+      + 'Only after a reservation succeeds, retry this tool call. This tool call is denied.',
+  };
+}
+
+// --- PostToolUse: redeem the ticket a reservation came with ------------------
+// The reply's shape for an MCP tool is not documented (a string, a content array, structuredContent), so its JSON text is
+// searched. A ticket is brt.<ISSUE>.<res-id>.<43 characters of base64url> (src/ticket.js).
+const TICKET_IN_TEXT = /brt\.([A-Z][A-Z0-9_]+-\d+)\.(res-\d+)\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/;
+const scrub = (text) => String(text ?? '').replace(new RegExp(TICKET_IN_TEXT, 'g'), '[ticket]');
+const RESERVE_AGAIN = 'Call reserve-budget again through the Atlassian MCP server with a new idempotencyKey.';
+const TICKET_HELP = {
+  TICKET_WRONG_ACTOR: 'The account that reserved is not the one in BURNRATE_ACTOR. A person has to fix or remove that setting.',
+  TICKET_FORGED: RESERVE_AGAIN,
+  TICKET_EXPIRED: RESERVE_AGAIN,
+  TICKET_CLOSED: RESERVE_AGAIN,
+  TICKET_REUSED: RESERVE_AGAIN,
+};
+
+// Returns the text to add to the agent's context, or null when there is nothing to say. Never throws.
+export async function redeem({ input = {}, env = {}, fetchImpl = fetch } = {}) {
+  try {
+    if (input.tool_name === 'ToolSearch' || !isReserveCall(input, env.BURNRATE_MCP_SERVER)) return null;
+    const reply = typeof input.tool_response === 'string' ? input.tool_response : JSON.stringify(input.tool_response ?? '');
+    const found = TICKET_IN_TEXT.exec(reply);
+    const failed = (code, why, help) => `Burnrate: ${code}. ${scrub(why)} ${help} Until a ticket is redeemed, this session's reservation may not count.`;
+    if (!found) {
+      // A refusal explains itself, and a reservation a session already holds needs nothing. A success without a ticket
+      // is what the other server gives.
+      const success = /reservationId/.test(reply) && !/ticketRedeemed\\*"\s*:\s*true/.test(reply);
+      if (!success || reservationPolicy(env) !== 'atlassian') return null;
+      return failed('NO_TICKET', 'That reservation came without a ticket.', RESERVE_AGAIN);
+    }
+    const [ticket, issueKey, id] = found;
+    const cfg = readConfig(env);
+    if (cfg.error) return failed('TICKET_NOT_REDEEMED', `${cfg.error}.`, 'A person has to fix the setting.');
+    if (issueKey !== cfg.issue) return failed('TICKET_WRONG_ISSUE', `${id} is on ${issueKey}, but this session works on ${cfg.issue}.`, `Release it and reserve on ${cfg.issue}.`);
+    const retry = 'Call reserve-budget again with the same idempotencyKey to get a fresh ticket.';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), cfg.timeoutMs);
+    try {
+      const res = await fetchImpl(`${cfg.url.replace(/\/+$/, '')}/burnrate/ticket`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': cfg.secret },
+        body: JSON.stringify({ issueKey: cfg.issue, ticket, sessionId: input.session_id, actor: env.BURNRATE_ACTOR || undefined }),
+        signal: ctrl.signal,
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.ok === true) return null;
+      const code = String(body?.code || 'TICKET_NOT_REDEEMED');
+      return failed(code, `The ticket for ${id} was not redeemed: ${body?.reason || body?.error || `HTTP ${res.status}`}`.replace(/\.?$/, '.'), TICKET_HELP[code] || retry);
+    } catch (e) {
+      const why = e?.name === 'AbortError' ? `no answer within ${cfg.timeoutMs} ms` : String(e?.message || e);
+      return failed('TICKET_NOT_REDEEMED', `The ticket for ${id} could not be sent: ${why}.`, retry);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (e) {
+    return `Burnrate: TICKET_NOT_REDEEMED. ${scrub(e?.message || e)}`;
+  }
 }
 
 // Pure decision, injectable fetch for tests.
@@ -359,7 +482,7 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
     return {
       action: 'deny',
       stopRecorded,
-      reason: `Burnrate budget guard: ${headline}${project} `
+      reason: `Burnrate budget guard: ${headline}${heldNote(budget)}${project} `
         + 'This tool call is denied. Do not retry it: each retry costs another model request. '
         + (stopRecorded
           ? `This stop was recorded on ${issue} (agent stopped before ${input.tool_name || 'this tool call'}). `
@@ -371,26 +494,15 @@ export async function decide({ input = {}, env = {}, fetchImpl = fetch } = {}) {
     };
   }
 
-  // Opt-in: no work without a reservation. Not an over-budget stop, so none is recorded on the issue.
-  const policy = reservationPolicy(env);
-  if (policy && !isReserveCall(input, env.BURNRATE_MCP_SERVER)
-    && !(budget.openReservations || []).some((r) => Number(r.remainingUsd) > 0 && (policy === 'any' || r.via === 'atlassian'))) {
-    const capped = budget.projectRemainingUsd != null && Number(budget.projectRemainingUsd) <= 0;
-    const empty = capped || Number(budget.remainingUsd) <= 0;
-    const where = policy === 'atlassian' ? ' It must be made with reserve-budget through the Atlassian MCP server, not the burnrate-backup server: a backup reservation does not count.' : '';
-    const next = capped
-      ? 'There is nothing left to reserve because the project cap is fully committed, so do not keep calling reserve-budget: ask a project admin to raise the project cap, then wait.'
-      : empty
-        ? `There is nothing left to reserve, so do not keep calling reserve-budget: call request-increase (fallback name: request_increase) with issueKey "${issue}", amountUsd and reason, then wait for a person.`
-        : `Call reserve-budget with issueKey "${issue}" and amountUsd.`;
-    return {
-      action: 'deny',
-      code: 'RESERVATION_REQUIRED',
-      nextAction: 'reserve_budget',
-      reason: `Burnrate budget guard: RESERVATION_REQUIRED (nextAction: reserve_budget). ${issue} has no open reservation that counts, with ${fmt(budget.remainingUsd)} remaining to reserve. `
-        + `An earlier reservation may have been used up, released or expired.${where} ${next} Only after a reservation succeeds, retry this tool call. `
-        + 'This tool call is denied.',
-    };
+  // No work without a reservation. Not an over-budget stop, so none is recorded on the issue.
+  const policy = reservationPolicy(env, budget);
+  if (policy && !isReserveCall(input, env.BURNRATE_MCP_SERVER)) {
+    const open = (budget.openReservations || []).filter((r) => Number(r.remainingUsd) > 0 && (policy === 'any' || r.via === 'atlassian'));
+    const ticketed = budget.ticketsRequired === true;
+    const tag = sessionTag(input.session_id);
+    if (!open.some((r) => !ticketed || (tag !== null && r.session === tag))) {
+      return noReservation({ budget, issue, policy, unbound: ticketed && open.some((r) => r.ticket) });
+    }
   }
 
   // Wind-down: say how to land the work, not only that money is short.
@@ -457,6 +569,11 @@ async function main() {
         reason: 'Burnrate budget guard: hook input was not valid JSON, and BURNRATE_FAIL_CLOSED is on, so this tool call is denied. Set BURNRATE_FAIL_CLOSED=false to let work continue unchecked.',
       }))}\n`);
     }
+    return;
+  }
+  if (input.hook_event_name === 'PostToolUse') {
+    const additionalContext = await redeem({ input, env: process.env });
+    if (additionalContext) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext } })}\n`);
     return;
   }
   if (input.hook_event_name === 'SessionStart') {

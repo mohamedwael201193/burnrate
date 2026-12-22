@@ -6,12 +6,14 @@
         "3. BURNRATE_MCP_URL is the fallback MCP webtrigger URL from the Burnrate Setup tab in Jira; BURNRATE_SECRET is the shared secret set on the installation; BURNRATE_ISSUE is the issue this session works on (one issue per session).",
         "Behaviour: while the issue is over budget every tool call is denied, except the Burnrate get-budget and request-increase tools, which always pass so the agent can check the verdict and ask a human for more. The hook never auto-approves anything: when it allows, it prints nothing and Claude Code's normal permission prompts still apply. An over-budget denial also records the stop on the issue via the burnrate/stop path on the same webtrigger, so the panel/dashboard show \"Agent stopped before <tool> \u2014 $x of $y\".",
         "BURNRATE_FAIL_CLOSED defaults to true: if the budget cannot be checked (missing env, network error, slow reply) tool calls are denied. Set it to \"false\" to fail open and let work continue unchecked.",
+        "By default a tool call also needs a reservation made through the Atlassian MCP server, and the PostToolUse entry binds it to the session by redeeming the ticket in the reply. BURNRATE_REQUIRE_RESERVATION=off turns the rule off, unless a site admin requires spend tickets. The optional BURNRATE_ACTOR is the Atlassian account ID that reserves.",
         "Remove this _comment block when you copy the file; it is documentation for the example only."
     ],
     "env": {
         "BURNRATE_FAIL_CLOSED": "true",
         "BURNRATE_ISSUE": "REPLACE_ME_e.g._BURN-1",
         "BURNRATE_MCP_URL": "REPLACE_ME_fallback_mcp_webtrigger_url",
+        "BURNRATE_REQUIRE_RESERVATION": "atlassian",
         "BURNRATE_SECRET": "REPLACE_ME_shared_secret_do_not_commit"
     },
     "hooks": {
@@ -25,6 +27,18 @@
                     }
                 ],
                 "matcher": "*"
+            }
+        ],
+        "PostToolUse": [
+            {
+                "hooks": [
+                    {
+                        "command": "node \"$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs\"",
+                        "timeout": 10,
+                        "type": "command"
+                    }
+                ],
+                "matcher": "^mcp__.*__reserve[-_]budget.*$"
             }
         ]
     }

@@ -21,7 +21,7 @@ const open = async (store = memory()) => {
 const offer = (mirror, key) => {
   let pressed = null;
   const step = nextStep(mirror.look(key), {
-    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, approve: () => { pressed = 'approve'; }, dashboard: () => { pressed = 'dashboard'; }, restart: () => { pressed = 'restart'; },
+    run: () => { pressed = 'run'; }, move: (to) => { pressed = to; }, approve: () => { pressed = 'approve'; }, confirm: () => { pressed = 'confirm'; }, dashboard: () => { pressed = 'dashboard'; }, restart: () => { pressed = 'restart'; },
   });
   step.fn();
   return { ...step, does: pressed };
@@ -52,6 +52,11 @@ test('mirror story: denied, refused, approved, resumed, Done, by pressing only w
   await mirror.runAgent('BURN-1');
   const worked = mirror.look('BURN-1');
   assert.deepEqual([worked.budget.spentUsd, worked.budget.budgetUsd, worked.finished], [2.48, 3, true]);
+  // It reserved first, through the Atlassian path, and the hook bound the ticket: the cost is on that reservation.
+  assert.deepEqual(worked.log.filter((e) => e.t !== 'say').map((e) => [e.t, e.tool]), [['denied', 'Edit'], ['reserved', 'reserve-budget'], ['ran', 'Edit'], ['ran', 'Bash']]);
+  assert.match(worked.log.find((e) => e.t === 'reserved').text, /bound it to this session/);
+  assert.deepEqual([worked.budget.heldUsd, worked.budget.openReservations.map((r) => [r.via, Boolean(r.session), r.remainingUsd])], [0, [['atlassian', true, 0.04]]]);
+  assert.ok(!JSON.stringify(worked).includes('brt.'), 'the ticket is shown nowhere');
   assert.equal(await mirror.trySubagent('BURN-1'), false);
   assert.match(mirror.look('BURN-1').log.at(-1).text, /Starting a subagent is denied from here/);
 
@@ -154,4 +159,35 @@ test('mirror story: clicks out of order still get a true sentence', async () => 
   assert.equal((await zero.invoke('setBudget', { budgetUsd: 0 }, 'BURN-4')).ok, true);
   assert.match(offer(zero.mirror, 'BURN-4').p, /limit is \$0\.00/);
   assert.match(zero.mirror.look('BURN-4').comments.at(-1)?.text || '', /AI budget on BURN-4 is \$0\.00, so an agent may not spend on it/);
+});
+
+test('mirror: tickets are required and the rule is on, so without its reservation the same call is refused', async () => {
+  const { mirror, invoke } = await open();
+  assert.equal((await invoke('getDashboard')).settings.ticketsRequired, true);
+  await invoke('setBudget', { budgetUsd: 1 }, 'BURN-4');
+  await mirror.runAgent('BURN-4');
+  assert.deepEqual(mirror.look('BURN-4').log.filter((e) => e.t !== 'say').map((e) => e.t), ['reserved', 'ran', 'ran']);
+  // A project cap with nothing left to reserve: the reservation is refused and the hook denies the work.
+  const capped = await open();
+  await capped.invoke('setBudget', { budgetUsd: 1 }, 'BURN-4');
+  assert.equal((await capped.invoke('setProjectCap', { projectKey: 'BURN', capUsd: 100 }, 'BURN-4')).ok, true);
+  await capped.invoke('setProjectCap', { projectKey: 'BURN', capUsd: 0 }, 'BURN-4');
+  await capped.mirror.runAgent('BURN-4');
+  assert.ok(!capped.mirror.look('BURN-4').log.some((e) => e.t === 'ran'));
+  assert.equal(capped.mirror.look('BURN-4').budget.spentUsd, 0);
+});
+
+test('mirror: a last step that costs more than could be reserved is held, and a person has a way on', async () => {
+  const { mirror, invoke, pending } = await open();
+  await mirror.runAgent('BURN-1');
+  await invoke('approve', { id: (await pending('BURN-1')).id, amountUsd: 0.45 }, 'BURN-1'); // room for Edit and part of Bash
+  await mirror.runAgent('BURN-1');
+  const x = mirror.look('BURN-1');
+  assert.deepEqual([x.finished, x.budget.spentUsd, x.budget.heldUsd, x.budget.verdict, offer(mirror, 'BURN-1').does], [true, 2.45, 0.03, 'over', 'approve']);
+  await invoke('approve', { id: x.request.id }, 'BURN-1');
+  assert.deepEqual([offer(mirror, 'BURN-1').does, offer(mirror, 'BURN-1').label], ['confirm', 'Confirm $0.03']);
+  assert.equal(await mirror.move('BURN-1', 'Done'), false);
+  assert.equal((await invoke('confirmSpend', { amountUsd: 0.03 }, 'BURN-1')).ok, true);
+  assert.equal(offer(mirror, 'BURN-1').does, 'Done');
+  assert.equal(await mirror.move('BURN-1', 'Done'), true);
 });

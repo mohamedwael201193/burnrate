@@ -53,7 +53,7 @@ REFUSED  Done gate (over budget) — Burnrate: BURN-1 has spent $2.37 of its $2.
 REFUSED  agent self-approve — You requested this increase, so another human must approve it. (A project admin approving their own request is the labelled solo-site exception; editors cannot self-approve.)
 PASS     human approve — human acct-human-approver approved +$1.00 in the panel resolver; budget now $3.00, spent $2.37
 PASS     Done gate (within budget) — workflow validator let Done through at $2.37 spent of $3.00
-JUDGE PATH PASS — 16/16 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 23/23 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 ```
 
 Then `npm test`: 223/223, including the rogue-agent drill (4/4 break-out attempts refused). Questions: [judge FAQ](JUDGES.md#judge-faq).

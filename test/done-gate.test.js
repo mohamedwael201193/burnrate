@@ -336,13 +336,13 @@ test('the new event kinds are printed in words', () => {
   }
 });
 
-test('the demo mirror keeps site settings in memory, tickets optional to start', async () => {
+test('the demo mirror keeps site settings in memory, tickets required to start', async () => {
   const kept = new Map();
   const mirror = createMirror({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
   const invoke = async (name, payload) => JSON.parse(await mirror.invoke(name, JSON.stringify(payload ?? null)));
   await mirror.ready;
-  assert.equal((await invoke('getSiteSettings')).settings.ticketsRequired, false);
-  assert.equal((await invoke('setSiteSettings', { tickets: 'required', doneOnError: 'block' })).ok, true);
+  assert.equal((await invoke('getSiteSettings')).settings.ticketsRequired, true);
+  assert.equal((await invoke('setSiteSettings', { tickets: 'optional', doneOnError: 'block' })).ok, true);
   const { settings } = await invoke('getSiteSettings');
-  assert.deepEqual([settings.ticketsRequired, settings.doneOnError], [true, 'block']);
+  assert.deepEqual([settings.ticketsRequired, settings.doneOnError], [false, 'block']);
 });

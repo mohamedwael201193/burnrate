@@ -1,4 +1,4 @@
-// BURNRATE_REQUIRE_RESERVATION: the opt-in hook rule that a tool call needs an open reservation.
+// BURNRATE_REQUIRE_RESERVATION: the hook rule, on unless turned off, that a tool call needs an open reservation.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { decide, hookOutput, isAllowlistedTool, isReserveCall, sessionBriefing } from '../hooks/burnrate-hook.mjs';
@@ -22,8 +22,17 @@ async function ask(ledger, env, tool_name = 'Bash', { query, project = null } = 
 }
 const held = (via, amount = 1) => { const l = emptyLedger('BURN-3', 5); assert.ok(reserve(l, amount, 'a', { via }).ok); return l; };
 
+test('the rule is on when unset or blank: the first tool call is refused until the Atlassian path has reserved', async () => {
+  for (const v of [undefined, '', '  ']) {
+    const env = { ...ENV, BURNRATE_REQUIRE_RESERVATION: v };
+    assert.equal((await ask(emptyLedger('BURN-3', 5), env)).code, 'RESERVATION_REQUIRED', String(v));
+    assert.equal((await ask(held(undefined), env)).code, 'RESERVATION_REQUIRED', 'a backup reservation does not count');
+    assert.equal((await ask(held('atlassian'), env)).action, 'allow', String(v));
+  }
+});
+
 test('policy off: no reservation needed, and reserve is not newly allowlisted', async () => {
-  for (const v of [undefined, '', '  ', '0', 'false', 'no', 'OFF']) {
+  for (const v of ['0', 'false', 'no', 'OFF', ' off ']) {
     const d = await ask(emptyLedger('BURN-3', 5), { ...ENV, BURNRATE_REQUIRE_RESERVATION: v });
     assert.equal(d.action, 'allow', String(v));
   }
@@ -98,7 +107,8 @@ test('over budget keeps the over-budget denial, for reserve too', async () => {
 
 test('session briefing mentions the rule only when it is on', async () => {
   const fetchImpl = async () => reply(summary(emptyLedger('BURN-3', 5)));
-  assert.doesNotMatch(await sessionBriefing({ env: ENV, fetchImpl }), /required before other tools/);
+  assert.doesNotMatch(await sessionBriefing({ env: { ...ENV, BURNRATE_REQUIRE_RESERVATION: 'off' }, fetchImpl }), /required before other tools/);
+  assert.match(await sessionBriefing({ env: ENV, fetchImpl }), /first step: call reserve-budget through the Atlassian MCP server.*idempotencyKey/);
   assert.match(await sessionBriefing({ env: STRICT, fetchImpl }), /made through the Atlassian MCP server, is required before other tools/);
 });
 

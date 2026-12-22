@@ -4,6 +4,8 @@
 //
 // Proves the whole arc locally, in order, through the PRODUCTION code paths:
 //   reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+// Then, on a site that requires spend tickets, what an agent meets on fresh issues: no work without a reservation,
+// no forged ticket, no spend added with the secret alone, no Done on unreported work, no passing a project cap.
 // Every step prints PASS or REFUSED and the script exits non-zero if any step
 // does not do exactly what the line claims, so a broken guard cannot pass.
 //
@@ -59,6 +61,8 @@ export async function runJudge({ log = console.log } = {}) {
   const store = new Map();
   const comments = [];
   const claims = new Set();
+  let ticketsRequired = false; // the site setting; the second part of the path turns it on
+  const CAP_PROJECT = 'CAP';
   const perms = { canBrowse: true, canEdit: true, canAdmin: true };
   const load = async (k) => normalizeLedger(store.get(k) ? structuredClone(store.get(k)) : null, k);
   const claimOverComment = async (k, at) => {
@@ -74,6 +78,8 @@ export async function runJudge({ log = console.log } = {}) {
       await notifyOverBudget(deps, l); // mirror production save (src/index.js)
     },
     listLedgers: async () => [...store.values()].map((l) => structuredClone(l)),
+    getProjectCap: async (projectKey) => (projectKey === CAP_PROJECT ? { capUsd: 3 } : null),
+    getSettings: async () => ({ ticketsRequired, doneOnError: 'allow', explicit: ticketsRequired }),
     claimOverComment,
     jira: {
       bulkFetch: async (keys) => keys.map((key) => ({ key, summary: `Judge issue ${key}`, status: 'In Progress' })),
@@ -86,9 +92,9 @@ export async function runJudge({ log = console.log } = {}) {
   };
   deps.transact = createTransact({ load, save: deps.save });
 
-  const panelCtx = (accountId, payload = {}) => ({
+  const panelCtx = (accountId, payload = {}, issueKey = ISSUE) => ({
     payload,
-    context: { principal: { accountId }, extension: { issue: { key: ISSUE } } },
+    context: { principal: { accountId }, extension: { issue: { key: issueKey } } },
   });
   const agentAction = (name, payload) => runAction(name, { issueKey: ISSUE, ...payload }, deps, { principal: { accountId: AGENT } });
 
@@ -97,6 +103,41 @@ export async function runJudge({ log = console.log } = {}) {
   log(`Sample scenario: ${ISSUE}, $2.00 budget, $2.37 measured spend, +$1.00 requested`);
   log('');
 
+  // The fallback MCP endpoint on a local port, and the real hook as a process against it. The hook runs with its
+  // defaults, so no BURNRATE_* setting of the shell that runs this may reach it.
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      const headers = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k] = [].concat(v);
+      const userPath = new URL(req.url, 'http://x').pathname.replace(/^\/mcp/, '');
+      const out = await handleMcpRequest(
+        { method: req.method, headers, body: Buffer.concat(chunks).toString('utf8'), userPath, queryParameters: {} },
+        deps, SECRET);
+      res.writeHead(out.statusCode, { 'Content-Type': 'application/json' });
+      res.end(out.body || '');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const hookFile = fileURLToPath(new URL('../hooks/burnrate-hook.mjs', import.meta.url));
+  const shell = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('BURNRATE_')));
+  const runHook = (input = {}, issue = ISSUE) => new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [hookFile], {
+      env: {
+        ...shell,
+        BURNRATE_MCP_URL: `http://127.0.0.1:${server.address().port}/mcp`,
+        BURNRATE_SECRET: SECRET,
+        BURNRATE_ISSUE: issue,
+      },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('error', reject);
+    p.on('close', () => resolve(out.trim()));
+    p.stdin.end(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', ...input }));
+  });
   // --- 0. A human sets the budget (panel resolver, Edit Issues checked). ---
   const set = await setBudget(panelCtx(HUMAN, { budgetUsd: 2 }), deps);
   step('human sets budget', set.ok === true && set.budgetUsd === 2,
@@ -148,38 +189,6 @@ export async function runJudge({ log = console.log } = {}) {
   void measuredBody;
 
   // --- 3. Hook deny: the real hook process against the fallback endpoint. -
-  const server = http.createServer((req, res) => {
-    const chunks = [];
-    req.on('data', (c) => chunks.push(c));
-    req.on('end', async () => {
-      const headers = {};
-      for (const [k, v] of Object.entries(req.headers)) headers[k] = [].concat(v);
-      const userPath = new URL(req.url, 'http://x').pathname.replace(/^\/mcp/, '');
-      const out = await handleMcpRequest(
-        { method: req.method, headers, body: Buffer.concat(chunks).toString('utf8'), userPath, queryParameters: {} },
-        deps, SECRET);
-      res.writeHead(out.statusCode, { 'Content-Type': 'application/json' });
-      res.end(out.body || '');
-    });
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const hookFile = fileURLToPath(new URL('../hooks/burnrate-hook.mjs', import.meta.url));
-  const runHook = () => new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [hookFile], {
-      env: {
-        ...process.env,
-        BURNRATE_MCP_URL: `http://127.0.0.1:${server.address().port}/mcp`,
-        BURNRATE_SECRET: SECRET,
-        BURNRATE_ISSUE: ISSUE,
-      },
-      stdio: ['pipe', 'pipe', 'inherit'],
-    });
-    let out = '';
-    p.stdout.on('data', (d) => { out += d; });
-    p.on('error', reject);
-    p.on('close', () => resolve(out.trim()));
-    p.stdin.end(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash' }));
-  });
   try {
     const denyOut = await runHook();
     const deny = JSON.parse(denyOut || '{}').hookSpecificOutput || {};
@@ -220,13 +229,13 @@ export async function runJudge({ log = console.log } = {}) {
     step('human approve', approved.ok === true && approved.budgetUsd === 3 && approved.selfApproved === false,
       `human ${HUMAN} approved +${fmtUsd(approved.grantedUsd)} in the panel resolver; budget now ${fmtUsd(approved.budgetUsd)}, spent ${fmtUsd(approved.spentUsd)}`);
 
-    // --- 6. Gates open again: hook allows, reserve fits, Done passes. ------
-    const allowOut = await runHook();
-    step('hook allows after approval', allowOut === '',
-      'hook printed nothing (no deny) — normal permission prompts apply, it never auto-approves');
+    // --- 6. Gates open again: reserve fits, hook allows, Done passes. ------
     const hold2 = await agentAction('reserve_budget', { amountUsd: 0.5 });
     step('reserve after approval', hold2.ok === true,
       `agent reserved $0.50 again (${hold2.reservationId}), ${fmtUsd(hold2.remainingUsd)} remaining`);
+    const allowOut = await runHook();
+    step('hook allows after approval', allowOut === '',
+      'hook printed nothing (no deny) — normal permission prompts apply, it never auto-approves');
     // The new reservation has no reported cost, so Done waits for a person, who confirms it cost nothing.
     const unreported = await validate({ issue: { key: ISSUE } }, deps);
     const confirmed = await confirmSpend(panelCtx(HUMAN, { amountUsd: 0, note: 'judge path: the second hold was not used' }), deps);
@@ -234,8 +243,51 @@ export async function runJudge({ log = console.log } = {}) {
     const doneWithin = await validate({ issue: { key: ISSUE } }, deps);
     step('Done gate (within budget)', unreported.result === false && confirmed.ok === true && doneWithin.result === true,
       `workflow validator let Done through at ${fmtUsd(afterReplay.spentUsd)} spent of $3.00`);
+
+    // --- 7. A site that requires spend tickets, on fresh issues. -----------
+    ticketsRequired = true;
+    log('');
+    log('Now with spend tickets required, as on a new install (small SAMPLE amounts on fresh issues):');
+    const NEXT = 'BURN-2';
+    const session = 'judge-agent-session';
+    const onNext = (name, payload) => agentAction(name, { issueKey: NEXT, ...payload });
+    await setBudget(panelCtx(HUMAN, { budgetUsd: 1 }, NEXT), deps);
+    const bare = JSON.parse((await runHook({ session_id: session }, NEXT)) || '{}').hookSpecificOutput || {};
+    refused('tool call without a reservation', bare.permissionDecision === 'deny' && /RESERVATION_REQUIRED/.test(bare.permissionDecisionReason),
+      `hook denied Bash on ${NEXT}: RESERVATION_REQUIRED, though the budget is untouched`);
+    const held = await onNext('reserve_budget', { amountUsd: 0.5, idempotencyKey: 'judge-next' });
+    const redeemed = await runHook({ hook_event_name: 'PostToolUse', tool_name: 'mcp__atlassian__reserve-budget', tool_response: held, session_id: session }, NEXT);
+    const after = await runHook({ session_id: session }, NEXT);
+    step('same call runs after reserving', held.ok === true && redeemed === '' && after === '',
+      `reserved $0.50 (${held.reservationId}), the hook bound its ticket to the session, and Bash is no longer denied`);
+
+    const post = async (handler, userPath, body) => {
+      const out = await handler({ method: 'POST', headers: { 'x-burnrate-secret': [SECRET] }, body: JSON.stringify(body), userPath, queryParameters: {} }, deps, SECRET);
+      return { status: out.statusCode, ...JSON.parse(out.body) };
+    };
+    const forged = await post(handleMcpRequest, '/burnrate/ticket', { issueKey: NEXT, ticket: `brt.${NEXT}.${held.reservationId}.${'A'.repeat(43)}`, sessionId: 'another-session' });
+    refused('forged ticket', forged.status === 403 && forged.code === 'TICKET_FORGED', `${forged.code}: ${forged.reason}`);
+    const value = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v } : { stringValue: v } });
+    const injected = await post(handleIngest, '', { resourceLogs: [{ resource: { attributes: [value('burnrate.issue', NEXT)] }, scopeLogs: [{ logRecords: [{ body: { stringValue: 'claude_code.api_request' },
+      attributes: [value('session.id', 'secret-holder'), value('request_id', 'judge-req-2'), value('cost_usd', 0.25)] }] }] }] });
+    const untouched = summary(await load(NEXT));
+    refused('spend added with the secret alone', injected.status === 403 && untouched.spentUsd === 0 && untouched.heldUsd === 0.25,
+      `${injected.code}: ${fmtUsd(untouched.heldUsd)} is on hold, ${fmtUsd(untouched.spentUsd)} counted as spend`);
+
+    const blocked = await validate({ issue: { key: NEXT } }, deps);
+    refused('Done with unreported work', blocked.result === false, blocked.errorMessage);
+    const settled = await confirmSpend(panelCtx(HUMAN, { amountUsd: 0, note: 'judge path: nothing ran' }, NEXT), deps);
+    const unblocked = await validate({ issue: { key: NEXT } }, deps);
+    step('Done after a person confirms', settled.ok === true && unblocked.result === true,
+      `a person confirmed $0.00 in the panel resolver, and Done passes`);
+
+    for (const key of [`${CAP_PROJECT}-1`, `${CAP_PROJECT}-2`]) await setBudget(panelCtx(HUMAN, { budgetUsd: 2 }, key), deps);
+    const first = await onNext('reserve_budget', { issueKey: `${CAP_PROJECT}-1`, amountUsd: 2 });
+    const second = await onNext('reserve_budget', { issueKey: `${CAP_PROJECT}-2`, amountUsd: 2 });
+    refused('two issues over one project cap', first.ok === true && second.code === 'PROJECT_CAP', second.reason);
   } finally {
     server.close();
+    server.closeAllConnections();
   }
 
   const failed = steps.filter((s) => !s.ok);

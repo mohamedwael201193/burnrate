@@ -10,7 +10,8 @@ import { emptyLedger } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { parseOtlpLogs } from '../src/otel.js';
 
-const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3' };
+// These tests are about the budget wall, so the reservation rule is off here; reservation-policy.test.js covers it.
+const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3', BURNRATE_REQUIRE_RESERVATION: 'off' };
 const input = (tool_name = 'Bash') => ({ hook_event_name: 'PreToolUse', tool_name, tool_input: { command: 'make test' } });
 const rpcReply = (summary) => ({
   ok: true,
