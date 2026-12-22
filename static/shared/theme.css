@@ -98,18 +98,110 @@ a { color: var(--info); }
 .chip.over { color: var(--bad); }
 .chip.unconfigured { color: var(--muted); }
 
-/* ---------- buttons. .primary is the one glowing action in a view ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--raised); color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform var(--t-press), opacity var(--t-fast); }
-.btn:hover:not(:disabled) { border-color: var(--text); }
-.btn:active:not(:disabled) { transform: translateY(1px); }
-.btn:disabled { opacity: .55; cursor: default; }
-.btn.primary { min-height: 48px; padding: 0 24px; border-color: var(--ember-fill); background: var(--ember-fill); color: var(--on-ember); box-shadow: var(--glow); }
-.btn.primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); }
-.link { padding: 0; min-height: 24px; border: 0; background: none; color: var(--info); font-weight: 600; cursor: pointer; text-align: left; }
-.link:hover { text-decoration: underline; }
+/* ---------- controls: machined, not Atlassian-default ----------
+   Custom UI is our own iframe: Forge limits the frame (width, CSP egress, auto-height),
+   never the button. So every control is built like the fuse: layered metal, an ember
+   light that answers the hand, a spring press (squash), a sheen sweep on hover.
+   .primary is the one glowing action in a view: the gate lever. */
+.btn { position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--hair-strong); border-radius: 10px; color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+  background: linear-gradient(180deg, light-dark(#FFFFFF, #2E2E34), var(--raised) 55%, light-dark(#E2E4E8, #1E1E22));
+  box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .14)), inset 0 -1px 0 rgb(0 0 0 / .18), 0 1px 2px rgb(0 0 0 / .18);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast), border-color var(--t-fast), opacity var(--t-fast); }
+.btn::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+  background: linear-gradient(105deg, transparent 30%, light-dark(rgb(249 104 8 / .16), rgb(255 179 122 / .22)) 50%, transparent 70%);
+  transform: translateX(-70%); transition: transform .55s var(--ease-io), opacity var(--t-fast); }
+.btn:hover:not(:disabled) { border-color: var(--ember); transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .16)), 0 6px 16px -6px rgb(249 104 8 / .45), 0 2px 4px rgb(0 0 0 / .2); }
+.btn:hover:not(:disabled)::before { opacity: 1; transform: translateX(70%); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.985, .96); box-shadow: inset 0 2px 6px rgb(0 0 0 / .25); transition-duration: var(--t-press); }
+.btn:disabled { opacity: .5; cursor: default; filter: saturate(.4); }
+.btn.small { min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+.btn.primary { min-height: 48px; padding: 0 24px; border-color: #C24E00; color: var(--on-ember);
+  background: linear-gradient(180deg, #FFB37A, var(--ember-fill) 45%, #E85A00);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(120 45 0 / .45), var(--glow), 0 10px 24px -10px rgb(249 104 8 / .8);
+  animation: lever-breathe 2.8s ease-in-out infinite; }
+.btn.primary::before { background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / .5) 50%, transparent 75%); }
+.btn.primary:hover:not(:disabled) { border-color: #8F3A08; transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), inset 0 -2px 0 rgb(120 45 0 / .45), 0 0 40px rgb(249 104 8 / .55), 0 16px 30px -12px rgb(249 104 8 / .9); }
+@keyframes lever-breathe { 50% { box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(120 45 0 / .45), 0 0 38px rgb(249 104 8 / .5), 0 10px 24px -10px rgb(249 104 8 / .8); } }
+/* the grille on the lever: three gate bars that lift when the hand arrives */
+.gate-ico { width: 14px; height: 16px; flex: none; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); background-size: 100% 100%;
+  transition: background-size var(--t-gate) var(--ease); }
+.btn:hover:not(:disabled) .gate-ico, .gate-btn:hover:not(:disabled) .gate-ico { background-size: 100% 35%; background-repeat: no-repeat; }
+.btn.ghost-ember { border-color: var(--ember); color: var(--ember); background: linear-gradient(180deg, light-dark(#FFF3EA, #2A1A0E), light-dark(#FFE7D6, #1E130A)); }
+.btn.ghost-ember small { font-weight: 600; opacity: .75; }
+.btn.danger-ghost { border-color: light-dark(#E8B4AE, #5A2A26); color: var(--bad); background: linear-gradient(180deg, light-dark(#FFF6F5, #2A1614), light-dark(#FDECEA, #1E100E)); }
+.btn.danger-ghost:hover:not(:disabled) { border-color: var(--bad); box-shadow: 0 6px 16px -8px rgb(196 39 27 / .6); }
+.link { position: relative; padding: 0 0 2px; min-height: 24px; border: 0; background: none; color: var(--info); font-weight: 600; cursor: pointer; text-align: left; }
+.link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform var(--t-move) var(--ease); }
+.link:hover::after, .link:focus-visible::after { transform: scaleX(1); }
 .link.err { color: var(--bad); }
 .field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .field input { min-width: 0; width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--surface); font-variant-numeric: tabular-nums; }
+
+/* ---------- money field: coin slot + ruler + preset coins + live consequence ---------- */
+.mf { display: grid; gap: 8px; min-width: 0; --mx: 50%; --my: 50%; }
+.mf-slot { position: relative; display: flex; align-items: stretch; min-height: 48px; border-radius: 12px; overflow: hidden;
+  border: 1.5px solid var(--hair-strong);
+  background: radial-gradient(220px 90px at var(--mx) var(--my), light-dark(rgb(249 104 8 / .12), rgb(249 104 8 / .2)), transparent 70%),
+    linear-gradient(180deg, light-dark(#ECEEF1, #101012), var(--surface) 30%, light-dark(#FFFFFF, #1C1C1F));
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / .22), inset 0 -1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .08));
+  transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.mf-slot:focus-within { border-color: var(--ember-fill);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / .22), 0 0 0 3px rgb(249 104 8 / .28), 0 0 24px rgb(249 104 8 / .35); }
+.mf-slot.mf-live { border-color: light-dark(#D97B36, #8F4A14); }
+.mf-coin { display: grid; place-items: center; width: 36px; height: 36px; aspect-ratio: 1; align-self: center; flex: none; margin: 0 0 0 6px; border-radius: 50%;
+  font: 700 16px var(--mono); color: var(--on-ember);
+  background: radial-gradient(circle at 35% 30%, #FFD9B0, var(--ember-fill) 55%, #B84300);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .7), inset 0 -2px 4px rgb(120 45 0 / .5), 0 2px 6px rgb(0 0 0 / .3);
+  transition: transform .5s var(--ease); }
+.mf-slot:focus-within .mf-coin { transform: rotateY(360deg) scale(1.08); }
+.mf-slot input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; padding: 0 8px;
+  font: 600 20px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.mf-slot input::placeholder { color: var(--muted); font-size: 15px; }
+.mf-keys { display: grid; grid-template-rows: 1fr 1fr; flex: none; border-left: 1px solid var(--hair); }
+.mf-keys button { width: 34px; border: 0; background: linear-gradient(180deg, light-dark(#FFFFFF, #2A2A2F), var(--raised)); color: var(--muted);
+  font: 700 15px/1 var(--mono); cursor: pointer; transition: color var(--t-fast), background var(--t-fast), transform var(--t-press); }
+.mf-keys button:first-child { border-bottom: 1px solid var(--hair); }
+.mf-keys button:hover:not(:disabled) { color: var(--ember); }
+.mf-keys button:active:not(:disabled) { transform: scale(.9); }
+.mf-ruler { position: absolute; left: 52px; right: 40px; bottom: 3px; height: 5px; pointer-events: none; opacity: .55;
+  background: repeating-linear-gradient(90deg, var(--hair-strong) 0 1px, transparent 1px 10px); background-size: 100% 100%;
+  -webkit-mask: linear-gradient(180deg, transparent 55%, #000 55%); mask: linear-gradient(180deg, transparent 55%, #000 55%); }
+.mf-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-chip { min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hair-strong); cursor: pointer;
+  background: linear-gradient(180deg, light-dark(#FFFFFF, #26262B), var(--surface)); color: var(--muted);
+  font: 600 13px var(--mono); font-variant-numeric: tabular-nums;
+  transition: transform var(--t-fast) var(--ease), border-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast); }
+.mf-chip:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--ember); color: var(--ember); }
+.mf-chip:active:not(:disabled) { transform: scale(.94); }
+.mf-chip.on { border-color: #C24E00; color: var(--on-ember); background: linear-gradient(180deg, #FFB37A, var(--ember-fill));
+  box-shadow: 0 4px 14px -4px rgb(249 104 8 / .8); animation: chip-pop .3s var(--ease); }
+@keyframes chip-pop { 40% { transform: scale(1.12); } }
+.mf-meter { position: relative; height: 8px; border-radius: 999px; background: var(--raised); border: 1px solid var(--hair); overflow: visible; }
+.mf-meter span { display: block; height: 100%; border-radius: 999px;
+  background: repeating-linear-gradient(55deg, rgb(42 14 0 / .28) 0 3px, transparent 3px 7px), linear-gradient(90deg, #E85A00, var(--ember-fill), #FFB37A);
+  transition: width var(--t-move) var(--ease); }
+.mf-meter span.past { background: repeating-linear-gradient(55deg, rgb(0 0 0 / .3) 0 3px, transparent 3px 7px), var(--bad); }
+.mf-meter i { position: absolute; right: 0; top: -4px; bottom: -4px; width: 2px; background: var(--text); border-radius: 2px; }
+.mf-preview { color: var(--muted); font-size: 13px; animation: appear var(--t-fast) both; }
+.mf-preview b { color: var(--text); }
+.mf-compact .mf-slot { min-height: 44px; }
+.mf-compact .mf-slot input { font-size: 17px; }
+
+/* ---------- try-both-gates: two gate cards, stamped answers ---------- */
+.try-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.gate-btn { justify-content: flex-start; text-align: left; min-height: 56px; padding: 8px 14px; border-radius: 12px; white-space: normal; }
+.gate-btn .gate-ico { width: 18px; height: 22px; color: var(--ember); }
+.gate-btn small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.gate-btn.checking .gate-ico { animation: gate-rattle .3s ease-in-out infinite; }
+@keyframes gate-rattle { 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }
+.try-answer { padding: 10px 12px; border-left: 3px solid var(--ok); border-radius: 0 10px 10px 0;
+  background: light-dark(rgb(26 107 69 / .07), rgb(79 224 139 / .08)); animation: stamp-in .35s var(--ease) both; }
+.try-answer.refused { border-left-color: var(--bad); background: light-dark(rgb(196 39 27 / .07), rgb(255 90 79 / .09)); }
+@keyframes stamp-in { from { opacity: 0; transform: translateY(6px) scale(.99); } }
 
 /* ---------- stage: always dark, in both Jira themes ---------- */
 .stage { color-scheme: dark; position: relative; isolation: isolate; min-width: 0; border-radius: 12px; background: var(--stage); color: var(--text); padding: 24px 32px; }
@@ -182,8 +274,11 @@ a { color: var(--info); }
 .dock-amt { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
 .dock-why { color: var(--muted); overflow-wrap: anywhere; }
 .dock-why.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dock-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; }
-.dock-actions .field input { width: 96px; }
+.dock-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.dock-part { flex-basis: 100%; display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--hair-strong); border-radius: 12px;
+  background: light-dark(rgb(249 104 8 / .05), rgb(249 104 8 / .07)); animation: dock-open var(--t-move) var(--ease) both; }
+@keyframes dock-open { from { opacity: 0; transform: translateY(-6px) scale(.995); } }
+.dock-part .btn { justify-self: end; }
 .dock-refused { grid-column: 1 / -1; color: var(--bad); animation: shake 240ms; }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 

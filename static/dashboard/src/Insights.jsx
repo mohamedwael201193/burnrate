@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { Glyph, plural, usd } from '../../shared/lib.jsx';
+import { Glyph, MoneyField, plural, usd } from '../../shared/lib.jsx';
 import { csvCell } from '../../../src/budget.js';
 
 // Project caps, the pace sentence and CSV export, read defensively from the getDashboard payload.
@@ -123,16 +123,17 @@ function CapRow({ c, d, refresh }) {
           {resShare > 0 && <span className="cap-res" style={{ width: `${resShare * 100}%` }} />}
         </div>
       )}
-      <div className="field">
-        <span className="muted" aria-hidden="true">$</span>
-        <input
-          inputMode="decimal"
-          aria-label={`${c.capUsd != null ? 'New cap' : 'Cap'} for project ${c.projectKey}, in USD`}
+      <div className="cap-set">
+        <MoneyField
+          compact
+          value={value} onChange={setValue} onSubmit={setCap} disabled={busy}
+          ariaLabel={`${c.capUsd != null ? 'New cap' : 'Cap'} for project ${c.projectKey}, in USD`}
           placeholder={c.capUsd != null ? 'New cap' : 'Cap'}
-          value={value}
-          disabled={busy}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && setCap()}
+          presets={[10, 25, 50, 100]}
+          meter={Number(value) > 0 ? (c.spentUsd + c.reservedUsd) / Number(value) : null}
+          preview={Number(value) > 0
+            ? <>{usd(c.spentUsd + c.reservedUsd)} committed is <b>{Math.round(((c.spentUsd + c.reservedUsd) / Number(value)) * 100)}%</b> of a {usd(Number(value))} cap.</>
+            : null}
         />
         <button type="button" className="btn" disabled={busy} onClick={setCap}>
           {busy ? 'Working…' : c.capUsd != null ? 'Update cap' : 'Set cap'}

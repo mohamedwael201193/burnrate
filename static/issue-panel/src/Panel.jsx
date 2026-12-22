@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, TryChecks,
+  BurnCurve, Chip, ConnectBlocks, Dock, EventMeta, Fuse, Glyph, KIND, KIND_GLYPH, MoneyField, Num, Ruler, SampleBadge, ShimBanner, Slip, Stage, TryChecks,
   eventAmount, gateLastText, gateText, pctText, slipRows, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
 
@@ -212,16 +212,25 @@ export default function Panel() {
 
       <section>
         <h3>Set budget</h3>
-        <div className="field">
-          <span className="muted" aria-hidden="true">$</span>
-          <input
-            inputMode="decimal"
-            aria-label="Budget in USD"
+        <div className="set-budget">
+          <MoneyField
             value={budget}
-            onChange={(e) => { edited.current = true; setBudget(e.target.value); }}
-            onKeyDown={(e) => e.key === 'Enter' && saveBudget()}
+            onChange={(v) => { edited.current = true; setBudget(v); }}
+            onSubmit={saveBudget}
+            disabled={busy}
+            ariaLabel="Budget in USD"
+            placeholder="Budget for this ticket"
+            presets={[1, 2, 5, 10, 25]}
+            meter={Number(budget) > 0 ? l.spentUsd / Number(budget) : null}
+            preview={Number(budget) > 0 ? (
+              Number(budget) >= l.spentUsd
+                ? <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))} — <b>{usd(Number(budget) - l.spentUsd)} left</b>, the Done gate opens.</>
+                : <>{usd(l.spentUsd)} spent is <b>{Math.round((l.spentUsd / Number(budget)) * 100)}%</b> of {usd(Number(budget))} — still over, <b>Done stays shut</b>.</>
+            ) : null}
           />
-          <button type="button" className="btn" disabled={busy} onClick={saveBudget}>Set</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={saveBudget}>
+            <span className="gate-ico" aria-hidden="true" />Set budget
+          </button>
         </div>
       </section>
 

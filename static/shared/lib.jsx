@@ -12,6 +12,7 @@ export { default as Dock } from './Dock.jsx';
 export { default as Seismo } from './Seismo.jsx';
 export { default as Slip } from './Slip.jsx';
 export { default as TryChecks } from './TryChecks.jsx';
+export { default as MoneyField } from './MoneyField.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));

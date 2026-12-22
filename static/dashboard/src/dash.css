@@ -168,3 +168,14 @@ h3 { font-size: 16px; }
   .tape-row { grid-template-columns: 72px 16px minmax(0, 1fr) auto; column-gap: 8px; }
   .requests { grid-column: 1 / -1; }
 }
+.cap-set { display: grid; gap: 10px; max-width: 520px; }
+.cap-set .btn { justify-self: start; }
+.nav [role="tab"] { position: relative; transition: color var(--t-fast), transform var(--t-fast) var(--ease); }
+.nav [role="tab"]:hover { color: var(--text); transform: translateY(-1px); }
+.filter { transition: transform var(--t-fast) var(--ease), border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast); }
+.filter:hover { transform: translateY(-1px); border-color: var(--ember); box-shadow: 0 6px 14px -8px rgb(249 104 8 / .7); }
+.filter:active { transform: scale(.96); }
+.list li > button { transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease); }
+.list li > button:hover { background: var(--surface); transform: translateX(3px); }
+.lane { transition: transform var(--t-move) var(--ease); }
+.wall ul .lane:hover { transform: translateX(4px); }

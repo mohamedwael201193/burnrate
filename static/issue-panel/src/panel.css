@@ -16,7 +16,9 @@ h3 { margin-bottom: 8px; font-size: 14px; }
 .of { font-size: 16px; }
 
 .stage .dock { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.stage .dock-actions, .stage .dock-actions .btn { width: 100%; }
+.stage .dock-actions { display: grid; grid-template-columns: 1fr 1fr; }
+.stage .dock-actions .btn.primary, .stage .dock-actions .btn.ghost-ember, .stage .dock-part { grid-column: 1 / -1; }
+.stage .dock-actions .btn { width: 100%; }
 .receipt { padding-top: 12px; border-top: 1px solid var(--hair); }
 
 .money { display: grid; gap: 4px; }
@@ -38,3 +40,7 @@ h3 { margin-bottom: 8px; font-size: 14px; }
 .ev-top { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .meta { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .fold .link { min-height: 32px; margin-top: 8px; }
+.set-budget { display: grid; gap: 10px; }
+.set-budget .btn.primary { width: 100%; }
+.fold summary { padding: 6px 8px; margin: 0 -8px; border-radius: 10px; transition: background var(--t-fast), color var(--t-fast); }
+.fold summary:hover { background: var(--raised); color: var(--ember); }

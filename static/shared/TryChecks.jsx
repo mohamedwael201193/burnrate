@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
 const CHECKS = [
-  ['reserve', 'Reserve $0.50 as the agent', 'Reserve'], // TRY_RESERVE_USD in src/resolvers.js
-  ['done', 'Check the Done gate', 'Done gate'],
+  ['reserve', 'Reserve $0.50 as the agent', 'Reserve', 'The agent asks before it spends'], // TRY_RESERVE_USD in src/resolvers.js
+  ['done', 'Check the Done gate', 'Done gate', 'The ticket cannot close over budget'],
 ];
 
 // The two gates, run dry against this issue's ledger: refused while over budget, allowed after a person
@@ -42,15 +42,16 @@ export default function TryChecks({ issueKey, budgetUsd, spentUsd }) {
   return (
     <div className="try">
       <div className="try-row">
-        {CHECKS.map(([kind, label]) => (
-          <button key={kind} type="button" className="btn" disabled={!!busy} onClick={() => run(kind)}>
-            {busy === kind ? 'Checking' : label}
+        {CHECKS.map(([kind, label, , hint]) => (
+          <button key={kind} type="button" className={`btn gate-btn${busy === kind ? ' checking' : ''}`} disabled={!!busy} onClick={() => run(kind)}>
+            <span className="gate-ico" aria-hidden="true" />
+            <span>{busy === kind ? 'Checking the gate…' : label}<small>{hint}</small></span>
           </button>
         ))}
       </div>
       <div role="status">
         {CHECKS.filter(([kind]) => answers[kind]).map(([kind, , name]) => (
-          <p key={kind}>
+          <p key={kind} className={`try-answer${answers[kind].refused ? ' refused' : ''}`}>
             <b className={answers[kind].refused ? 'err' : 'ok'}>{name}: {answers[kind].refused ? 'refused' : 'allowed'}.</b> {answers[kind].reason}
           </p>
         ))}

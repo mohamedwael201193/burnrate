@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { fmtUsd } from '../../src/budget.js';
+import MoneyField from './MoneyField.jsx';
 
 // The one decision. Waiting -> working -> refused (backend words, verbatim) or gone (the parent prints the receipt).
 // onReject / onPart are optional; the panel and the dashboard both pass them.
@@ -40,31 +41,36 @@ export default function Dock({ request: r, issueKey, busy, refused, onApprove, o
       </div>
       <div className="dock-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => onApprove()}>
+          <span className="gate-ico" aria-hidden="true" />
           {busy ? 'Approving' : `Approve +${fmtUsd(r.amountUsd)}`}
         </button>
         {onPart && unblock?.needed && unblock.savingVsRequestedUsd > 0 && (
-          <button type="button" className="btn" disabled={busy} onClick={() => onPart(unblock.grantUsd)}>
-            Approve cheapest +{fmtUsd(unblock.grantUsd)}
+          <button type="button" className="btn ghost-ember" disabled={busy} onClick={() => onPart(unblock.grantUsd)}>
+            Approve cheapest +{fmtUsd(unblock.grantUsd)} <small>keeps {fmtUsd(unblock.savingVsRequestedUsd)} ungranted</small>
           </button>
         )}
-        {onPart && (part == null
-          ? <button type="button" className="link" disabled={busy} onClick={() => setPart('')}>Approve part</button>
-          : (
-            <span className="field">
-              <span className="muted" aria-hidden="true">$</span>
-              <input
-                autoFocus
-                inputMode="decimal"
-                aria-label={`Partial amount for the +${fmtUsd(r.amountUsd)} request on ${issueKey}, in USD`}
-                value={part}
-                disabled={busy}
-                onChange={(e) => setPart(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && approvePart()}
-              />
-              <button type="button" className="btn" disabled={busy} onClick={approvePart}>Approve part</button>
-            </span>
-          ))}
-        {onReject && <button type="button" className="link err" disabled={busy} onClick={onReject}>Reject</button>}
+        {onPart && part == null && (
+          <button type="button" className="btn" disabled={busy} aria-expanded="false" onClick={() => setPart('')}>Approve part…</button>
+        )}
+        {onReject && <button type="button" className="btn danger-ghost" disabled={busy} onClick={onReject}>Reject</button>}
+        {onPart && part != null && (
+          <div className="dock-part">
+            <MoneyField
+              compact autoFocus
+              value={part} onChange={setPart} onSubmit={approvePart} disabled={busy}
+              ariaLabel={`Partial amount for the +${fmtUsd(r.amountUsd)} request on ${issueKey}, in USD`}
+              placeholder="Part of the request"
+              presets={[...new Set([unblock?.grantUsd, Math.round(r.amountUsd * 50) / 100, r.amountUsd].filter((v) => v > 0))]}
+              meter={Number(part) > 0 ? Number(part) / r.amountUsd : null}
+              preview={Number(part) > 0 && Number(part) <= r.amountUsd
+                ? <>Grants <b>+{fmtUsd(Number(part))}</b> of the +{fmtUsd(r.amountUsd)} asked; the rest stays ungranted.</>
+                : null}
+            />
+            <button type="button" className="btn primary" disabled={busy} onClick={approvePart}>
+              <span className="gate-ico" aria-hidden="true" />Approve part
+            </button>
+          </div>
+        )}
       </div>
       {(bad || refused) && <p className="dock-refused" role="alert">{bad || refused}</p>}
     </div>
