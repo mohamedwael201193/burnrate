@@ -11,13 +11,13 @@ Category: **Apps for Software Teams**. Bonus: **Best app with Atlassian MCP**, t
 | A browser, 1 minute | [Play the demo mirror](https://burnrate-mirror.vercel.app). The stop plays by itself, then press the black key | The agent denied, Done refused, your approval, then Done. The app's own screens and rules on sample data, not live Jira |
 | A Jira site, 2 minutes | [Install Burnrate+](https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira), open any issue, find the Burnrate panel, click **Load sample** | $2.37 of $2.00 refused three times, then allowed after you approve |
 | Claude Code and that Jira site, 5 minutes | Dashboard, **Setup** tab: generate the secret, paste the command into a project folder | Your own agent's cost on the ticket, and your agent stopped at its limit |
-| The repo and Node, 1 minute | `npm run judge`, no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
+| Nothing but this page | [Read a recorded run](docs/evidence/JUDGE-RUN.md) of `npm run judge`. With the repository you can run it: no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
 
 App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. Jira only, on purpose: apps that also ask for Confluence hit an open platform bug with `rovo:mcp`.
 
 ## In Jira: the sample, step by step
 
-You need to be an admin of the site or the project. No terminal, no secret, no workflow edit.
+Installing needs a site admin. Loading the sample and approving needs an admin of the site or the project. No terminal, no secret, no workflow edit.
 
 | Do | Expect |
 |---|---|
@@ -48,20 +48,24 @@ Two installs, never mixed. Production is what you install.
 |---|---|---|
 | Jira refuses Done over budget | **Yes**, 22 December, sample data ([capture](docs/evidence/PRODUCTION-DEPLOY.md)) | **Yes**, 21 and 22 December |
 | JQL on the budget, for example `burnrateVerdict = "over"` | **Yes**, 22 December | **Yes** |
-| A whole Claude Code session stopped, approved and finished | Not yet: no install secret there | **Yes**, 22 December ([capture](docs/evidence/FOUNDATION-LIVE.md)). The person who approved was scripted |
+| A whole Claude Code session stopped, approved and finished | Not yet: no install secret there | **Yes**, 22 December ([capture](docs/evidence/FOUNDATION-LIVE.md)). Three sessions: one wound down at the 80% note, two were denied at the limit, two were approved and finished. The person who approved was scripted |
 | The agent's cost on the ticket | Not yet, same reason | **Yes**, equal to Claude Code's own total to 8 decimals |
 | `rovo:mcp` tools over OAuth, one reservation refused | Not yet: **Enable tools** is not confirmed there | **Yes**, 21 December ([capture](docs/evidence/ROVO-OAUTH-LIVE.md)) |
 | Approve in full, in part, reject; own request refused | Not yet clicked | **Yes**, 22 December, scripted people |
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production is v2.21.0, deployed 22 December 2026. Local: `npm test` 197/197, `npm run judge` 16/16.
+Production is v2.22.0, deployed 22 December 2026. Local: `npm test` 197/197, `npm run judge` 16/16.
+
+**The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent reserved, was denied an edit at its limit, asked, was approved by a click in the panel, and finished a three-file bug fix. The ledger equals Claude Code's own total ([capture](docs/evidence/CODING-SESSION.md), and the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
+
+The production refusal is on sample data with the sample's $2.00 budget. Until v2.20.0 that ticket carried a $5.00 budget from an early script, which nobody had set.
 
 ## Judge FAQ
 
 **Does it stop the agent, or only warn?** It stops it. At 100% the hook denies every tool call except the four Burnrate tools that cannot spend, and loading those four. From 80% it warns and denies subagents.
 
-**So can an issue never go over budget?** It can. Cost arrives after each request, and the hook acts between tool calls. On deliberately tiny budgets the recorded sessions halted at 1.38× to 3.05×. `npm run replay` recomputes the worst one.
+**So can an issue never go over budget?** It can. Cost arrives after each request, and the hook acts between tool calls. On deliberately tiny budgets, each under one cent, the recorded sessions halted at 1.38× to 3.05× their limit. In money, each went over by less than $0.003: the last few requests, already on their way.
 
 **What if a developer deletes the hook?** The stop is gone. Reported spend still lands, is flagged when it was not reserved, and Done is still refused over budget.
 
@@ -69,7 +73,11 @@ Production is v2.21.0, deployed 22 December 2026. Local: `npm test` 197/197, `np
 
 **Is the spend figure trustworthy?** It is Claude Code's own cost report, sent with an install secret. The secret proves who holds it, not that the number is true.
 
-**Why not a cap at the AI provider?** A provider cap is per key or per month. It cannot say which ticket spent the money, stop only that ticket's agent, or ask the person who owns the work.
+**How big is the problem?** Anthropic puts the average for Claude Code at about $13 per developer per active day, and under $30 for 90% of users ([Manage costs](https://code.claude.com/docs/en/costs), read 22 December 2026). Burnrate does not claim to lower that. It shows which ticket spent it and lets a person say stop.
+
+**Why not a cap at the AI provider, or an LLM gateway?** Those caps are per key, team or month. They cannot say which ticket spent the money, stop only that ticket's agent, or ask the person who owns the work.
+
+**Why not `claude --max-budget-usd`?** It caps one run in print mode, and whoever starts the run picks the number. It is gone when the run ends. Burnrate's budget belongs to the ticket: it adds up every session, a different person raises it, and Jira refuses Done while it is over.
 
 **What does it save?** Unknown. We have not measured it and claim nothing.
 
@@ -80,7 +88,7 @@ Production is v2.21.0, deployed 22 December 2026. Local: `npm test` 197/197, `np
 | Criterion | Where to look |
 |---|---|
 | Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. 96 captured checks in [`docs/evidence`](docs/evidence/README.md) |
-| Design | The [mirror](https://burnrate-mirror.vercel.app) and the panel: one meter everywhere, spent, held, limit. One paste connects an agent |
+| Design | The [mirror](https://burnrate-mirror.vercel.app) and the panel: one meter everywhere for spent, held and limit. One paste connects an agent |
 | Potential impact | Anyone who runs coding agents on tickets. The panel prices the smallest approval that unblocks the work, and the dashboard shows cost per Done issue. No savings figure is claimed |
 | Innovation | The ticket's budget is enforced at three points on measured cost: before work, before the next tool call, and at Done. The agent can ask but has no way to approve |
 | Presentation | This page, the mirror, the video |

@@ -437,7 +437,7 @@ a { color: inherit; }
           <span class="beat-n">4</span>
           <h3>Past the limit, the agent stops</h3>
           <p>One more request costs $0.44. The hook denies the next tool call, and the Burnrate validator refuses Done.</p>
-          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit.</p>
+          <p class="fine">It is a checkpoint between tool calls. Cost already on its way can still land past the limit: our recorded runs, on budgets under one cent, halted at 1.4 to 3 times theirs.</p>
         </div>
         <div class="read num">
           <div class="read-top"><p class="big" data-money>$2.37</p><p class="of">of <b>$2.00</b> budget, <b>119%</b></p></div>
@@ -557,18 +557,18 @@ a { color: inherit; }
   <div class="wrap">
     <div class="proof-h">
       <h2 id="status-title" class="rv">What is proven, and what is not yet</h2>
-      <p class="lead rv" style="--n:1">In production on burnrate.atlassian.net since 22 December 2026. Unless a row says production, its live check ran on the development install.</p>
+      <p class="lead rv" style="--n:1">Production is what the install link gives you. Each row says which install its live check ran on.</p>
     </div>
     <ul class="rows">
-      <li><span class="st">Verified live</span><b>The hook denies the next tool call over budget</b><p>BURN-1, $0.001 budget, $0.00449301 spent. A hand-run PreToolUse payload came back <span class="mono">permissionDecision: deny</span>.</p></li>
-      <li><span class="st">Verified live</span><b>Jira refuses Done over budget</b><p>In production, 22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused. An admin attaches the validator to Done once.</p></li>
-      <li><span class="st">Verified live</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
-      <li><span class="st">Verified live</span><b>Real Claude Code cost lands on the issue</b><p>OpenTelemetry in, issue property <span class="mono">burnrate</span> out.</p></li>
-      <li><span class="st">Verified live</span><b>JQL search on the budget property</b><p>In production, 22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
-      <li><span class="st">Verified live</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
+      <li><span class="st">Live, development</span><b>The hook denies the next tool call over budget</b><p>Real Claude Code sessions, 22 December 2026. Two were denied at a budget of $0.0055, and each stop was recorded on its ticket.</p></li>
+      <li><span class="st">Live, production</span><b>Jira refuses Done over budget</b><p>22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused. An admin attaches the validator to Done once.</p></li>
+      <li><span class="st">Live, development</span><b>The agent calls Atlassian MCP over OAuth</b><p>Read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
+      <li><span class="st">Live, development</span><b>Real Claude Code cost lands on the issue</b><p>Three sessions, equal to Claude Code's own total to 8 decimals.</p></li>
+      <li><span class="st">Live, production</span><b>JQL search on the budget property</b><p>22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
+      <li><span class="st">Live, development</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. Prove the whole path on your machine, no Atlassian account: <span class="mono">npm run judge</span>. Backend tests: 197 of 197 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent reserving, stopped, approved and finishing a bug fix, on a local stand-in for Jira: <a href="proof.html#coding-session">the coding session</a>. Backend tests: 197 of 197 pass.</p>
   </div>
 </section>
 

@@ -45,12 +45,13 @@ Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-bu
 ```
 Burnrate+ is a Forge app for Jira. It gives an issue an AI budget, and stops the agent working on that issue when the money is gone.
 The agent reserves through rovo:mcp, its real cost lands on the ticket, Done is refused while over budget, and only a person can approve more.
-Try it with no account: https://burnrate-mirror.vercel.app (the app's own screens and rules, sample data). In a terminal: npm run judge.
+Try it with no account: https://burnrate-mirror.vercel.app (the app's own screens and rules, sample data). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
 Bonus claimed: Best app with Atlassian MCP. No Teamwork Graph claim and no Rovo agent claim.
 
 ## The problem
 
-A coding agent can spend $2 or $200 on one ticket. The team finds out from the monthly invoice, long after the work merged. A cap at the AI provider covers a key or a month: it cannot say which ticket spent the money, stop only that agent, or ask the person who owns the work.
+Engineering teams now hand Jira tickets to coding agents. Anthropic puts the average for Claude Code at about $13 per developer per active day (code.claude.com/docs/en/costs). Nothing on the ticket shows which work that paid for, and the team finds out from the monthly invoice, long after the work merged.
+A cap at the AI provider or a gateway covers a key, a team or a month. It cannot say which ticket spent the money, stop only that ticket's agent, or ask the person who owns the work.
 
 ## What happens on a ticket
 
@@ -70,12 +71,13 @@ One Forge app, Jira only, no servers of our own and no outbound requests. An iss
 ## What ran live
 
 On the production install: Jira refused Done at $2.37 of $2.00 (sample data), and JQL found the over-budget issue.
-On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions stopped by tiny budgets. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
+On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
+On a local stand-in for Jira, in the video: a real agent on a real bug fix reserved, was denied an edit at its limit, asked, was approved with a click, and finished with all tests passing.
 Not yet on production: the MCP sign-in and an agent's own cost.
 
 ## Challenges, and what we learned
 
-The stop is late by design. Cost arrives after a request, so an agent can pass its budget before the next check. We measured it instead of hiding it: 1.38 to 3.05 times a budget of less than one cent.
+The stop is late by design. Cost arrives after a request, so an agent can pass its budget before the next check. We measured it instead of hiding it: recorded sessions halted at 1.38 to 3.05 times budgets of less than one cent, each over by less than $0.003.
 A real run found a flaw no test had. Our hook also blocked the lookup Claude Code needs before it can call a new tool, so a stopped agent could not ask for more. We fixed it and ran the session again.
 
 ## Limits
@@ -113,7 +115,7 @@ https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b
 ## Testing instructions for judges
 
 ```
-You need to be a site admin to install. Jira only.
+Jira only. Installing needs a site admin. Loading the sample and approving needs an admin of the site or the project.
 
 IN JIRA, 2 MINUTES, NO TERMINAL
 1. Open the installation link, pick your site, install.
@@ -159,7 +161,13 @@ https://burnrate-james32135s-projects.vercel.app
 Atlassian Forge, Jira, Atlassian MCP (rovo:mcp), Forge storage, Node.js, React, OpenTelemetry, Claude Code hooks
 ```
 
-## New or existing project, and start date
+## Start date
+
+```
+21 December 2026
+```
+
+## New or existing project
 
 ```
 New project. The first commit is dated 21 December 2026, inside the submission period. Nothing was published before it.
@@ -186,7 +194,10 @@ Claude Code (Claude Opus, Sonnet and Haiku) wrote and reviewed code, tests, docu
 
 ## Only the owner can do these
 
-- [ ] Tick the eligibility boxes and answer the survey questions.
+- [ ] Confirm the AI tools answer above is complete, then delete its bracket.
+- [ ] Eligibility boxes. Tick each only if it is true for you: of age where you live; your country is not on the exclusion list in Rules §3; not an employee, contractor or relative of the sponsor or Devpost; the work is yours, and third-party parts are used under their licences (`package.json`, and the two fonts under OFL).
+- [ ] Team: if anyone else worked on this, invite them on Devpost and make sure they accepted before the deadline. If you worked alone, leave the team as you.
+- [ ] Survey questions are about you and your experience, so they are not drafted here.
 - [ ] Open the installation link on a site without Burnrate and run the four sample steps.
 - [ ] Upload the video to YouTube as **Public** and open it signed out.
 - [ ] Check that no bracket is left in any field, then submit. After the deadline the form is locked.

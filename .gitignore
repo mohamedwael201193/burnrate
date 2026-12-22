@@ -19,6 +19,7 @@ static/*/dist-shim
 
 # built by scripts/pages.mjs before a deploy
 static/landing/*.mjs
+static/landing/*.json
 static/landing/judges.html
 static/landing/proof.html
 static/landing/privacy.html

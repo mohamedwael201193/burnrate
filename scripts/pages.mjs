@@ -11,11 +11,14 @@ const OUT = 'static/landing';
 const E = 'docs/evidence';
 export const PAGES = {
   'judges.html': { title: 'Judge guide', from: ['JUDGES.md'] },
-  'proof.html': { title: 'What ran live', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/SETUP-SESSION.md`] },
+  'proof.html': { title: 'Proof', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/CODING-SESSION.md`, `${E}/SETUP-SESSION.md`, `${E}/JUDGE-RUN.md`] },
   'privacy.html': { title: 'Privacy', from: ['PRIVACY.md'] },
   'support.html': { title: 'Support', from: ['SUPPORT.md'] },
 };
-export const FILES = { 'burnrate-hook.mjs': 'hooks/burnrate-hook.mjs', 'burnrate-setup.mjs': 'hooks/burnrate-setup.mjs' };
+export const FILES = {
+  'burnrate-hook.mjs': 'hooks/burnrate-hook.mjs', 'burnrate-setup.mjs': 'hooks/burnrate-setup.mjs',
+  'foundation-live.json': `${E}/foundation-live.json`, 'coding-session.json': `${E}/coding-session.json`,
+};
 
 const esc = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const slug = (s) => s.toLowerCase().replace(/[^\w\- ]/g, '').trim().replaceAll(' ', '-');
@@ -28,6 +31,7 @@ export function target(href, from) {
   if (!file) return `#${hash}`;
   const full = path.posix.normalize(path.posix.join(path.posix.dirname(from), file));
   if (full === `${E}/README.md` || full === E) return 'proof.html';
+  for (const [name, source] of Object.entries(FILES)) if (source === full) return name;
   for (const [page, { from: docs }] of Object.entries(PAGES)) if (docs.includes(full)) return docs.length > 1 ? `${page}#${idOf(full)}` : page + (hash ? `#${hash}` : '');
   return null;
 }
@@ -114,7 +118,7 @@ td:empty{display:none}td[data-h]::before{content:attr(data-h);display:block;font
 export function page(name, read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8')) {
   const { title, from } = PAGES[name];
   const many = from.length > 1;
-  const intro = many ? `<h1>${title}</h1>\n<p>Each capture names the install it ran on. Development and production are never mixed, and what was scripted is said.</p>\n<ul>${from.map((f) => `<li><a href="#${idOf(f)}">${inline(/^# (.+)$/m.exec(read(f))[1], f)}</a></li>`).join('')}</ul>\n` : '';
+  const intro = many ? `<h1>${title}</h1>\n<p>Production is what the install link gives you. Each capture says where it ran: the production install, the development install, or a local stand-in for Jira. What was scripted is said too.</p>\n<ul>${from.map((f) => `<li><a href="#${idOf(f)}">${inline(/^# (.+)$/m.exec(read(f))[1], f)}</a></li>`).join('')}</ul>\n` : '';
   const nav = Object.entries(PAGES).map(([f, p]) => `<a href="${f}"${f === name ? ' aria-current="page"' : ''}>${p.title}</a>`).join('');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFCB1F">

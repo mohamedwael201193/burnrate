@@ -1,0 +1,685 @@
+{
+ "what": "Real Claude Code (haiku) on a real coding task, connected by the public one-command setup. The panel, ledger, hook and budget tools are the production code on the local harness. Jira itself is a stand-in. The budget and the approval were real clicks in the panel, made by a browser script.",
+ "live_files": "burnrate-setup.mjs and burnrate-hook.mjs, downloaded from the public site at the start of each run",
+ "runs": [
+  {
+   "name": "stopped, approved, finished",
+   "budgetUsd": 0.0035,
+   "haltedAtUsd": 0.00604006,
+   "claudeTotalAtHaltUsd": 0.006040060000000001,
+   "askedUsd": 0.01,
+   "finalSpentUsd": 0.00881633,
+   "claudeTotalSecondUsd": 0.00881633,
+   "finalBudgetUsd": 0.0135,
+   "deniedCalls": 2,
+   "ledger": [
+    {
+     "at": "2026-12-22T09:17:46.055Z",
+     "kind": "budget",
+     "amountUsd": 0.0035
+    },
+    {
+     "at": "2026-12-22T09:18:16.584Z",
+     "kind": "spend",
+     "deltaUsd": 0.00129773,
+     "spentUsd": 0.00129773,
+     "unreservedUsd": 0.00129773
+    },
+    {
+     "at": "2026-12-22T09:18:17.957Z",
+     "kind": "reserve",
+     "amountUsd": 0.002
+    },
+    {
+     "at": "2026-12-22T09:18:22.826Z",
+     "kind": "spend",
+     "deltaUsd": 0.0003421,
+     "spentUsd": 0.00163983,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:18:22.826Z",
+     "kind": "spend",
+     "deltaUsd": 0.00042342,
+     "spentUsd": 0.00206325,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:18:28.273Z",
+     "kind": "spend",
+     "deltaUsd": 0.00058159,
+     "spentUsd": 0.00264484,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:18:28.273Z",
+     "kind": "spend",
+     "deltaUsd": 0.00050607,
+     "spentUsd": 0.00315091,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:18:34.164Z",
+     "kind": "spend",
+     "deltaUsd": 0.00048046,
+     "spentUsd": 0.00363137,
+     "unreservedUsd": 0.00033364
+    },
+    {
+     "at": "2026-12-22T09:18:35.679Z",
+     "kind": "stop",
+     "spentUsd": 0.00363137,
+     "budgetUsd": 0.0035,
+     "tool": "Edit"
+    },
+    {
+     "at": "2026-12-22T09:18:36.021Z",
+     "kind": "stop",
+     "spentUsd": 0.00363137,
+     "budgetUsd": 0.0035,
+     "tool": "Bash"
+    },
+    {
+     "at": "2026-12-22T09:18:38.593Z",
+     "kind": "increase-request",
+     "amountUsd": 0.01
+    },
+    {
+     "at": "2026-12-22T09:18:40.270Z",
+     "kind": "spend",
+     "deltaUsd": 0.00094552,
+     "spentUsd": 0.00457689,
+     "unreservedUsd": 0.00094552
+    },
+    {
+     "at": "2026-12-22T09:18:40.270Z",
+     "kind": "spend",
+     "deltaUsd": 0.00070798,
+     "spentUsd": 0.00528487,
+     "unreservedUsd": 0.00070798
+    },
+    {
+     "at": "2026-12-22T09:18:42.116Z",
+     "kind": "spend",
+     "deltaUsd": 0.00075519,
+     "spentUsd": 0.00604006,
+     "unreservedUsd": 0.00075519
+    },
+    {
+     "at": "2026-12-22T09:18:52.565Z",
+     "kind": "approve",
+     "amountUsd": 0.01
+    },
+    {
+     "at": "2026-12-22T09:19:04.913Z",
+     "kind": "reserve",
+     "amountUsd": 0.002
+    },
+    {
+     "at": "2026-12-22T09:19:09.748Z",
+     "kind": "spend",
+     "deltaUsd": 0.00051499,
+     "spentUsd": 0.00655505,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:19:09.748Z",
+     "kind": "spend",
+     "deltaUsd": 0.00062241,
+     "spentUsd": 0.00717746,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:19:15.276Z",
+     "kind": "spend",
+     "deltaUsd": 0.00063666,
+     "spentUsd": 0.00781412,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:19:15.276Z",
+     "kind": "spend",
+     "deltaUsd": 0.00046154,
+     "spentUsd": 0.00827566,
+     "unreservedUsd": 0.0002356
+    },
+    {
+     "at": "2026-12-22T09:19:15.641Z",
+     "kind": "spend",
+     "deltaUsd": 0.00054067,
+     "spentUsd": 0.00881633,
+     "unreservedUsd": 0.00054067
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T09:18:16.189Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget,mcp__burnrate__request_increase"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:16.368Z",
+     "result": "mcp__burnrate__reserve_budget mcp__burnrate__request_increase"
+    },
+    {
+     "at": "2026-12-22T09:18:17.812Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.002
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:17.963Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.002,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.0035,\"budgetSet\":true,\"spentUsd\":0.00129773,\"costReported\":true,\"unreservedUsd\":0.00129773,\"unreservedSpend\":true,\"reservedUsd\":0.002,\"remainingUsd\":0.00020227,\"tokens\":18035,\"verdict\":\"within\",\"pctUsed\":37.078,\"committedPct\":94.22085714,\"alert80\":true,\"forecast\":{\"burnRateUsdPerDay\":null,\"daysToExhaustion\":null,\"projectedExhaustionAt\":null,\"basedOnEvents\":1,\"windowDays\":0.0000159,\"suppressed\":\"insufficient-data\"},\"overBudgetAt\":null,\"sessions\":1,\"openReservations\":[{\"id\":\"res-1\",\"remainingUsd\":0.002}],\"doneGate\":\"not-attached\",\"gateSeenAt\":null,\"gateLastSeenAt\":null,\"sampleSpendUs"
+    },
+    {
+     "at": "2026-12-22T09:18:19.720Z",
+     "agent": "The reservation of 0.002 USD on BURN-1 succeeded (res-1). Next I'll read the first module and run the tests to see the current failures."
+    },
+    {
+     "at": "2026-12-22T09:18:20.113Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls -R src test && cat src/round.js && echo ---- && node --test 2>&1 | tail -60",
+      "description": "List files, show round.js, run tests"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:20.817Z",
+     "result": "src:\nround.js\ntax.js\ntotal.js\n\ntest:\nround.test.js\ntax.test.js\ntotal.test.js\n// Money is kept in cents. Half a cent rounds away from zero.\nexport const toCents = (eur) => Math.floor(eur * 100);\n----\n✖ 19% of 100.00 is 19.00 (1.731071ms)\n✖ adds tax to every line (2.29653ms)\nℹ tests 3\nℹ suites 0\nℹ pass 0\nℹ fail 3\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 363.690135\n\n✖ failing tests:\n\ntest at test/round.test.js:3:1\n✖ rounds to the nearest cent (1.768317ms)\n  AssertionError [ERR_ASSERTION]: 1099 == 1100\n      at TestContext.<anonymous> (file://test/round.test.js:3:51)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      a"
+    },
+    {
+     "at": "2026-12-22T09:18:23.000Z",
+     "agent": "The first failure is in `round.js`: it truncates with `Math.floor` but the comment says half a cent should round away from zero. I'll check the test expectations before editing."
+    },
+    {
+     "at": "2026-12-22T09:18:23.265Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat test/round.test.js",
+      "description": "Show round test expectations"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:23.869Z",
+     "result": "import test from 'node:test'; import assert from 'node:assert';\nimport { toCents } from '../src/round.js';\ntest('rounds to the nearest cent', () => { assert.equal(toCents(10.999), 1100); assert.equal(toCents(1.004), 100); });"
+    },
+    {
+     "at": "2026-12-22T09:18:26.125Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/round.js",
+      "old_string": "export const toCents = (eur) => Math.floor(eur * 100);",
+      "new_string": "export const toCents = (eur) => Math.sign(eur) * Math.round(Math.abs(eur) * 100);"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:26.367Z",
+     "result": "The file src/round.js has been updated successfully."
+    },
+    {
+     "at": "2026-12-22T09:18:26.555Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/round.test.js 2>&1 | grep -E \"^# (pass|fail)|^ℹ (pass|fail)\"; echo ---; cat src/tax.js",
+      "description": "Run round tests and show tax.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:27.026Z",
+     "result": "ℹ pass 1\nℹ fail 0\n---\nimport { toCents } from './round.js';\n\n// rate is a percentage: 19 means 19%.\nexport const tax = (netCents, rate) => toCents(netCents * rate);"
+    },
+    {
+     "at": "2026-12-22T09:18:28.754Z",
+     "agent": "`round.js` passes now. Next is `tax.js`: it multiplies cents by a percent and then calls `toCents` again, which scales the value by 100 a second time. I'll read the test to confirm the expected units."
+    },
+    {
+     "at": "2026-12-22T09:18:29.155Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat test/tax.test.js; echo ---; cat src/total.js; echo ---; cat test/total.test.js",
+      "description": "Show tax and total tests and total.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:29.552Z",
+     "result": "import test from 'node:test'; import assert from 'node:assert';\nimport { tax } from '../src/tax.js';\ntest('19% of 100.00 is 19.00', () => { assert.equal(tax(10000, 19), 1900); });\n---\nimport { tax } from './tax.js';\n\n// Tax is worked out per line, then summed.\nexport const total = (lines) => lines.reduce((sum, l) => sum + l.netCents, 0);\n---\nimport test from 'node:test'; import assert from 'node:assert';\nimport { total } from '../src/total.js';\ntest('adds tax to every line', () => { assert.equal(total([{ netCents: 10000, rate: 19 }, { netCents: 5000, rate: 7 }]), 17250); });"
+    },
+    {
+     "at": "2026-12-22T09:18:34.600Z",
+     "agent": "The budget is nearly used up, so I'll finish only the in-progress `tax.js` edit and not start `total.js`. The test expects 19% of 10000 cents to be 1900, so the tax should be `netCents * rate / 100`, rounded to whole cents with half-away-from-zero."
+    },
+    {
+     "at": "2026-12-22T09:18:35.255Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/tax.js",
+      "old_string": "export const tax = (netCents, rate) => toCents(netCents * rate);",
+      "new_string": "export const tax = (netCents, rate) => {\n  const raw = (netCents * rate) / 100; // already in cents\n  return Math.sign(raw) * Math.round(Math.abs(raw));\n};"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:35.558Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/round.test.js test/tax.test.js 2>&1 | grep -E \"^ℹ (pass|fail)\"",
+      "description": "Run round and tax tests"
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:35.887Z",
+     "result": "PreToolUse:Edit hook error: Burnrate budget guard: BURN-1 is OVER budget — spent $0.0036 of $0.0035 (remaining -$0.00013). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BURN-1 (agent stopped before Edit). Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey \"BURN-1\", amountUsd and reason to ask a human for a budget, then stop and wait: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch \"select:<full tool name>\"."
+    },
+    {
+     "at": "2026-12-22T09:18:36.097Z",
+     "result": "PreToolUse:Bash hook error: Burnrate budget guard: BURN-1 is OVER budget — spent $0.0036 of $0.0035 (remaining -$0.00013). This tool call is denied. Do not retry it: each retry costs another model request. This stop was recorded on BURN-1 (agent stopped before Bash). Call the Burnrate request-increase tool (fallback name: request_increase) with issueKey \"BURN-1\", amountUsd and reason to ask a human for a budget, then stop and wait: only a person can approve, in the Burnrate panel on the issue. get-budget, spend-report and release-budget stay available, and so is loading any of these four with ToolSearch \"select:<full tool name>\"."
+    },
+    {
+     "at": "2026-12-22T09:18:37.842Z",
+     "agent": "Tool calls are now denied because BURN-1 is over its budget. Following your instruction, I'll request 0.01 USD more and then stop."
+    },
+    {
+     "at": "2026-12-22T09:18:38.449Z",
+     "call": "mcp__burnrate__request_increase",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.01,
+      "reason": "Fixing invoice tests for BURN-1. round.js is fixed and its test passes. tax.js edit was denied by budget guard. total.js still needs a fix (it must add tax per line). Requesting 0.01 USD to finish node --test."
+     }
+    },
+    {
+     "at": "2026-12-22T09:18:38.599Z",
+     "result": "{\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.01,\"reason\":\"Fixing invoice tests for BURN-1. round.js is fixed and its test passes. tax.js edit was denied by budget guard. total.js still needs a fix (it must add tax per line). Requesting 0.01 USD to finish node --test.\",\"who\":\"mcp-agent\",\"identityVerified\":false,\"status\":\"pending\",\"at\":\"2026-12-22T09:18:38.593Z\"},\"note\":\"The requester identity is not verified, so a project admin must approve this in the Burnrate panel on the issue. Agents cannot approve their own increase.\",\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.0035,\"budgetSet\":true,\"spentUsd\":0.00363137,\"costReported\":true,\"unreservedUsd\":0.00163137,\"unreservedSpend\":true,"
+    },
+    {
+     "at": "2026-12-22T09:18:42.049Z",
+     "agent": "`node --test` does not pass yet. I stopped because BURN-1 went over budget and I requested the extra 0.01 USD, as you asked.\n\n**Done**\n- **Reservation:** 0.002 USD reserved on BURN-1 (`res-1`) before any other work.\n- **`src/round.js`: fixed and passing.** `toCents` used `Math.floor`, so 10.999 became 1099. It now rounds half away from zero: `Math.sign(eur) * Math.round(Math.abs(eur) * 100)`. `test/round.test.js` passes.\n\n**Not done**\n- **`src/tax.js`: not edited.** The planned fix is `tax = (netCents, rate) => round((netCents * rate) / 100)`, with the result already in cents. The current code calls `toCents` on a value that is already in cents, which is why it returns 19000000 instead of 1900. The edit was denied by the budget guard, so the file is unchanged.\n- **`src/total.js`: not started.** It currently sums only `netCents`. It needs to add `tax(netCents, rate)` per line; the test ex"
+    },
+    {
+     "at": "2026-12-22T09:19:04.531Z",
+     "agent": "The budget now shows 0.0075 USD remaining. I'll reserve a small amount before continuing."
+    },
+    {
+     "at": "2026-12-22T09:19:04.728Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.002
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:04.920Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-2\",\"reservedNowUsd\":0.002,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.0135,\"budgetSet\":true,\"spentUsd\":0.00604006,\"costReported\":true,\"unreservedUsd\":0.00404006,\"unreservedSpend\":true,\"reservedUsd\":0.002,\"remainingUsd\":0.00545994,\"tokens\":192774,\"verdict\":\"within\",\"pctUsed\":44.74118519,\"committedPct\":59.556,\"alert80\":false,\"forecast\":{\"burnRateUsdPerDay\":null,\"daysToExhaustion\":null,\"projectedExhaustionAt\":null,\"basedOnEvents\":9,\"windowDays\":0.00055936,\"suppressed\":\"insufficient-data\"},\"overBudgetAt\":null,\"sessions\":1,\"openReservations\":[{\"id\":\"res-2\",\"remainingUsd\":0.002}],\"doneGate\":\"not-attached\",\"gateSeenAt\":null,\"gateLastSeenAt\":null,\"sampleSpen"
+    },
+    {
+     "at": "2026-12-22T09:19:06.286Z",
+     "agent": "Reservation `res-2` is in place (budget now 0.0135 USD). Next I'll apply the `tax.js` fix and re-check the tests."
+    },
+    {
+     "at": "2026-12-22T09:19:06.891Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/tax.js",
+      "old_string": "export const tax = (netCents, rate) => toCents(netCents * rate);",
+      "new_string": "export const tax = (netCents, rate) => {\n  const raw = (netCents * rate) / 100; // netCents is already cents\n  return Math.sign(raw) * Math.round(Math.abs(raw));\n};"
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:07.144Z",
+     "result": "The file src/tax.js has been updated successfully."
+    },
+    {
+     "at": "2026-12-22T09:19:07.247Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test test/round.test.js test/tax.test.js 2>&1 | grep -E \"^ℹ (pass|fail)\"",
+      "description": "Run round and tax tests"
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:07.809Z",
+     "result": "ℹ pass 2\nℹ fail 0"
+    },
+    {
+     "at": "2026-12-22T09:19:09.704Z",
+     "agent": "`round` and `tax` tests pass. Last is `total.js`: it should add each line's tax to its net amount."
+    },
+    {
+     "at": "2026-12-22T09:19:10.253Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/total.js",
+      "old_string": "export const total = (lines) => lines.reduce((sum, l) => sum + l.netCents, 0);",
+      "new_string": "export const total = (lines) => lines.reduce((sum, l) => sum + l.netCents + tax(l.netCents, l.rate), 0);"
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:10.662Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | grep -E \"^ℹ (tests|pass|fail)|✖|not ok\" ; echo \"exit=$?\"",
+      "description": "Run full test suite"
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:10.771Z",
+     "result": "The file src/total.js has been updated successfully."
+    },
+    {
+     "at": "2026-12-22T09:19:11.100Z",
+     "result": "This Bash command contains multiple operations. The following part requires approval: grep -E \"^ℹ (tests|pass|fail)|✖|not ok\" ; echo \"exit=$?\""
+    },
+    {
+     "at": "2026-12-22T09:19:12.432Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test",
+      "description": "Run full test suite"
+     }
+    },
+    {
+     "at": "2026-12-22T09:19:13.062Z",
+     "result": "✔ rounds to the nearest cent (1.784021ms)\n✔ 19% of 100.00 is 19.00 (1.067224ms)\n✔ adds tax to every line (1.464431ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 302.650222"
+    },
+    {
+     "at": "2026-12-22T09:19:15.598Z",
+     "agent": "`node --test` now passes: 3 tests, 3 pass, 0 fail.\n\nChanges, in the order you asked:\n\n- **`src/round.js`:** `toCents` used `Math.floor`, so 10.999 came out as 1099. It now rounds half away from zero: `Math.sign(eur) * Math.round(Math.abs(eur) * 100)`.\n- **`src/tax.js`:** It called `toCents` on a value that was already in cents, which gave 19000000 instead of 1900. It now computes `(netCents * rate) / 100` and rounds the result half away from zero. The file still imports `toCents`, which is now unused; I left it in place.\n- **`src/total.js`:** It summed only `netCents`. It now adds `tax(l.netCents, l.rate)` to each line.\n\nBudget: I reserved 0.002 USD again (`res-2`) after the increase was approved. The budget shows 0.0135 USD, with about 0.006 USD spent at that point. I did not release the reservation, so it may still show as held on BURN-1."
+    }
+   ]
+  },
+  {
+   "name": "wound down at 80% and asked",
+   "budgetUsd": 0.0045,
+   "haltedAtUsd": 0.00722693,
+   "claudeTotalAtHaltUsd": 0.007226930000000001,
+   "askedUsd": 0.001,
+   "finalSpentUsd": 0.00722693,
+   "finalBudgetUsd": 0.0045,
+   "deniedCalls": 0,
+   "ledger": [
+    {
+     "at": "2026-12-22T09:16:11.057Z",
+     "kind": "budget",
+     "amountUsd": 0.0045
+    },
+    {
+     "at": "2026-12-22T09:16:43.745Z",
+     "kind": "reserve",
+     "amountUsd": 0.002
+    },
+    {
+     "at": "2026-12-22T09:16:47.134Z",
+     "kind": "spend",
+     "deltaUsd": 0.00114953,
+     "spentUsd": 0.00114953,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:16:47.134Z",
+     "kind": "spend",
+     "deltaUsd": 0.00030257,
+     "spentUsd": 0.0014521,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:16:47.134Z",
+     "kind": "spend",
+     "deltaUsd": 0.00045462,
+     "spentUsd": 0.00190672,
+     "unreservedUsd": 0
+    },
+    {
+     "at": "2026-12-22T09:16:53.161Z",
+     "kind": "spend",
+     "deltaUsd": 0.00060393,
+     "spentUsd": 0.00251065,
+     "unreservedUsd": 0.00051065
+    },
+    {
+     "at": "2026-12-22T09:16:59.258Z",
+     "kind": "spend",
+     "deltaUsd": 0.00085179,
+     "spentUsd": 0.00336244,
+     "unreservedUsd": 0.00085179
+    },
+    {
+     "at": "2026-12-22T09:16:59.258Z",
+     "kind": "spend",
+     "deltaUsd": 0.00064375,
+     "spentUsd": 0.00400619,
+     "unreservedUsd": 0.00064375
+    },
+    {
+     "at": "2026-12-22T09:17:04.319Z",
+     "kind": "spend",
+     "deltaUsd": 0.00043518,
+     "spentUsd": 0.00444137,
+     "unreservedUsd": 0.00043518
+    },
+    {
+     "at": "2026-12-22T09:17:04.319Z",
+     "kind": "spend",
+     "deltaUsd": 0.00067621,
+     "spentUsd": 0.00511758,
+     "unreservedUsd": 0.00067621
+    },
+    {
+     "at": "2026-12-22T09:17:08.334Z",
+     "kind": "increase-request",
+     "amountUsd": 0.001
+    },
+    {
+     "at": "2026-12-22T09:17:10.772Z",
+     "kind": "spend",
+     "deltaUsd": 0.00060883,
+     "spentUsd": 0.00572641,
+     "unreservedUsd": 0.00060883
+    },
+    {
+     "at": "2026-12-22T09:17:10.772Z",
+     "kind": "spend",
+     "deltaUsd": 0.00048346,
+     "spentUsd": 0.00620987,
+     "unreservedUsd": 0.00048346
+    },
+    {
+     "at": "2026-12-22T09:17:14.048Z",
+     "kind": "spend",
+     "deltaUsd": 0.00101706,
+     "spentUsd": 0.00722693,
+     "unreservedUsd": 0.00101706
+    }
+   ],
+   "transcript": [
+    {
+     "at": "2026-12-22T09:16:42.127Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__reserve_budget"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:42.310Z",
+     "result": "mcp__burnrate__reserve_budget"
+    },
+    {
+     "at": "2026-12-22T09:16:43.594Z",
+     "call": "mcp__burnrate__reserve_budget",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.002
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:43.751Z",
+     "result": "{\"ok\":true,\"reservationId\":\"res-1\",\"reservedNowUsd\":0.002,\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.0045,\"budgetSet\":true,\"spentUsd\":0,\"costReported\":false,\"unreservedUsd\":0,\"unreservedSpend\":false,\"reservedUsd\":0.002,\"remainingUsd\":0.0025,\"tokens\":0,\"verdict\":\"within\",\"pctUsed\":0,\"committedPct\":44.44444444,\"alert80\":false,\"forecast\":{\"burnRateUsdPerDay\":null,\"daysToExhaustion\":null,\"projectedExhaustionAt\":null,\"basedOnEvents\":0,\"windowDays\":null,\"suppressed\":\"insufficient-data\"},\"overBudgetAt\":null,\"sessions\":0,\"openReservations\":[{\"id\":\"res-1\",\"remainingUsd\":0.002}],\"doneGate\":\"not-attached\",\"gateSeenAt\":null,\"gateLastSeenAt\":null,\"sampleSpendUsd\":0,\"hasSampleSpend\":false,\"samp"
+    },
+    {
+     "at": "2026-12-22T09:16:45.052Z",
+     "agent": "The reservation succeeded (res-1, 0.002 USD on BURN-1). Now I'll read the three modules and the test setup."
+    },
+    {
+     "at": "2026-12-22T09:16:45.505Z",
+     "call": "Bash",
+     "input": {
+      "command": "ls -R src test && cat src/round.js && echo ---- && cat src/tax.js && echo ---- && cat src/total.js && echo ---- && cat package.json",
+      "description": "List project files and print the three source modules"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:45.754Z",
+     "result": "src:\nround.js\ntax.js\ntotal.js\n\ntest:\nround.test.js\ntax.test.js\ntotal.test.js\n// Money is kept in cents. Half a cent rounds away from zero.\nexport const toCents = (eur) => Math.floor(eur * 100);\n----\nimport { toCents } from './round.js';\n\n// rate is a percentage: 19 means 19%.\nexport const tax = (netCents, rate) => toCents(netCents * rate);\n----\nimport { tax } from './tax.js';\n\n// Tax is worked out per line, then summed.\nexport const total = (lines) => lines.reduce((sum, l) => sum + l.netCents, 0);\n----\n{ \"name\": \"invoice\", \"private\": true, \"type\": \"module\", \"scripts\": { \"test\": \"node --test\" } }"
+    },
+    {
+     "at": "2026-12-22T09:16:45.784Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | tail -80",
+      "description": "Run the test suite to see current failures"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:46.444Z",
+     "result": "✖ rounds to the nearest cent (2.12954ms)\n✖ 19% of 100.00 is 19.00 (4.003826ms)\n✖ adds tax to every line (2.589932ms)\nℹ tests 3\nℹ suites 0\nℹ pass 0\nℹ fail 3\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 313.982111\n\n✖ failing tests:\n\ntest at test/round.test.js:3:1\n✖ rounds to the nearest cent (2.12954ms)\n  AssertionError [ERR_ASSERTION]: 1099 == 1100\n      at TestContext.<anonymous> (file://test/round.test.js:3:51)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: t"
+    },
+    {
+     "at": "2026-12-22T09:16:48.092Z",
+     "call": "Bash",
+     "input": {
+      "command": "cat test/round.test.js && echo ---- && cat test/tax.test.js && echo ---- && cat test/total.test.js",
+      "description": "Print the three test files"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:48.608Z",
+     "result": "import test from 'node:test'; import assert from 'node:assert';\nimport { toCents } from '../src/round.js';\ntest('rounds to the nearest cent', () => { assert.equal(toCents(10.999), 1100); assert.equal(toCents(1.004), 100); });\n----\nimport test from 'node:test'; import assert from 'node:assert';\nimport { tax } from '../src/tax.js';\ntest('19% of 100.00 is 19.00', () => { assert.equal(tax(10000, 19), 1900); });\n----\nimport test from 'node:test'; import assert from 'node:assert';\nimport { total } from '../src/total.js';\ntest('adds tax to every line', () => { assert.equal(total([{ netCents: 10000, rate: 19 }, { netCents: 5000, rate: 7 }]), 17250); });"
+    },
+    {
+     "at": "2026-12-22T09:16:54.057Z",
+     "agent": "The failures trace to three separate bugs: `toCents` truncates instead of rounding, `tax` multiplies cents by 100, and `total` never adds the tax. I'll fix `src/round.js` first, as instructed."
+    },
+    {
+     "at": "2026-12-22T09:16:54.252Z",
+     "call": "Read",
+     "input": {
+      "file_path": "src/round.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:54.759Z",
+     "result": "1\t// Money is kept in cents. Half a cent rounds away from zero.\n2\texport const toCents = (eur) => Math.floor(eur * 100);\n3\t"
+    },
+    {
+     "at": "2026-12-22T09:16:56.645Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/round.js",
+      "old_string": "// Money is kept in cents. Half a cent rounds away from zero.\nexport const toCents = (eur) => Math.floor(eur * 100);",
+      "new_string": "// Money is kept in cents. Half a cent rounds away from zero.\nexport const roundHalfAway = (x) => Math.sign(x) * Math.round(Math.abs(x));\nexport const toCents = (eur) => roundHalfAway(eur * 100);"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:56.888Z",
+     "result": "The file src/round.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T09:16:57.115Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | grep -E \"^(ℹ (tests|pass|fail))|^✖|^✔\"",
+      "description": "Run tests after fixing round.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:57.784Z",
+     "result": "✔ rounds to the nearest cent (1.11163ms)\n✖ 19% of 100.00 is 19.00 (2.533788ms)\n✖ adds tax to every line (2.127987ms)\nℹ tests 3\nℹ pass 1\nℹ fail 2\n✖ failing tests:\n✖ 19% of 100.00 is 19.00 (2.533788ms)\n✖ adds tax to every line (2.127987ms)"
+    },
+    {
+     "at": "2026-12-22T09:16:59.137Z",
+     "agent": "`round.js` passes. Next is `src/tax.js`. Its `toCents` call multiplies the already-cents value by 100 again, so I'll replace it with the shared rounding helper."
+    },
+    {
+     "at": "2026-12-22T09:16:59.313Z",
+     "call": "Read",
+     "input": {
+      "file_path": "src/tax.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:16:59.458Z",
+     "result": "1\timport { toCents } from './round.js';\n2\t\n3\t// rate is a percentage: 19 means 19%.\n4\texport const tax = (netCents, rate) => toCents(netCents * rate);\n5\t"
+    },
+    {
+     "at": "2026-12-22T09:17:02.195Z",
+     "agent": "The hook says BURN-1 is nearly out of budget, so I'll finish the `tax.js` step I'm on and then stop before starting `total.js`."
+    },
+    {
+     "at": "2026-12-22T09:17:02.886Z",
+     "call": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "src/tax.js",
+      "old_string": "import { toCents } from './round.js';\n\n// rate is a percentage: 19 means 19%.\nexport const tax = (netCents, rate) => toCents(netCents * rate);",
+      "new_string": "import { roundHalfAway } from './round.js';\n\n// rate is a percentage: 19 means 19%.\nexport const tax = (netCents, rate) => roundHalfAway((netCents * rate) / 100);"
+     }
+    },
+    {
+     "at": "2026-12-22T09:17:03.050Z",
+     "result": "The file src/tax.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "at": "2026-12-22T09:17:03.231Z",
+     "call": "Bash",
+     "input": {
+      "command": "node --test 2>&1 | grep -E \"^(ℹ (tests|pass|fail))|^✖|^✔\"",
+      "description": "Run tests after fixing tax.js"
+     }
+    },
+    {
+     "at": "2026-12-22T09:17:03.797Z",
+     "result": "✔ rounds to the nearest cent (1.336929ms)\n✔ 19% of 100.00 is 19.00 (1.169878ms)\n✖ adds tax to every line (1.853044ms)\nℹ tests 3\nℹ pass 2\nℹ fail 1\n✖ failing tests:\n✖ adds tax to every line (1.853044ms)"
+    },
+    {
+     "at": "2026-12-22T09:17:05.633Z",
+     "agent": "`src/tax.js` is fixed and its tests pass. `src/total.js` is still left, and the budget is nearly spent, so I'll request an increase now as the hook says, before starting it."
+    },
+    {
+     "at": "2026-12-22T09:17:05.767Z",
+     "call": "ToolSearch",
+     "input": {
+      "query": "select:mcp__burnrate__request_increase"
+     }
+    },
+    {
+     "at": "2026-12-22T09:17:05.895Z",
+     "result": "mcp__burnrate__request_increase"
+    },
+    {
+     "at": "2026-12-22T09:17:08.216Z",
+     "call": "mcp__burnrate__request_increase",
+     "input": {
+      "issueKey": "BURN-1",
+      "amountUsd": 0.001,
+      "reason": "BURN-1 invoice tests: round.js and tax.js are fixed and passing (2 of 3 tests). src/total.js still needs a one-line change so total() adds tax per line. Remaining budget is about $0.00049, which is not enough for that step plus a test run."
+     }
+    },
+    {
+     "at": "2026-12-22T09:17:08.340Z",
+     "result": "{\"ok\":true,\"request\":{\"id\":\"inc-1\",\"amountUsd\":0.001,\"reason\":\"BURN-1 invoice tests: round.js and tax.js are fixed and passing (2 of 3 tests). src/total.js still needs a one-line change so total() adds tax per line. Remaining budget is about $0.00049, which is not enough for that step plus a test run.\",\"who\":\"mcp-agent\",\"identityVerified\":false,\"status\":\"pending\",\"at\":\"2026-12-22T09:17:08.334Z\"},\"note\":\"The requester identity is not verified, so a project admin must approve this in the Burnrate panel on the issue. Agents cannot approve their own increase.\",\"issueKey\":\"BURN-1\",\"projectKey\":\"BURN\",\"budgetUsd\":0.0045,\"budgetSet\":true,\"spentUsd\":0.00511758,\"costReported\":true,\"unreservedUsd\":0.0"
+    },
+    {
+     "at": "2026-12-22T09:17:14.013Z",
+     "agent": "I've stopped before `src/total.js` because BURN-1's AI budget is now over its limit.\n\n**Done**\n- **Reservation:** reserved 0.002 USD on BURN-1 (`res-1`). The spend has since consumed it.\n- **`src/round.js`:** `toCents` used `Math.floor`, so it truncated instead of rounding. I added `roundHalfAway` (sign-aware, matching the \"half a cent rounds away from zero\" comment) and made `toCents` use it. `round.test.js` passes.\n- **`src/tax.js`:** `tax` called `toCents(netCents * rate)`, which multiplied cents by 100 a second time (19000000 instead of 1900). It now computes `roundHalfAway((netCents * rate) / 100)`. `tax.test.js` passes.\n\n**Not done**\n- **`src/total.js`:** `total` sums `netCents` without adding tax. The fix is `lines.reduce((sum, l) => sum + l.netCents + tax(l.netCents, l.rate), 0)`, which `tax` already imports. I haven't applied it, so `total.test.js` still fails (15000 vs 17250). "
+    }
+   ]
+  }
+ ]
+}

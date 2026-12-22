@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production v2.21.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
+site. The live site is burnrate.atlassian.net; production v2.22.0 was deployed 2026-12-22 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-21, development install)
 
@@ -27,6 +27,8 @@ site. The live site is burnrate.atlassian.net; production v2.21.0 was deployed 2
 
 | Artifact | What it proves | Surface |
 | --- | --- | --- |
+| [`CODING-SESSION.md`](CODING-SESSION.md), [`coding-session.json`](coding-session.json) | The whole chain with a real agent on a real bug fix: reserve, cost, an edit denied at the limit, ask, a click in the panel, finish, 3 of 3 tests. Ledger equal to Claude Code's own total, $0.00881633. A second run wound down at 80% without a denial | Local harness, real Claude Code (haiku), budget tools over the backup endpoint. **Not** Forge, **not** Atlassian MCP |
+| [`JUDGE-RUN.md`](JUDGE-RUN.md) | The full output of one `npm run judge` | Local, stand-ins for Jira and storage |
 | [`SETUP-SESSION.md`](SETUP-SESSION.md) | A folder connected only by `burnrate-setup.mjs`: real Claude Code cost lands to the last digit, the agent stops at the limit, and a session started without the env file is denied | Local harness, real Claude Code (haiku) — **not** Forge |
 | [`local-recording.json`](local-recording.json) | Real Claude Code sessions' OpenTelemetry spend landing on issue ledgers, budgets set through the real resolver, MCP reserve/request flows | Local harness (`scripts/local-harness.mjs`) — **not** Forge, **not** live Jira |
 | `npm test` (197/197) | Ledger accounting, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |

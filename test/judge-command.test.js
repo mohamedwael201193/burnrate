@@ -71,11 +71,13 @@ test('first lines: README hook + Devpost tagline/description carry Forge/Jira/ro
   assert.match(tagline, /before its next tool call/);
   assert.match(tagline, /only a human can approve/);
   assert.ok(!/\n/.test(tagline), 'tagline is one sentence on one line');
+  assert.ok(tagline.length <= 200, `Devpost allows 200 characters, this is ${tagline.length}`);
   const description = devpost.split('## What it does')[1].split('```')[1].trim();
   const firstLines = description.split('\n').slice(0, 4).join('\n');
   assert.match(firstLines, /Forge app for Jira/);
   assert.match(firstLines, /rovo:mcp/);
-  assert.match(firstLines, /npm run judge/);
+  assert.match(firstLines, /vercel\.app\/proof\.html/);
+  assert.ok(!/npm run/.test(description), 'the description never sends a judge to a command that needs the repository');
   assert.match(firstLines, /[Nn]o Teamwork Graph claim/);
 
   // The manifest backs the claim: rovo:mcp present, no Teamwork Graph module.
