@@ -4,7 +4,7 @@
 
 Install the app in Jira, connect Claude Code, and change the settings.
 
-Production runs v4.0.0, deployed from this repository on 23 December 2026.
+Production runs v4.1.0, deployed from this repository on 23 December 2026.
 
 ## Setup for admins
 
@@ -25,11 +25,11 @@ Install it in Jira. Confluence is optional and only adds the audit macro (see [L
    npx forge install --site <your-site>.atlassian.net --product jira -e production
    ```
 
-   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v4.0.0 on burnrate.atlassian.net.
+   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v4.1.0 on burnrate.atlassian.net.
 
 2. **Make the agent secret.** Dashboard → Setup tab → pick the project → **Make a secret** (site admin). No terminal needed. Each secret opens one project: with it, nobody can read or write a ticket anywhere else. On a new install, this also sets spend tickets to **Required** at this step ([site settings](#site-settings)). A missing or wrong secret gets 401, and a secret used on another project gets `PROJECT_NOT_ALLOWED`. **Replace** and **Remove** stop the old value immediately.
 
-3. **Attach the gate to Done.** Dashboard → Setup → step 5 → pick the project → **Attach the gate to Done** (Jira admin). It adds the Burnrate validator to every transition into a Done status and changes nothing else on the workflow. If other projects share that workflow, it asks first. **Take the gate off** undoes it, and so does uninstalling the app. By hand: Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish. Optional: add the **Burnrate budget condition** to the same transition. It hides Done while Burnrate would refuse it, and Jira evaluates it with no call to the app. It reads the copy on the issue, which can be behind or edited, so keep the validator: that one has the last word.
+3. **Attach the gate to Done.** Dashboard → Setup → step 5 → pick the project → **Attach the gate to Done** (Jira admin). It adds the Burnrate validator to every transition into a Done status and changes nothing else on the workflow. If other projects share that workflow, it asks first. **Take the gate off** undoes it, and so does uninstalling the app. By hand: Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish. Optional: add the **Burnrate budget condition** to the same transition. It shows Done only when Burnrate's last answer was yes, and Jira evaluates it with no call to the app. An issue Burnrate has never seen has no answer yet, so Done stays hidden there until somebody opens the issue with the Burnrate panel or badge on it. It reads the copy on the issue, which can be behind or edited, so keep the validator: that one has the last word.
 
 4. **Enable external MCP.** Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate+ → Details → **Enable tools**. Off by default and set per installation; without it the sign-in page has no site to pick. With the reservation rule on, an agent cannot work without these tools. On 22 December the endpoint answered OAuth calls made by our own script ([what that shows](evidence/PRODUCTION-MCP.md)).
 
@@ -105,7 +105,7 @@ The denial carries `RESERVATION_REQUIRED` and the next action `reserve_budget`. 
 
 ## Spend tickets
 
-A reservation made through the Atlassian MCP server returns a one-time ticket. The `PostToolUse` entry redeems it, which binds the reservation to that session. The session's reported cost then counts against that reservation, up to its amount, and for 10 minutes after it closes. Backup reservations get no ticket.
+A reservation made through the Atlassian MCP server returns a one-time ticket. The `PostToolUse` entry redeems it, which binds the reservation to that session. The session's reported cost then counts against that reservation, up to its amount, and for 10 minutes after it closes. The session must name the account that reserved, in `BURNRATE_ACTOR`. Backup reservations get no ticket, and are refused where tickets are required.
 
 Cost that no ticket covers is **held** where the site requires tickets: it is not counted as spend, it counts against the budget, and Done waits until a person confirms it. A ticket proves who reserved and for which issue. It does not prove the amount.
 
@@ -118,12 +118,12 @@ Dashboard → **Rules for this site**. Only a site admin can change them.
 | Setting | Values | Without a record |
 |---|---|---|
 | Spend tickets | Required: cost with no ticket is held. Optional: it counts as spend | Optional. A new install is set to Required when its first secret is generated |
-| If Burnrate cannot check a budget at Done | Block it, or Let it through | Block it |
+| Largest amount one cost report may carry | $10,000, $1,000 or $100. Anything over it is set aside, and Done waits for a person | $10,000 |
 | Which issues need a spend receipt at Done | Where AI work was planned or done, or Every issue | Where AI work was planned or done |
 | Who may confirm what an agent spent | Another project admin, or Single-user mode | Another project admin |
 | Whose word counts for the cost | Reported, checked where a receipt exists, or Only the provider's | Reported |
 
-With "Let it through", an outage can let an issue close unchecked. The setting is read from the same storage that may be failing: a running instance uses the value it last read, and otherwise blocks.
+When Burnrate cannot check a budget, Done is refused. Versions before 4.1 could turn that off; a stored choice is ignored now.
 
 "Where AI work was planned or done" means a budget, a reservation, a request, reported or billed cost, or a stop. An issue with none of these closes freely. That includes one where an agent worked and never contacted Burnrate; **Every issue** catches that, and asks a project admin to confirm 0 once on work no agent did.
 
@@ -177,6 +177,8 @@ From v3 to v4:
 5. Confirming a cost now needs a project admin who is not the agent's own account. On a site with one admin, turn on single-user mode.
 6. After the upgrade, switch the app's tools off and on once under Connected apps, so that Atlassian's gateway reads the new version.
 
+**From v4.0 to v4.1.** Run the setup line again with `--actor`, and delete the old hook file first: tickets without an account ID are refused. If you use the workflow condition, open an issue once before you expect Done on it.
+
 Records signed by v3 stay valid and are signed again, over the whole record, at their next change. A hook from before v3 cannot redeem tickets.
 
 ## Dashboard gadget, Automation and Confluence
@@ -198,7 +200,7 @@ Set these in `.claude/burnrate.env` or in the shell that starts Claude Code.
 | `BURNRATE_SECRET` | none | The agent secret of the issue's project |
 | `BURNRATE_FAIL_CLOSED` | on | `false` lets tool calls through when the budget cannot be read |
 | `BURNRATE_REQUIRE_RESERVATION` | `atlassian` | [The reservation rule](#the-reservation-rule) |
-| `BURNRATE_ACTOR` | none | The account ID that reserves. A ticket reserved by another account is not redeemed |
+| `BURNRATE_ACTOR` | none, required for tickets | The Atlassian account ID that reserves. A ticket sent without it, or reserved by another account, is refused |
 | `BURNRATE_MCP_SERVER` | none | One more server name whose Burnrate tools always pass |
 | `BURNRATE_HOOK_TIMEOUT_MS` | 4000 | How long the hook waits for the budget, at least 250 |
 | `BURNRATE_GATE_WAIT` | 300 | Seconds the gate waits for a person before it stops. Continue with `--continue` |
@@ -230,8 +232,8 @@ To see what the hook would do now, without recording a stop on the issue: `node 
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 464 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
-| `npm run attacks` | 51 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
+| `npm test` | 490 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
+| `npm run attacks` | 59 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
 | `npm run manifest` | `manifest.yml` against the schema and rules in the Forge CLI package | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |

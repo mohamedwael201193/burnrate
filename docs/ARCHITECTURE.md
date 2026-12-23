@@ -4,7 +4,7 @@
 
 One Forge app for Jira, one signed ledger per issue, an optional Confluence macro.
 
-Production runs v4.0.0, deployed from this repository on 23 December 2026. The architecture image predates tickets and provider receipts.
+Production runs v4.1.0, deployed from this repository on 23 December 2026. The architecture image predates tickets and provider receipts.
 
 ## Diagrams
 
@@ -105,7 +105,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `src/property.js` — the `burnrate` issue property for JQL, written on every change, repaired hourly
 - `src/audit.js` — read-only data for the gadget and the Confluence macro · `src/automation.js` — the two Automation actions
 - `src/index.js` — Forge wiring and KVS
-- `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
+- `src/transact.js` — per-issue transactions: in-process chain + cross-instance lock, taken over by compare-and-set when its holder died
 - `src/unblock.js` — cheapest-unblock pricing
 - `src/ticket.js` — one-time spend tickets · `src/settings.js` — the five site settings · `src/privacy.js` — account ID reporting and erasure
 - `scripts/reconcile.mjs` — reported cost against a downloaded provider export
@@ -113,7 +113,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI: panel, dashboard, gadget, macro and its settings, two Automation forms; landing, identity
 - `scripts/attacks.mjs` — the attack suite, through `src/index.js` · `scripts/manifest-check.mjs` — offline manifest check · `scripts/pins.mjs` — writes the SHA-256 of each download into the files that check it
-- `test/` — 464 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 490 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Repo map
 
@@ -144,11 +144,11 @@ Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MC
 
 A refusal is data, not only a sentence. Every refused call carries a stable `code` and a `nextAction` beside the `reason`, for example `OVER_BUDGET` → `request_increase`, `PROJECT_CAP` → `ask_project_admin`, `TOO_MANY_PENDING` → `wait_for_human` (full list: `REFUSALS` in `src/budget.js`). Both MCP paths return it. Every reply, refused or not, also carries `advice`: `{reasonCode, fixHint, allowedNextTools}`, with tool names spelled the way that server spells them. An empty list means no tool helps and the agent should stop. The fallback also sends `structuredContent` and tool annotations. Annotations are hints for the client; the refusals are enforced on the server.
 
-There is no approve tool. A person approves in the issue panel. The webtrigger fallback (`mcp-endpoint`) runs the same logic with underscore names and does not count as the MCP path. It has no Jira user, so its secret opens one project and account IDs are left out of its replies.
+There is no approve tool. A person approves in the issue panel. `rovo:mcp` is the MCP server of this app. The `mcp-endpoint` webtrigger is there for the hook and the receipt job, which cannot sign in to Atlassian: budget reads, stops, ticket redemption, signed receipts. It also answers the same tools with underscore names, and does not count as the MCP path: it has no Jira user, so its secret opens one project, account IDs are left out of its replies, and it refuses to reserve where tickets are required (`ATLASSIAN_MCP_REQUIRED`).
 
 JQL (verified live in production 2026-12-22): `burnrateVerdict = "over"`, `burnrateSpentUsd > 2`, `burnrateRemainingUsd < 0`.
 
-Since v2.27.0, answering on production on 2026-12-23: `burnrateStatus` (`ready`, `under-reported`, `over-budget`, `over-project-cap`, `unreported`, `held`, `no-ticket`, `no-receipt`, `provider-pending`, `not-in-provider-log`, `record-altered`, `cannot-check`), `burnrateSpendUsd`, `burnrateOverCap = "yes"` and `burnrateUnreported = "yes"`. Jira cannot index a boolean, so those two are text. An issue Burnrate has never written to has no property, so no value of these fields finds it. The property is a copy. Anyone who can edit an issue can change it, so nothing in Burnrate decides from it. The one reader is the optional workflow condition, which only hides a transition.
+Since v2.27.0, answering on production on 2026-12-23: `burnrateStatus` (`ready`, `under-reported`, `over-budget`, `over-project-cap`, `unreported`, `held`, `no-ticket`, `no-receipt`, `provider-pending`, `not-in-provider-log`, `record-altered`, `out-of-range`, `cannot-check`), `burnrateSpendUsd`, `burnrateOverCap = "yes"` and `burnrateUnreported = "yes"`. Jira cannot index a boolean, so those two are text. An issue Burnrate has never written to has no property, so no value of these fields finds it. The property is a copy. Anyone who can edit an issue can change it, so nothing in Burnrate decides from it. The one reader is the optional workflow condition, which only hides a transition.
 
 ## Scopes
 

@@ -2,7 +2,7 @@
 
 **A Jira issue gets an AI budget. Through the optional gate, a model request the issue cannot pay for is not sent. Done is refused over the limit, or when the provider billed more than the agent reported, and only a person can approve more.**
 
-Production runs v4.0.0, deployed from this repository on 23 December 2026. What you install is what you read here.
+Production runs v4.1.0, deployed from this repository on 23 December 2026. What you install is what you read here.
 
 Category: **Apps for Software Teams**. Bonus: **Best app with Atlassian MCP**, through the Forge `rovo:mcp` module.
 
@@ -61,14 +61,14 @@ Two installs, never mixed. Production is what you install.
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
 | **Cost below the provider's signed bill: Done refused** | Deployed. No provider key is set there, so it takes no receipt | **Yes**, 23 December, on v3: $0.01 against $4.50, also with the hooks deleted. Forged, changed and replayed receipts refused ([capture](docs/evidence/PROVIDER-LIVE.md); person and amounts scripted) |
 | One secret per project; an editor or the agent's own account cannot confirm $0; a changed record refused; people's own tickets close freely | Deployed, v4.0.0 | **Yes**, 23 December, on v4 ([capture](docs/evidence/V4-LIVE.md); people and amounts scripted) |
-| Workflow condition's expression | Deployed | **Yes**, evaluated by Jira on two tickets ([same capture](docs/evidence/V4-LIVE.md)); not yet attached to a workflow |
+| Workflow condition's expression | Deployed | **Yes**, evaluated by Jira on two tickets, before v4.1 closed it for issues with no status ([same capture](docs/evidence/V4-LIVE.md)); not yet attached to a workflow |
 | Done refused without a spend receipt; new JQL fields | **Yes**, 23 December, on v3.1.0, sample tickets ([same capture](docs/evidence/PROVIDER-LIVE.md)) | **Yes**, 23 December |
 | One-click demo; gate on, off, and off at uninstall | Deployed, not clicked yet | **Yes**, 23 December, called by script |
 | Reservation rule in the hook | Earlier opt-in form, hand-fed payloads, 22 December ([capture](docs/evidence/PRODUCTION-MCP.md)) | On by default; [one local session](docs/evidence/TICKET-SESSION.md) |
 | Gadget, badge, macro, Automation actions | Deployed, not opened yet | Tested locally |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production runs v4.0.0. The Claude Code sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 464/464, `npm run judge` 31/31, `npm run attacks` 51/51 blocked.
+Production runs v4.1.0. The Claude Code sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 490/490, `npm run judge` 31/31, `npm run attacks` 59/59 blocked.
 
 **The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). **Then the same work through the gate:** at $0.3569 of $0.40 it held the next request, a scripted approval came, the same request went on by itself, and the agent finished with 21 of 21 tests passing ([seven runs](docs/evidence/GATE-SESSION.md), after the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
@@ -80,7 +80,7 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 **So can an issue never go over budget?** With the hook alone it can, because cost arrives after each request. On budgets of $0.20 to $0.40 the same refactor ended $0.03 to $0.13 over, and on budgets under one cent at 1.2× to 3.05× the limit. So we built the gate, which checks *before* each request. In seven runs of the same refactor, on $0.20 to $0.40, none ended over. That is a local harness and one task, not a proof for every case; [what can still pass the gate](docs/evidence/GATE-SESSION.md#what-can-still-pass-it) is a short list.
 
-**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Over budget, Done is still refused. On a ticket with a budget, Done is also refused when nothing was reported, until a project admin who is not the agent's own account confirms what the work cost. With provider receipts, a person cannot wave it through at $0 either: Done stays shut until the billed amount is counted. All of that runs in Forge, not on the developer's machine. `npm run attacks` tries it 51 ways.
+**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Over budget, Done is still refused. On a ticket with a budget, Done is also refused when nothing was reported, until a project admin who is not the agent's own account confirms what the work cost. With provider receipts, a person cannot wave it through at $0 either: Done stays shut until the billed amount is counted. All of that runs in Forge, not on the developer's machine. `npm run attacks` tries it 59 ways.
 
 **And an agent that never touches Burnrate, on a ticket with no budget?** By default nobody notices, unless a provider receipt names the ticket. The default leaves people's own work alone. A site admin can switch the rule to **Every issue**, and then a project admin confirms 0 once on work no agent did.
 
@@ -106,7 +106,7 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. Every stored record is signed and checked (`src/receipt.js`), and so is the provider's bill (`src/provider.js`). `npm test` 464/464, 96, 44 and 37 captured live entries in [`docs/evidence`](docs/evidence/README.md) |
+| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. Every stored record is signed and checked (`src/receipt.js`), and so is the provider's bill (`src/provider.js`). `npm test` 490/490, 96, 44 and 37 captured live entries in [`docs/evidence`](docs/evidence/README.md) |
 | Design | The [mirror](https://burnrate-james32135s-projects.vercel.app/demo/) and the panel: one meter everywhere for spent, held and limit. One paste connects an agent |
 | Potential impact | Anyone who runs coding agents on tickets. The panel prices the smallest approval that unblocks the work, and the dashboard shows cost per Done issue. No savings figure is claimed. Project cap, 80% alert and unreserved-spend flags are on the dashboard |
 | Innovation | The ticket's budget is enforced at four points on measured cost: when work is reserved, before each model request (when started through the gate), before each tool call, and at Done. The agent can ask but has no way to approve. **An approval on the ticket releases the very request that was held,** so nobody restarts the agent. The gate waits 300 s by default (`BURNRATE_GATE_WAIT`), then stops, and you continue with `--continue` |
@@ -116,7 +116,7 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 1. `npm run judge`: reserve, measure, hook deny, approve, Done, then tickets, a missing receipt, an altered record, a secret used on the wrong project, Confirm spend and an under-reported cost, 31/31 steps, through this repository's handlers. Jira and storage are labelled stand-ins.
 2. `npm test`: the rules, captured Claude Code payloads, and a rogue agent whose four break-out attempts are refused.
-3. `npm run attacks`: 51 ways to reach Done without the cost being accounted for, against the functions Forge calls, with no hook present.
+3. `npm run attacks`: 59 ways to reach Done without the cost being accounted for, against the functions Forge calls, with no hook present.
 4. `npm run replay`: the recorded session, request by request, and how far past its budget it stopped.
 
 This does not replace the live proofs above.

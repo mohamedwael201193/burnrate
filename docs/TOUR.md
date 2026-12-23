@@ -2,7 +2,7 @@
 
 [Setup](SETUP.md) · [Trust](TRUST.md) · [Architecture](ARCHITECTURE.md) · [Evidence](EVIDENCE.md) · [README](../README.md)
 
-The screens are from v4, the version production runs. They show the sample scenario, not every feature.
+The screens below are from v4.0; v4.1 changed rules, not layout. They show the sample scenario, not every feature.
 
 ## The problem
 
@@ -12,7 +12,7 @@ One labelled **sample** scenario runs through every screen and doc: **$2.00 budg
 
 ## Tour of the product
 
-Screens captured 2026-12-23 from the local harness running production code with the labelled sample scenario (1280 px desktop, 390 px mobile) — not live Jira; the live site is [burnrate.atlassian.net](https://burnrate.atlassian.net) and the landing is [live here](https://burnrate-james32135s-projects.vercel.app).
+Screens captured 2026-12-23 from the local harness running production code with the labelled sample scenario (1280 px desktop, 390 px mobile), unless marked live. The live site is [burnrate.atlassian.net](https://burnrate.atlassian.net) and the landing is [live here](https://burnrate-james32135s-projects.vercel.app).
 
 ### 1 · Landing — the agent on a meter
 
@@ -29,8 +29,8 @@ The landing shows the mechanism before any feature list: the real dashboard in t
 
 <table>
 <tr>
-<td width="72%"><img src="readme/dashboard-1280.png" alt="Burnrate+ dashboard on sample data: the BURN-1 meter past its limit, next to the decision a person has to make"></td>
-<td width="28%" valign="top"><img src="readme/dashboard-390.png" alt="Burnrate+ dashboard on mobile"><br><sub>390 px</sub></td>
+<td width="72%"><img src="readme/live-dashboard.png" alt="Burnrate+ dashboard in live Jira: BURN-1 at $2.37 of $2.00, badged Sample, next to the decision a person has to make"><br><sub>Live Jira Cloud, burnrate.atlassian.net, 23 December 2026. SAMPLE data.</sub></td>
+<td width="28%" valign="top"><img src="readme/dashboard-390.png" alt="Burnrate+ dashboard on mobile"><br><sub>390 px, local harness</sub></td>
 </tr>
 </table>
 

@@ -2,7 +2,7 @@
 
 Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-23.
 
-Production runs v4.0.0. Items marked "new" came with v2.27.0 or later, up to 23 December 2026.
+Production runs v4.1.0. Items marked "new" came with v2.27.0 or later, up to 23 December 2026.
 
 ## In short
 
@@ -35,7 +35,7 @@ An account ID is the only personal data the app keeps on purpose. It stores no n
 
 Claude Code's telemetry can carry more than cost, for example a user's email address, depending on how you set it up. Burnrate+ reads the issue key, session ID, request ID, model, cost and token counts from each message and discards the rest. It does not store or log the message.
 
-That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input. New: after a reservation it also sends the app the one-time ticket, the session ID and, if you set `BURNRATE_ACTOR`, your account ID.
+That includes prompt text. Claude Code leaves it out of telemetry by default; if you switch it on, Burnrate+ discards it with the rest. The hook sends the issue key and the name of the tool, nothing about its input. New: after a reservation it also sends the app the one-time ticket, the session ID and the account ID in `BURNRATE_ACTOR`.
 
 The optional gate runs on your own machine, between Claude Code and the Anthropic API. It passes each request on with your own sign-in, and asks the same API to count its tokens first. It stores no prompts, answers or sign-ins, and sends Burnrate+ only the issue key, session ID, request ID, model, cost and token counts. When a request does not fit the budget, it also sends an increase request: an amount and a short reason, which are stored like any other budget request.
 
