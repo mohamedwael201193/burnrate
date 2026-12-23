@@ -134,5 +134,11 @@ ${intro}${from.map((f) => render(read(f), f, { nested: many })).join('\n')}
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   for (const name of Object.keys(PAGES)) fs.writeFileSync(path.join(ROOT, OUT, name), page(name));
   for (const [name, from] of Object.entries(FILES)) fs.copyFileSync(path.join(ROOT, from), path.join(ROOT, OUT, name));
-  console.log(`wrote ${[...Object.keys(PAGES), ...Object.keys(FILES)].join(', ')} to ${OUT}`);
+  // The demo mirror is served beside the landing page, under demo/.
+  const demo = path.join(ROOT, OUT, 'demo');
+  const built = path.join(ROOT, 'static/mirror/dist');
+  if (!fs.existsSync(path.join(built, 'dashboard/index.html'))) throw new Error('Build the mirror first: npm --prefix static run build:mirror');
+  fs.rmSync(demo, { recursive: true, force: true });
+  fs.cpSync(built, demo, { recursive: true });
+  console.log(`wrote ${[...Object.keys(PAGES), ...Object.keys(FILES), 'demo/'].join(', ')} to ${OUT}`);
 }

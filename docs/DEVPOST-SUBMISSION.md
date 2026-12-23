@@ -45,7 +45,7 @@ Burnrate+ declares a Forge rovo:mcp module with six action-backed tools: get-bud
 ```
 Burnrate+ is a Forge app for Jira. It gives an issue an AI budget, and stops the agent working on that issue when the money is gone.
 Agents can reserve through rovo:mcp, their real cost lands on the ticket, Done is refused while over budget, and only a person can approve more.
-Try it with no account: https://burnrate-mirror.vercel.app (the app's own screens, rules and hook, sample data, a scripted agent). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
+Try it with no account: https://burnrate-james32135s-projects.vercel.app/demo/ (the app's own screens, rules and hook, sample data, a scripted agent). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
 Bonus claimed: Best app with Atlassian MCP. No Teamwork Graph claim and no Rovo agent claim.
 
 ## The problem
@@ -119,7 +119,7 @@ https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b
 Jira only. Installing needs a site admin. Loading the sample and approving needs an admin of the site or the project.
 
 ONE CLICK
-0. https://burnrate-mirror.vercel.app/#demo shows the refusal on sample data. In Jira, after installing: Apps, Burnrate+, "Run the demo" (needs a Jira admin). Expect Jira's own refusal: reported $0.01 vs verified provider usage $4.50. "Count the $4.49", and it moves. "Remove the demo" deletes the ticket and takes the gate off.
+0. https://burnrate-james32135s-projects.vercel.app/demo/#demo shows the refusal on sample data. In Jira, after installing: Apps, Burnrate+, "Run the demo" (needs a Jira admin). Expect Jira's own refusal: reported $0.01 vs verified provider usage $4.50. "Count the $4.49", and it moves. "Remove the demo" deletes the ticket and takes the gate off.
 
 IN JIRA, 2 MINUTES, NO TERMINAL
 1. Open the installation link, pick your site, install.
@@ -140,14 +140,14 @@ ATLASSIAN MCP (the bonus)
 9. Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, "Enable tools". This is off by default for every app.
 10. In that project folder: run /mcp in Claude Code, choose burnrate, sign in, pick the site. Ask: "get-budget on the issue, reserve 0.50 USD, then reserve 5 USD." The second one is refused. There is no approve tool.
 
-NO JIRA SITE: https://burnrate-mirror.vercel.app plays the same story in the browser. It is a mirror on sample data, not live Jira.
+NO JIRA SITE: https://burnrate-james32135s-projects.vercel.app/demo/ plays the same story in the browser. It is a mirror on sample data, not live Jira.
 Judge guide: https://burnrate-james32135s-projects.vercel.app/judges.html
 ```
 
 ## Links
 
 ```
-https://burnrate-mirror.vercel.app
+https://burnrate-james32135s-projects.vercel.app/demo/
 https://burnrate-james32135s-projects.vercel.app
 ```
 

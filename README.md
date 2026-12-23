@@ -4,10 +4,10 @@
 
 **Burnrate+ is an Atlassian Forge app for Jira that stops an AI agent before its next tool call when its issue is over its AI budget — agents reserve through `rovo:mcp`, real Claude Code cost lands on the ticket, Done is refused while the cost is over budget or below what the provider billed, and only a human can approve more.**
 
-It is for software teams that run coding agents on Jira tickets (category **Apps for Software Teams**, bonus **Best app with Atlassian MCP**; no Teamwork Graph claim; the included Rovo agent has not been exercised live). [See Jira's refusal in one click](https://burnrate-mirror.vercel.app/#demo), or try `npm run judge`.
+It is for software teams that run coding agents on Jira tickets (category **Apps for Software Teams**, bonus **Best app with Atlassian MCP**; no Teamwork Graph claim; the included Rovo agent has not been exercised live). [See Jira's refusal in one click](https://burnrate-james32135s-projects.vercel.app/demo/#demo), or try `npm run judge`.
 
 <p align="center">
-  <a href="https://burnrate-mirror.vercel.app"><img src="https://img.shields.io/badge/PLAY-demo_mirror-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Play the demo mirror"></a>
+  <a href="https://burnrate-james32135s-projects.vercel.app/demo/"><img src="https://img.shields.io/badge/PLAY-demo_mirror-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Play the demo mirror"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge app for Jira">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
   <img src="https://img.shields.io/badge/TESTS-429%2F429-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="429 of 429 tests">
@@ -81,9 +81,9 @@ What ran where, row by row: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 [Install Burnrate+ in Jira](https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira) (this gives you production, v3.1.0).
 
-- **One click, no install:** [open the demo](https://burnrate-mirror.vercel.app/#demo). The refusal is on screen in about a second. Count the cost, and the ticket moves. Sample data, and the page stands in for Jira.
+- **One click, no install:** [open the demo](https://burnrate-james32135s-projects.vercel.app/demo/#demo). The refusal is on screen in about two seconds. Count the cost, and the ticket moves. Sample data, and the page stands in for Jira.
 - **One click, in Jira:** Apps, Burnrate+, **Run the demo**. It makes a SAMPLE ticket, attaches the gate and shows Jira's own refusal. **Remove the demo** takes both away. Needs a Jira admin.
-- **No terminal:** follow [docs/JUDGE-NO-TERMINAL.md](docs/JUDGE-NO-TERMINAL.md), or [play the demo mirror](https://burnrate-mirror.vercel.app) (sample data, scripted agent, not live Jira).
+- **No terminal:** follow [docs/JUDGE-NO-TERMINAL.md](docs/JUDGE-NO-TERMINAL.md), or [play the demo mirror](https://burnrate-james32135s-projects.vercel.app/demo/) (sample data, scripted agent, not live Jira).
 - **Terminal, with this repository:** `npm run judge`. No install and no Atlassian account: the app's handlers, with Jira and storage as stand-ins.
 
 Lines from a real run (sample money; `npm test` fails if they go stale):

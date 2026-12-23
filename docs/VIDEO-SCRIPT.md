@@ -62,7 +62,7 @@ Description:
 ```
 Burnrate+ is a Forge app for Jira. It puts a coding agent's real cost on the ticket, denies the agent's next tool call when the budget is gone, and lets only a person approve more.
 
-Play the demo in your browser: https://burnrate-mirror.vercel.app
+Play the demo in your browser: https://burnrate-james32135s-projects.vercel.app/demo/
 Judge guide: https://burnrate-james32135s-projects.vercel.app/judges.html
 Evidence: https://burnrate-james32135s-projects.vercel.app/proof.html
 
