@@ -14,6 +14,7 @@
   "scripts": {
     "test": "node --test test/*.test.js test/*.test.mjs",
     "judge": "node scripts/judge.mjs",
+    "attacks": "node scripts/attacks.mjs",
     "manifest": "node scripts/manifest-check.mjs",
     "replay": "node scripts/replay.mjs",
     "build:ui": "npm --prefix static run build",
