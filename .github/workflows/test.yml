@@ -24,4 +24,4 @@ jobs:
       # The Custom UI bundles are not in the repo, so a broken build would otherwise only show at deploy.
       - run: npm --prefix static ci
       - run: npm run build:ui
-      - run: npm --prefix static run build:mirror
+      - run: npm --prefix static run build:web

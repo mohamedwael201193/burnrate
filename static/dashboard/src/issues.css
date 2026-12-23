@@ -1,0 +1,66 @@
+/* ---------- the list: one line per issue, a card when the line cannot hold it ---------- */
+.iss { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.iss-table { container-type: inline-size; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+.iss-cols, .iss-row { display: grid; grid-template-columns: 128px minmax(0, 1fr) 96px minmax(110px, 220px) 140px 52px; gap: 6px 18px; align-items: center; padding: 14px 20px; }
+.iss-cols { border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; }
+.iss-cols span:last-child { text-align: right; }
+.iss-table li + li { border-top: 1px solid var(--line); }
+.iss-table li:last-child .iss-row { border-radius: 0 0 var(--r) var(--r); }
+.iss-row { --mt-ground: var(--card); position: relative; min-height: 76px; color: inherit; text-decoration: none; transition: background .15s, transform .12s var(--ease); }
+.iss-row::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 3px 3px 0; background: var(--cab); transform: scaleY(0); transition: transform .18s var(--ease); }
+.iss-row:hover { background: var(--well); --mt-ground: var(--well); }
+.iss-row:hover::before, .iss-row:focus-visible::before { transform: none; }
+.iss-row:active { transform: scale(.992); }
+.iss-row:focus-visible { outline-offset: -3px; }
+.iss-key, .iss-title, .iss-money { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.iss-key .tag, .iss .head .tag, .iss-head .tag, .iss-detail .tag { font-size: 14px; }
+.iss-title > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iss-needs { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.iss-status { color: var(--muted); font-size: 15px; }
+.iss-meter { min-width: 0; }
+.iss-money { display: block; font-size: 15px; }
+.iss-money span { color: var(--muted); }
+.iss-pct { text-align: right; font-size: 17px; }
+@container (max-width: 799px) {
+  .iss-cols { display: none; }
+  .iss-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "key pct" "title title" "meter meter" "money status"; gap: 8px 12px; padding: 16px; }
+  .iss-table li:first-child .iss-row { border-radius: var(--r) var(--r) 0 0; }
+  .iss-table li:only-child .iss-row { border-radius: var(--r); }
+  .iss-key { grid-area: key; grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
+  .iss-title { grid-area: title; }
+  .iss-title > span:first-child { white-space: normal; }
+  .iss-meter { grid-area: meter; padding-block: 4px; }
+  .iss-money { grid-area: money; }
+  .iss-status { grid-area: status; text-align: right; }
+  .iss-pct { grid-area: pct; }
+}
+.iss-empty { justify-items: start; }
+
+/* ---------- the drawer on one issue ---------- */
+.iss-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.iss-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.iss-detail, .iss-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.iss-detail:focus { outline: 0; }
+.iss-detail .lamp span, .iss-detail .bc-x, .iss-detail .bc-notes, .iss-detail .jr span, .iss-detail .pr-paper { font-size: 14px; }
+.iss-detail .bc-txt { font-size: 14px; }
+.iss-unknown { display: grid; justify-items: start; gap: 12px; padding: 24px 0; }
+.iss-unknown p { color: var(--muted); }
+.iss-events li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; padding: 14px 0; }
+.iss-events li:first-child { padding-top: 0; }
+.iss-events li:last-child { padding-bottom: 0; }
+.iss-events li + li { border-top: 1px solid var(--line); }
+.iss-events .gl { margin-top: 3px; color: var(--muted); }
+.ev-top { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.ev-top .muted { font-size: 14px; }
+/* five stops do not fit across a phone: they run down instead */
+@media (max-width: 599px) {
+  .iss-detail .jr { grid-template-columns: minmax(0, 1fr); }
+  .iss-detail .jr li { padding: 0 0 18px 36px; }
+  .iss-detail .jr li::before { left: 10px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
+  .iss-detail .jr li:last-child { padding-bottom: 0; }
+  .iss-detail .jr li:last-child::before { bottom: auto; height: 22px; width: 3px; }
+}
+/* tight enough that the decision under the meter starts on the first screen of a laptop */
+.iss-detail .display { gap: 14px; padding: 22px; }
+.iss-detail .ask { gap: 14px; }
+@container (min-width: 500px) { .iss-detail .lamps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .iss-detail .lamp { padding: 10px; column-gap: 8px; } }

@@ -1,14 +1,13 @@
-// DEMO MIRROR ONLY (vite --mode mirror). Replaces @forge/bridge. As in Jira, the app runs in a frame and asks the page
-// around it; here that page is static/mirror, which runs the real resolvers. Never part of the production dist.
-const issue = new URLSearchParams(location.search).get('issue');
-const host = () => {
-  const h = window.parent !== window && window.parent.burnrateMirror;
-  if (!h) throw new Error('Open this from the demo mirror page: the frame has no backend of its own.');
-  return h;
-};
+// PUBLIC WEB APP ONLY (static/mirror/vite.config.js). Replaces @forge/bridge. In Jira the app asks Forge; here it asks the
+// backend that static/mirror/src/main.jsx started in the same page. Never part of the production dist.
 export async function invoke(name, payload) {
   // JSON both ways: what crosses the real bridge is a copy, never a live object.
-  return JSON.parse(await host().invoke(name, JSON.stringify(payload ?? null), issue));
+  return JSON.parse(await window.burnrateMirror.invoke(name, JSON.stringify(payload ?? null)));
 }
 export const view = { theme: { enable: async () => {} } };
-export const router = { open: async (url) => host().open(url), navigate: async (url) => host().open(url) };
+const open = async (url) => {
+  const key = String(url).match(/\/browse\/([A-Z][A-Z0-9_]+-\d+)$/)?.[1];
+  if (key) window.location.hash = `#/app/issues/${key}`;
+  else window.open(url, '_blank', 'noopener');
+};
+export const router = { open, navigate: open };

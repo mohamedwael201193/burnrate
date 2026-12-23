@@ -1,5 +1,6 @@
 // Opens the landing page in a real browser and fails if a section link lands under the sticky header, if the deck ever
-// shows an amount that is not a running total of its requests, or if anything on the receipt overlaps.
+// shows an amount that is not a running total of its requests, if anything on the receipt overlaps, if scrolling back
+// leaves a block at its start, or if the demo does not open and close.
 //
 // Usage: node scripts/landing-check.mjs            (serves static/landing)
 //        node scripts/landing-check.mjs https://…  (the deployed page)
@@ -14,6 +15,8 @@ const browser = await launch();
 try {
   await eachAtOnce([[1920, 842], [1440, 900], [1280, 720], [820, 1180], [390, 844], [360, 740]], async ([width, height]) => {
     const page = await browser.newPage({ viewport: { width, height } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
     const shot = async (k) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `landing-${width}-${k}.png`) }); };
     await page.goto(url);
     // A status label once took the chart's absolute position and covered the first screen: each one stays in its own row.
@@ -23,7 +26,7 @@ try {
     }).map((e) => e.textContent));
     assert.deepEqual(strays, [], `status labels outside their row at ${width}`);
     // Every in-page link on the page, opened as a link from elsewhere would open it.
-    const anchors = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="#"]')].map((a) => a.hash))].filter((h) => h !== '#top'));
+    const anchors = await page.evaluate(() => [...new Set([...document.querySelectorAll('#site a[href^="#"]:not([href^="#/"])')].map((a) => a.hash))].filter((h) => h !== '#top'));
     assert.ok(anchors.length >= 4);
     for (const hash of anchors) {
       await page.goto('about:blank');
@@ -60,9 +63,42 @@ try {
     await page.locator('.pr-paper').scrollIntoViewIfNeeded();
     await shot('printed');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll at ${width}`);
+    // Down to the end and back to the top: what left the view plays again, and nothing in view is left at its start.
+    const jump = async (y) => { await page.evaluate((to) => scrollTo({ top: to, behavior: 'instant' }), y); await page.waitForTimeout(250); };
+    const stranded = () => page.evaluate(() => [...document.querySelectorAll('.rv')].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.bottom > 76 && r.top < innerHeight * 0.9 && getComputedStyle(e).transform !== 'none';
+    }).map((e) => e.textContent.trim().slice(0, 30)));
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+    await jump(tall);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.beat')].every((b) => b.classList.contains('arm'))), `the deck rewinds out of view at ${width}`);
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await stranded(), [], `the end of the page at ${width}`);
+    for (let y = tall; y > 0; y -= height * 0.7) await jump(y);
+    for (let i = 3; i >= 0; i -= 1) {
+      await page.evaluate((k) => document.querySelectorAll('.beat')[k].scrollIntoView({ block: 'center', behavior: 'instant' }), i);
+      await page.waitForTimeout(250);
+    }
+    await jump(0);
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await stranded(), [], `back at the top at ${width}`);
+    // Into the deck again: every card runs once more.
+    for (let i = 0; i < 4; i += 1) {
+      await page.evaluate((k) => document.querySelectorAll('.beat')[k].scrollIntoView({ block: 'center', behavior: 'instant' }), i);
+      await page.waitForFunction((k) => !document.querySelectorAll('.beat')[k].classList.contains('arm'), i, { timeout: 6000 });
+    }
+    // The demo is a second screen on the same page, and Back returns.
+    await jump(0);
+    await page.locator('a.btn.ink[href="#/app"]').click();
+    await page.locator('#app').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#site').isVisible(), false, `the landing is put away at ${width}`);
+    await page.goBack();
+    await page.locator('#site').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#app').isVisible(), false, `Back returns at ${width}`);
+    assert.deepEqual(errors, [], `page errors at ${width}`);
     await page.close();
     console.log(`ok ${width}x${height}: ${anchors.join(' ')}`);
-  });
+  }, 6);   // all sizes at once: the time goes in waiting for animations
   console.log(`landing check passed: ${url}`);
 } finally {
   await browser.close();

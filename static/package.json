@@ -13,7 +13,7 @@
     "build:automation-ask": "vite build --config automation-ask/vite.config.js",
     "build": "npm run build:panel && npm run build:dashboard && npm run build:gadget && npm run build:audit && npm run build:audit-config && npm run build:automation-check && npm run build:automation-ask",
     "build:shim": "vite build --mode shim --config issue-panel/vite.config.js && vite build --mode shim --config dashboard/vite.config.js && vite build --mode shim --config gadget/vite.config.js && vite build --mode shim --config audit/vite.config.js && vite build --mode shim --config audit-config/vite.config.js && vite build --mode shim --config automation-check/vite.config.js && vite build --mode shim --config automation-ask/vite.config.js",
-    "build:mirror": "vite build --config mirror/vite.config.js && vite build --mode mirror --config issue-panel/vite.config.js && vite build --mode mirror --config dashboard/vite.config.js"
+    "build:web": "vite build --config mirror/vite.config.js"
   },
   "dependencies": {
     "@forge/bridge": "^7.5.1",

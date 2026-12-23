@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
+import { Listbox } from '../../shared/lib.jsx';
 
 // The projects this person can see and the state of the Done gate in the chosen one (src/demo.js getGate).
 export function useProjects(once = false) {
@@ -38,9 +39,7 @@ export function GateControls() {
   return (
     <div className="stackish">
       <div className="keys">
-        <label className="pick"><span className="sr">Project</span>
-          <select value={projectKey || ''} disabled={busy} onChange={(e) => setProjectKey(e.target.value)}>{projects.map((p) => <option key={p.key} value={p.key}>{p.key} {p.name}</option>)}</select>
-        </label>
+        <Listbox label="Project" value={projectKey} options={projects.map((p) => ({ value: p.key, label: p.key, hint: p.name }))} disabled={busy} onChange={setProjectKey} />
         {!gate?.attached && <button type="button" className="btn primary" disabled={busy} onClick={() => set(true)}>{busy ? 'Changing the workflow' : 'Attach the gate to Done'}</button>}
         {(gate?.gated || gate?.attached) && <button type="button" className="btn" disabled={busy} onClick={() => set(false)}>Take the gate off</button>}
         {shared && <button type="button" className="btn" disabled={busy} onClick={() => set(true, true)}>Attach it for all of them</button>}

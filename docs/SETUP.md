@@ -4,7 +4,7 @@
 
 Install the app in Jira, connect Claude Code, and change the settings.
 
-Production runs v4.1.0, deployed from this repository on 23 December 2026.
+Production runs v4.2.0, deployed from this repository on 23 December 2026.
 
 ## Setup for admins
 
@@ -25,7 +25,7 @@ Install it in Jira. Confluence is optional and only adds the audit macro (see [L
    npx forge install --site <your-site>.atlassian.net --product jira -e production
    ```
 
-   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v4.1.0 on burnrate.atlassian.net.
+   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v4.2.0 on burnrate.atlassian.net.
 
 2. **Make the agent secret.** Dashboard → Setup tab → pick the project → **Make a secret** (site admin). No terminal needed. Each secret opens one project: with it, nobody can read or write a ticket anywhere else. On a new install, this also sets spend tickets to **Required** at this step ([site settings](#site-settings)). A missing or wrong secret gets 401, and a secret used on another project gets `PROJECT_NOT_ALLOWED`. **Replace** and **Remove** stop the old value immediately.
 
@@ -40,7 +40,7 @@ Install it in Jira. Confluence is optional and only adds the audit macro (see [L
 One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in. Its last line there starts plain `claude`; the gate line below comes from these docs.
 
 ```
-curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs
+curl -fsSLO https://burnrate-plus.vercel.app/burnrate-setup.mjs
 node burnrate-setup.mjs --issue BURN-1 --mcp "<mcp webtrigger URL>" --ingest "<ingest webtrigger URL>" --rovo "https://mcp.atlassian.com/forge/<APP_ID>" --actor "<your account ID>"
 source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
 ```
@@ -136,7 +136,7 @@ Agents report their own cost. This checks it against what was billed.
 1. On the server where your LLM gateway runs, never where an agent works:
 
    ```
-   curl -fsSLO https://burnrate-james32135s-projects.vercel.app/provider-receipt.mjs
+   curl -fsSLO https://burnrate-plus.vercel.app/provider-receipt.mjs
    node provider-receipt.mjs new-key --key burnrate-provider.pem
    ```
 
@@ -232,7 +232,7 @@ To see what the hook would do now, without recording a stop on the issue: `node 
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 490 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
+| `npm test` | 496 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
 | `npm run attacks` | 59 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
 | `npm run manifest` | `manifest.yml` against the schema and rules in the Forge CLI package | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |

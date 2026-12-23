@@ -1,0 +1,35 @@
+/* ---------- activity and ledger ---------- */
+.acts, .acts-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.acts { gap: 18px; }
+.acts-chart { gap: 8px; padding-block: 18px; }
+.acts-chart h2 { font-size: 17px; }
+.acts .sz-cap, .acts .sz-label { font-size: 14px; }
+.acts-empty { justify-items: start; }
+.acts-tape { width: min(640px, 100%); }
+.acts-tape .tape { padding-inline: clamp(16px, 4vw, 32px); }
+.acts-tape .tape .foot { font-size: 14px; }
+.acts-duo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+.feed { gap: 0; padding-block: 6px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+@media (max-width: 1099px) { .acts-duo { grid-template-columns: minmax(0, 1fr); } .acts-chart { order: -1; } }
+.feed-row { display: grid; grid-template-columns: 96px 20px minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 0; }
+.feed-row + .feed-row { border-top: 1px solid var(--line); }
+.feed-row > .gl { margin-top: 3px; color: var(--muted); }
+.feed-time { display: grid; align-content: start; font-size: 14px; line-height: 1.5; }
+.feed-what { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.by-admin { margin-right: 14px; color: var(--text); font-weight: 600; }
+.link.more { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.link.more[aria-expanded="true"] .gl { transform: rotate(90deg); }
+.requests { grid-column: 3 / -1; display: grid; padding: 4px 16px; border-radius: 12px; background: var(--well); }
+.requests li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; padding: 10px 0; font-size: 14px; }
+.requests li + li { border-top: 1px solid var(--line); }
+@media (max-width: 699px) {
+  /* a dozen kinds would fill the screen if they wrapped: they scroll sideways in their own row */
+  .acts .pills.filter { flex-wrap: nowrap; margin: 0 -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
+  .acts .pills.filter .pill { flex: none; }
+  .feed-row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px 12px; }
+  .feed-time { grid-column: 1 / -1; display: flex; gap: 10px; }
+  .requests { grid-column: 1 / -1; padding-inline: 12px; }
+  .requests li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .requests li .meta { grid-column: 1 / -1; grid-row: 2; }
+}

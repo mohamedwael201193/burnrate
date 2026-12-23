@@ -1,8 +1,13 @@
+import './activity.css';
 import React, { useState } from 'react';
 import { EventMeta, Glyph, KIND, KIND_GLYPH, Seismo, clock, day, eventAmount, usd } from '../../shared/lib.jsx';
 import { KeyLink } from './data.jsx';
+import { Totals } from './Insights.jsx';
+import { Head, Pills } from './Ui.jsx';
+import { go, href } from './router.js';
 
-const ORDER = ['spend', 'reserve', 'release', 'expire', 'increase-request', 'approve', 'reject', 'stop', 'budget', 'ticket', 'held', 'confirm'];
+// The kinds a person looks for come first: stops, decisions, confirmations and the provider's receipts.
+const ORDER = ['stop', 'approve', 'reject', 'confirm', 'provider', 'increase-request', 'held', 'spend', 'reserve', 'release', 'expire', 'ticket', 'budget'];
 
 // Consecutive spend events of one issue become one row; everything else stays as it is. `events` is newest first.
 export function groupEvents(events) {
@@ -15,49 +20,77 @@ export function groupEvents(events) {
   return out;
 }
 
-export default function Activity({ d }) {
-  const [kind, setKind] = useState('all');
+const PAGE = 6;
+
+export default function Activity({ d, sub }) {
+  const [kind, setKind] = useState('all'); // kept here so a look at the totals does not lose the filter
+  const tab = sub === 'totals' ? 'totals' : 'feed';
+  return (
+    <div className="acts">
+      <Head title="Activity & Ledger">This history is signed with HMAC and carries a counter that only goes up, so a changed or older record is refused.</Head>
+      <Pills label="Activity or totals" items={[{ id: 'feed', label: 'Feed' }, { id: 'totals', label: 'Totals' }]} value={tab} onChange={(id) => go('activity', id === 'totals' ? id : null)} />
+      <div className="acts-panel" role="tabpanel" aria-label={tab === 'totals' ? 'Totals' : 'Feed'}>
+        {tab === 'totals' ? <Ledger d={d} /> : <Feed d={d} kind={kind} setKind={setKind} />}
+      </div>
+    </div>
+  );
+}
+
+function Ledger({ d }) {
+  if (!d.receipts?.real || !d.receipts?.sample) return <section className="card"><p className="muted">No totals yet.</p></section>;
+  return <div className="acts-tape"><Totals t={d.receipts} o={d.outcomes} /></div>;
+}
+
+function Feed({ d, kind, setKind }) {
+  const [page, setPage] = useState(0);
   const E = d.events || [];
+  if (!E.length) {
+    return (
+      <section className="card acts-empty">
+        <p>No events yet. Spend, reservations, increase requests and approvals from real sessions are listed here, newest first.</p>
+        <a className="btn" href={href('setup')}>Open Setup</a>
+      </section>
+    );
+  }
   const counts = E.reduce((m, e) => ({ ...m, [e.kind]: (m[e.kind] || 0) + 1 }), {});
   const kinds = [...ORDER.filter((k) => counts[k]), ...Object.keys(counts).filter((k) => !ORDER.includes(k))];
   const active = kind !== 'all' && !counts[kind] ? 'all' : kind; // the chosen kind may leave the feed after a refresh
   const shown = active === 'all' ? E : E.filter((e) => e.kind === active);
-
+  const groups = groupEvents(shown);
+  const pages = Math.ceil(groups.length / PAGE);
+  const at = Math.min(page, pages - 1); // a refresh may leave fewer pages
+  const chart = active === 'all' || active === 'spend'; // only spend has a cost to draw
   return (
     <>
-      <header className="page-head">
-        <h1>Activity</h1>
-        <p>{E.length
-          ? `${shown.length} of ${E.length} events, newest first.`
-          : 'No events yet. Spend, reservations, increase requests and approvals from real sessions are listed here, newest first.'}</p>
-      </header>
-      {E.length > 0 && (
-        <>
-          <div className="filters" role="group" aria-label="Filter by kind">
-            <Filter on={active === 'all'} onClick={() => setKind('all')} label="All" count={E.length} />
-            {kinds.map((k) => <Filter key={k} on={active === k} onClick={() => setKind(k)} label={KIND[k] || k} count={counts[k]} />)}
-          </div>
-          <section className="card" aria-label="Cost of each request">
-            <div className="card-h"><h2>Cost of each request</h2></div>
-            <Seismo events={shown} all={E} ledgers={d.ledgers} height={200} />
-          </section>
-          <ol className="card feed">
-            {groupEvents(shown).map((g) => {
+      <Pills
+        kind="filter" label="Filter by kind" value={active} onChange={(k) => { setKind(k); setPage(0); }}
+        items={[{ id: 'all', label: 'All', count: E.length }, ...kinds.map((k) => ({ id: k, label: KIND[k] || k, count: counts[k] }))]}
+      />
+      <div className={chart ? 'acts-duo' : undefined}>
+        <section className="card feed">
+          <ol aria-label="Events, newest first">
+            {groups.slice(at * PAGE, at * PAGE + PAGE).map((g) => {
               const oldest = g.items[g.items.length - 1];
               return <Row key={`${g.kind}-${g.issueKey}-${oldest.at}-${oldest.requestId || oldest.id || ''}`} g={g} />;
             })}
           </ol>
-        </>
-      )}
+          {pages > 1 && (
+            <nav className="pager" aria-label="Pages of events">
+              <button type="button" className="btn small" disabled={at === 0} onClick={() => setPage(at - 1)}>Newer</button>
+              <span className="num" role="status">{at + 1} of {pages}</span>
+              <button type="button" className="btn small" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Older</button>
+            </nav>
+          )}
+        </section>
+        {chart && (
+          <section className="card acts-chart" aria-label="Cost of each request">
+            <h2>Cost of each request</h2>
+            <Seismo events={shown} all={E} ledgers={d.ledgers} height={132} />
+          </section>
+        )}
+      </div>
+      {E.length >= 200 && <p className="muted">These are the latest 200 events across all issues.</p>}
     </>
-  );
-}
-
-function Filter({ on, onClick, label, count }) {
-  return (
-    <button type="button" className="filter" aria-pressed={on} onClick={onClick}>
-      {label} <span className="num">{count}</span>
-    </button>
   );
 }
 
@@ -77,7 +110,12 @@ function Row({ g }) {
           <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Glyph name="chevron" size={16} />{open ? 'Hide requests' : `Show each request since ${clock(last.at)}`}
           </button>
-        ) : <p className="meta"><EventMeta e={first} /></p>}
+        ) : (
+          <p className="meta">
+            {first.kind === 'approve' && first.approverIsAdmin && <b className="by-admin">{first.selfApproved ? 'By a project admin, on their own request' : 'By a project admin'}</b>}
+            <EventMeta e={first} />
+          </p>
+        )}
       </div>
       <span className="amt num">{many ? `+${usd(total)}` : eventAmount(first)}</span>
       {many && open && (
@@ -111,6 +149,8 @@ function Sentence({ g }) {
     case 'ticket': return <>Ticket redeemed on {key}</>;
     case 'held': return <>Spend held on {key}</>;
     case 'confirm': return <>Spend confirmed on {key}</>;
+    case 'provider': return <>Provider receipt for {key}</>;
+    case 'sample-clear': return <>Sample cleared on {key}</>;
     default: return <>{g.kind} on {key}</>;
   }
 }

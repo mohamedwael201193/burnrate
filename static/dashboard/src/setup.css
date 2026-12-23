@@ -1,0 +1,64 @@
+/* ---------- connect: the five steps ---------- */
+.stepper { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; align-items: start; }
+.stepper > ol { display: grid; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+.stepper > ol li + li { border-top: 1px solid var(--line); }
+.stepper > ol button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 12px; align-items: center; width: 100%; min-height: 68px; padding: 10px 14px; border: 0; border-radius: 15px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.stepper > ol button:hover { background: var(--well); }
+.stepper > ol button[aria-current] { background: var(--well); box-shadow: inset 4px 0 0 var(--cab); }
+.stepper > ol i { grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--line-strong); font: 700 16px/1 var(--mono); font-style: normal; }
+.stepper > ol [aria-current] i { background: var(--cab); color: var(--ink); box-shadow: 0 3px 0 var(--cab-lo); }
+.stepper > ol .done i { background: var(--go); color: var(--card); box-shadow: none; }
+.stepper > ol b { font-size: 15px; line-height: 1.25; } .stepper > ol button span:last-child { color: var(--muted); font-size: 14px; }
+.stepper .note, .stepper .code-bar, .stepper .tag, .stepper .try-key small { font-size: 14px; }
+
+/* ---------- tools and prices ---------- */
+.toolbox { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.toolkeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.toolkey { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-content: center; gap: 2px 8px; min-height: 68px; padding: 10px 14px; text-align: left; white-space: normal; }
+.toolkey b { grid-column: 1 / -1; font-size: 15px; overflow-wrap: anywhere; }
+.toolkey span { color: var(--muted); font-size: 14px; font-weight: 400; }
+.toolkey small { align-self: end; font-size: 14px; } .toolkey .reads { color: var(--go); } .toolkey .writes { color: var(--warn); }
+.toolkey[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px light-dark(var(--ink), var(--cab)), 0 3px 0 var(--edge); }
+.tooldoc { display: grid; align-content: start; gap: 8px; min-height: 150px; }
+.find { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); color: inherit; font-size: 16px; }
+.prices { max-height: 440px; overflow: auto; }
+.prices table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.prices th, .prices td { padding: 8px 0 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.prices thead th { position: sticky; top: 0; background: var(--card); font-weight: 600; }
+.prices tr > :first-child { padding-left: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.prices tbody th { font-weight: 500; font-size: 14px; }
+
+/* ---------- policy ---------- */
+.always { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 12px; background: var(--stop-soft); }
+.always .gl { color: var(--stop); }
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+.rule { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.rule h3 { font-size: 16px; }
+
+/* ---------- caps and provider ---------- */
+.moneyrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.moneyrow .small, .moneyrow .code-bar, .moneyrow .held-line { font-size: 14px; }
+.moneyrow .note-in { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); color: inherit; }
+.caps ul { display: grid; }
+.caps li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 0 8px; }
+.caps li + li { border-top: 1px solid var(--line); padding-top: 20px; }
+.cap-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.cap-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.cap-set .btn { min-height: 56px; }
+
+/* ---------- downloads ---------- */
+.files li { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.files b { font-size: 15px; overflow-wrap: anywhere; }
+
+@media (max-width: 1199px) { .toolbox, .moneyrow, .rules { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) {
+  .stepper { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .stepper > ol button { min-height: 52px; padding: 8px 14px; grid-template-columns: 34px minmax(0, 1fr) auto; } .stepper > ol i { grid-row: auto; }
+}
+@media (max-width: 699px) {
+  .view > .pills[aria-label="Setup"] { flex-wrap: wrap; }
+  .toolkeys { grid-template-columns: minmax(0, 1fr); }
+  .prices th, .prices td { padding-left: 8px; } .prices table { font-size: 14px; }
+  .files li { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .cap-set { grid-template-columns: minmax(0, 1fr); }
+}

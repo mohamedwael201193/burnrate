@@ -45,7 +45,7 @@ Burnrate+ declares a Forge rovo:mcp module with six action-backed tools: get-bud
 ```
 Burnrate+ is a Forge app for Jira. It gives an issue an AI budget, and stops the agent working on that issue when the money is gone.
 Agents can reserve through rovo:mcp, their real cost lands on the ticket, Done is refused while over budget, and only a person can approve more.
-Try it with no account: https://burnrate-james32135s-projects.vercel.app/demo/ (the app's own screens, rules and hook, sample data, a scripted agent). What ran live, and where: https://burnrate-james32135s-projects.vercel.app/proof.html
+Try it with no account: https://burnrate-plus.vercel.app/#/app (the app's own screens, rules and hook, sample data, a scripted agent). What ran live, and where: https://burnrate-plus.vercel.app/#/app/proof
 Bonus claimed: Best app with Atlassian MCP. No Teamwork Graph claim and no Rovo agent claim.
 
 ## The problem
@@ -66,7 +66,7 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work, report:personal-data (the weekly account-ID report Atlassian asks for), manage:jira-configuration (for the button that puts the gate on a workflow). Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 490 tests, and an attack suite of 59 attempts. Production runs v4.1.0, with one agent secret per project, spend tickets, signed spend records, provider receipts, a Done check that refuses unless the cost of AI work is accounted for, confirmations that need a project admin who is not the agent's own account, a one-click demo, a dashboard gadget, two Automation actions, a status badge on each issue, a workflow condition, an optional Confluence macro and a sixth MCP tool.
+One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work, report:personal-data (the weekly account-ID report Atlassian asks for), manage:jira-configuration (for the button that puts the gate on a workflow). Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 496 tests, and an attack suite of 59 attempts. Production runs v4.2.0, with one agent secret per project, spend tickets, signed spend records, provider receipts, a Done check that refuses unless the cost of AI work is accounted for, confirmations that need a project admin who is not the agent's own account, a one-click demo, a dashboard gadget, two Automation actions, a status badge on each issue, a workflow condition, an optional Confluence macro and a sixth MCP tool.
 
 ## What ran live
 
@@ -119,7 +119,7 @@ https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b
 Jira only. Installing needs a site admin. Loading the sample and approving needs an admin of the site or the project.
 
 ONE CLICK
-0. https://burnrate-james32135s-projects.vercel.app/demo/#demo shows the refusal on sample data. In Jira, after installing: Apps, Burnrate+, "Run the demo" (needs a Jira admin). Expect Jira's own refusal: reported $0.01 vs verified provider usage $4.50. "Count the $4.49", and it moves. "Remove the demo" deletes the ticket and takes the gate off.
+0. https://burnrate-plus.vercel.app/#/app/gates/run shows the refusal on sample data. In Jira, after installing: Apps, Burnrate+, "Run the demo" (needs a Jira admin). Expect Jira's own refusal: reported $0.01 vs verified provider usage $4.50. "Count the $4.49", and it moves. "Remove the demo" deletes the ticket and takes the gate off.
 
 IN JIRA, 2 MINUTES, NO TERMINAL
 1. Open the installation link, pick your site, install.
@@ -140,15 +140,15 @@ ATLASSIAN MCP (the bonus)
 9. Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, "Enable tools". This is off by default for every app.
 10. In that project folder: run /mcp in Claude Code, choose burnrate, sign in, pick the site. Ask: "get-budget on the issue, reserve 0.50 USD, then reserve 5 USD." The second one is refused. There is no approve tool.
 
-NO JIRA SITE: https://burnrate-james32135s-projects.vercel.app/demo/ plays the same story in the browser. It is a mirror on sample data, not live Jira.
-Judge guide: https://burnrate-james32135s-projects.vercel.app/judges.html
+NO JIRA SITE: https://burnrate-plus.vercel.app/#/app plays the same story in the browser. It is the app on sample data, not live Jira.
+Judge guide: https://burnrate-plus.vercel.app/#/app/proof/judges
 ```
 
 ## Links
 
 ```
-https://burnrate-james32135s-projects.vercel.app/demo/
-https://burnrate-james32135s-projects.vercel.app
+https://burnrate-plus.vercel.app/#/app
+https://burnrate-plus.vercel.app
 ```
 
 `[OWNER: add https://github.com/mohamedwael201193/burnrate only if you make the repository public. While it is private the link is a 404 for judges. The rules do not ask for a public repository.]`

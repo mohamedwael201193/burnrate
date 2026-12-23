@@ -4,7 +4,7 @@
 
 One Forge app for Jira, one signed ledger per issue, an optional Confluence macro.
 
-Production runs v4.1.0, deployed from this repository on 23 December 2026. The architecture image predates tickets and provider receipts.
+Production runs v4.2.0, deployed from this repository on 23 December 2026. The architecture image predates tickets and provider receipts.
 
 ## Diagrams
 
@@ -113,7 +113,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI: panel, dashboard, gadget, macro and its settings, two Automation forms; landing, identity
 - `scripts/attacks.mjs` — the attack suite, through `src/index.js` · `scripts/manifest-check.mjs` — offline manifest check · `scripts/pins.mjs` — writes the SHA-256 of each download into the files that check it
-- `test/` — 490 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 496 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Repo map
 
@@ -124,7 +124,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 | `connectors/` | The job that signs what your gateway or provider billed |
 | `hooks/` | The hook, the gate and the setup command |
 | `skills/budget-guard/` | Skill for the Rovo agent |
-| `static/` | Custom UI for every surface, landing page, demo mirror |
+| `static/` | Custom UI for every surface, landing page, web app |
 | `scripts/` | Judge path, replay, local harness, screenshot and page builders |
 | `test/` | Tests and redacted captured payloads |
 | `docs/` | These documents and [evidence captures](evidence/README.md) |

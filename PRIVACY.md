@@ -1,8 +1,8 @@
 # Burnrate+ privacy policy
 
-Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-23.
+Applies to the Burnrate+ app for Jira, its landing page and its web app. Last updated 2026-12-23.
 
-Production runs v4.1.0. Items marked "new" came with v2.27.0 or later, up to 23 December 2026.
+Production runs v4.2.0. Items marked "new" came with v2.27.0 or later, up to 23 December 2026.
 
 ## In short
 
@@ -62,9 +62,9 @@ Once a week, on each site, the app reports the account IDs it holds to Atlassian
 | `report:personal-data` | The weekly account-ID report described above |
 | `manage:jira-configuration` | Putting the Done gate on a workflow and taking it off, when a Jira admin presses the button or the app is uninstalled |
 
-## Landing page and demo mirror
+## Landing page and web app
 
-Both are static pages on Vercel. They set no cookies and use no analytics. The mirror keeps its sample data in your browser tab and drops it when you close the tab. Vercel, as the host, processes ordinary request data such as IP addresses under its own policy.
+Both are static pages on Vercel. They set no cookies and use no analytics. The web app keeps its sample data in your browser tab and drops it when you close the tab. Vercel, as the host, processes ordinary request data such as IP addresses under its own policy.
 
 ## Questions, access and deletion
 

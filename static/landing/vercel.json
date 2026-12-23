@@ -1,1 +1,9 @@
-{ "redirects": [{ "source": "/demo", "destination": "/demo/", "permanent": false }] }
+{
+  "redirects": [
+    { "source": "/demo", "destination": "/app/demo", "permanent": false },
+    { "source": "/demo/:path*", "destination": "/app/demo", "permanent": false },
+    { "source": "/proof.html", "destination": "/app/proof", "permanent": false },
+    { "source": "/judges.html", "destination": "/app/judges", "permanent": false }
+  ],
+  "rewrites": [{ "source": "/app/:path*", "destination": "/app/index.html" }]
+}

@@ -1,4 +1,4 @@
-// Shared by the browser checks (mirror-check.mjs, landing-check.mjs): a browser, a static server, and one geometry test.
+// Shared by the browser checks (web-check.mjs, landing-check.mjs): a browser, a static server, and one geometry test.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -21,12 +21,20 @@ export async function eachAtOnce(items, check, limit = 3) {
   await Promise.all(Array.from({ length: limit }, async () => { while (left.length) await check(left.shift()); }));
 }
 
+// Redirects and rewrites come from the folder's vercel.json, so an old link can be followed here as on the site.
+// DASH: serve another build of the app as dash/ (default: what scripts/pages.mjs copied there).
 export async function serve(dir) {
   const dist = path.join(ROOT, dir);
+  const conf = path.join(dist, 'vercel.json');
+  const { redirects = [], rewrites = [] } = fs.existsSync(conf) ? JSON.parse(fs.readFileSync(conf, 'utf8')) : {};
+  const rule = (list, p) => list.find(({ source }) => (source.endsWith('/:path*') ? `${p}/`.startsWith(source.slice(0, -6)) : p === source))?.destination;
   const server = http.createServer((req, res) => {
-    let f = path.join(dist, path.normalize(new URL(req.url, 'http://x').pathname));
+    const p = path.normalize(new URL(req.url, 'http://x').pathname);
+    const to = rule(redirects, p);
+    if (to) { res.writeHead(307, { location: to }); return res.end(); }
+    let f = process.env.DASH && p.startsWith('/dash/') ? path.join(process.env.DASH, p.slice(6)) : path.join(dist, rule(rewrites, p) ?? p);
     if (f.endsWith('/')) f += 'index.html';
-    if (!f.startsWith(dist) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+    if (![dist, process.env.DASH].some((d) => d && f.startsWith(d)) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' });
     return res.end(fs.readFileSync(f));
   });

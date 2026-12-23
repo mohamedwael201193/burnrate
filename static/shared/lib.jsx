@@ -16,6 +16,7 @@ export { default as Journey } from './Journey.jsx';
 export { default as TryChecks } from './TryChecks.jsx';
 export { default as MoneyField } from './MoneyField.jsx';
 export { default as StopBanner } from './StopBanner.jsx';
+export { default as Listbox } from './Listbox.jsx';
 
 // One money formatter for backend messages and UI (2 decimals from $1, up to 4 below).
 export const usd = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmtUsd(n));
@@ -150,12 +151,12 @@ const PH_ACTOR = '<your Atlassian account ID>';
 // have a different name on every system.
 export const checked = (file, hash) => `node -e 'const h=require("crypto").createHash("sha256").update(require("fs").readFileSync("${file}")).digest("hex");if(h!=="${hash}")throw new Error("${file} is not the file Burnrate Setup expects, do not run it")'`;
 export const CONNECTOR_CHECK = checked('provider-receipt.mjs', CONNECTOR_SHA256);
-const SETUP_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs'; // hooks/burnrate-setup.mjs, served next to the landing page
+const SETUP_URL = 'https://burnrate-plus.vercel.app/burnrate-setup.mjs'; // hooks/burnrate-setup.mjs, served next to the landing page
 
 // Exact env vars + MCP commands for Claude Code. URLs come from getConnectInfo; when missing they are visible placeholders.
 export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl, accountId }) {
   const ingest = ingestUrl || PH_INGEST;
-  const actor = (mcpUrl && accountId) || PH_ACTOR; // no real addresses (the demo mirror): no real account either
+  const actor = (mcpUrl && accountId) || PH_ACTOR; // no real addresses (the web page): no real account either
   const env = [
     'export CLAUDE_CODE_ENABLE_TELEMETRY=1',
     'export OTEL_METRICS_EXPORTER=otlp',
@@ -264,7 +265,7 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
 export function sourceTag(at, stale) {
   const t = at ? ` ${clock(at)}` : '';
   if (stale) return { kind: 'stale', text: `Stale${t}` };
-  return __SHIM__ ? { kind: 'recorded', text: __SHIM__ === 'mirror' ? 'Demo mirror' : 'Local harness' } : { kind: 'live', text: `Live${t}` };
+  return __SHIM__ ? { kind: 'recorded', text: __SHIM__ === 'mirror' ? 'Web app, sample data' : 'Local harness' } : { kind: 'live', text: `Live${t}` };
 }
 
 // The rows of a receipt, every one from the approve resolver's answer.
@@ -288,7 +289,7 @@ export function receipt(out) {
   const inc = out.grantedUsd ?? a.amountUsd;
   return {
     title: 'Increase approved',
-    sub: __SHIM__ === 'mirror' ? 'By you, in the demo mirror' : 'By a person, in Jira',
+    sub: __SHIM__ === 'mirror' ? 'By you, on the web page' : 'By a person, in Jira',
     rows: slipRows(out),
     total: inc == null ? null : { k: 'Increase', v: `+${usd(inc)}` },
     partial: out.partial,
@@ -323,7 +324,7 @@ export function gateLastText(x) {
 }
 
 // Dev-only banner. __SHIM__ is a compile-time constant (vite define): false in production builds, so this and the
-// shim text are removed from the production dist. The mirror needs none: the page around the frame carries its label.
+// shim text are removed from the production dist. The web page carries its own label (App.jsx).
 export function ShimBanner() {
   return __SHIM__ === 'harness' ? <div className="shim" role="note">Local harness: production code, Jira edges faked, SAMPLE data badged. Not a live Forge site.</div> : null;
 }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161B">
+<title>Burnrate+</title>
+<style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161B; color: #F4F5F7; font: 600 18px/1.5 Arial, system-ui, sans-serif } a { color: #FFCB1F }</style>
+<script>
+/* /app and its views are one page at /#/app. The old addresses arrive here with their fragment: /demo/#BURN-4,
+   /proof.html#gate-session. test/routes.test.js holds appHash to the app's own router. */
+function appHash(path, hash) {
+  var at = path.replace(/^\/app\/?/, '').replace(/\/$/, ''), old = hash.replace(/^#/, '');
+  if (at === 'demo') return old === 'demo' ? '#/app/gates/run' : /^[A-Z][A-Z0-9_]+-\d+$/i.test(old) ? '#/app/issues/' + old.toUpperCase() : '#/app';
+  if (at === 'judges') return '#/app/proof/judges';
+  if (at === 'proof' && old) return '#/app/proof/' + old;
+  return '#/app' + (at ? '/' + at : '');
+}
+location.replace('/' + location.search + appHash(location.pathname, location.hash));
+</script>
+</head>
+<body><p><a href="/#/app">Open Burnrate+</a></p></body>
+</html>

@@ -1,34 +1,56 @@
 # Burnrate+
 
-<p align="center"><a href="https://burnrate-james32135s-projects.vercel.app"><img src="docs/readme/banner.png" alt="Burnrate+: put the agent on a meter. At the limit, it stops. Sample: $2.37 of a $2.00 budget." width="100%"></a></p>
+<p align="center"><a href="https://burnrate-plus.vercel.app"><img src="docs/readme/banner.png" alt="Burnrate+: put the agent on a meter. At the limit, it stops. Sample: $2.37 of a $2.00 budget." width="100%"></a></p>
 
 **Burnrate+ is an Atlassian Forge app for Jira that stops an AI agent before its next tool call when its issue is over its AI budget — agents reserve through `rovo:mcp`, real Claude Code cost lands on the ticket, Done is refused while the cost is over budget or below what the provider billed, and only a human can approve more.**
 
-It is for software teams that run coding agents on Jira tickets (category **Apps for Software Teams**, bonus **Best app with Atlassian MCP**; no Teamwork Graph claim; the included Rovo agent has not been exercised live). [See Jira's refusal in one click](https://burnrate-james32135s-projects.vercel.app/demo/#demo), or try `npm run judge`.
+It is for software teams that run coding agents on Jira tickets (category **Apps for Software Teams**, bonus **Best app with Atlassian MCP**; no Teamwork Graph claim; the included Rovo agent has not been exercised live). [See Jira's refusal in one click](https://burnrate-plus.vercel.app/#/app/gates/run), or try `npm run judge`.
 
 <p align="center">
-  <a href="https://burnrate-james32135s-projects.vercel.app/demo/"><img src="https://img.shields.io/badge/PLAY-demo_mirror-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Play the demo mirror"></a>
+  <a href="https://burnrate-plus.vercel.app/#/app"><img src="https://img.shields.io/badge/PLAY-web_app-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Play it in the browser"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge app for Jira">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-490%2F490-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="490 of 490 tests">
+  <img src="https://img.shields.io/badge/TESTS-496%2F496-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="496 of 496 tests">
   <img src="https://img.shields.io/badge/LICENSE-MIT-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="MIT license">
 </p>
 
 > [!IMPORTANT]
-> **The agent says $0.01. The provider billed $4.50. Jira refuses Done.** Live on 23 December 2026: `Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-5. $4.49 was billed and never reported, so Done is BLOCKED.` [Every call](docs/evidence/PROVIDER-LIVE.md). The install link gives you v4.1.0, built from this repository.
+> **The agent says $0.01. The provider billed $4.50. Jira refuses Done.** Live on 23 December 2026: `Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-5. $4.49 was billed and never reported, so Done is BLOCKED.` [Every call](docs/evidence/PROVIDER-LIVE.md). The install link gives you v4.2.0, built from this repository.
 
-<p align="center"><a href="https://burnrate-james32135s-projects.vercel.app/#held"><img src="docs/readme/held.png" alt="Column chart of one recorded run. Spend climbs to $0.3569 over 21 requests under a $0.40 limit. The next request is held. After an approval it goes on by itself, and the run ends at $0.5389 of $0.80 with 21 of 21 tests passing." width="100%"></a><br><sub>One recorded run through the optional gate. Real Claude Code, local stand-in for Jira, scripted approval.</sub></p>
+<p align="center"><a href="https://burnrate-plus.vercel.app/#held"><img src="docs/readme/held.png" alt="Column chart of one recorded run. Spend climbs to $0.3569 over 21 requests under a $0.40 limit. The next request is held. After an approval it goes on by itself, and the run ends at $0.5389 of $0.80 with 21 of 21 tests passing." width="100%"></a><br><sub>One recorded run through the optional gate. Real Claude Code, local stand-in for Jira, scripted approval.</sub></p>
 
 ## In live Jira
 
 <p align="center"><img src="docs/readme/live-refusal.png" alt="Card titled Jira's answer on BURN-15, badged Sample. Agent reported $0.01, provider billed $4.50, not accounted for $4.49. Refused to move to Done, Jira, HTTP 400, 01:54:33 PM." width="100%"><br><sub>burnrate.atlassian.net, Jira Cloud, 23 December 2026, app v4.0.0. The guided demo moved BURN-15 to Done and Jira refused. The refusal is Jira's; the ticket and both amounts are SAMPLE data.</sub></p>
 
 <table><tr>
-<td width="58%" valign="top"><img src="docs/readme/live-dashboard.png" alt="Burnrate+ dashboard in Jira: BURN-1 hit its limit, $2.37 of a $2.00 budget, badged Sample; next to it the request for $1.00 with Approve, Approve cheapest, Approve part and Reject"><br><sub>The dashboard on the same site. BURN-1 is SAMPLE data.</sub></td>
 <td width="42%" valign="top"><img src="docs/readme/live-install.png" alt="Atlassian's install page for Burnrate+ with its five permissions"><br><sub>What the install link opens: five permissions.</sub></td>
+<td width="58%" valign="top"><img src="docs/readme/app-issue.png" alt="Burnrate+ issue drawer: BURN-1 at $2.37 of a $2.00 budget, badged Sample, with the segmented meter past its limit and the request for $1.00 below it"><br><sub>One issue in the drawer. The web app, SAMPLE data.</sub></td>
 </tr></table>
 
-These are cropped to the app. They do not show an agent: no run from `rovo:mcp` through a working agent to Done has been recorded on live Jira.
+## The dashboard
+
+The same six views in Jira and at [burnrate-plus.vercel.app/#/app](https://burnrate-plus.vercel.app/#/app). These pictures are from the web app, which runs the app's own rules and hook in the page on SAMPLE data. They are not live Jira.
+
+| View | What you can do there |
+|---|---|
+| **Home** | Take one ticket from its limit to Done in five steps |
+| **Issues** | Filter the metered tickets, open one in a drawer, approve or reject what the agent asks for |
+| **Gates & Demo** | Run and remove the guided demo, drag a sandbox dial through the gates, read the recorded refusal on BURN-15 |
+| **Activity & Ledger** | Page through the signed history by kind, and compare real and sample totals |
+| **Proof & Judges** | Step through the recorded live calls, tick off the judge checks, read every evidence document |
+| **Setup & MCP** | Make an agent secret per project, see the six tools and the price table, set the site rules, download the files |
+
+<p align="center"><a href="https://burnrate-plus.vercel.app/#/app"><img src="docs/readme/app-home.png" alt="Home: a sidebar with six views, the headline Agent stopped, a taxi at a closed barrier with $2.37 spent of a $2.00 limit, five numbered steps and four figures" width="100%"></a><br><sub>Home. One ticket, from limit to Done, in five steps.</sub></p>
+
+<table><tr>
+<td width="50%" valign="top"><img src="docs/readme/app-gates.png" alt="Gates and Demo: the agent reported $0.01, the provider billed $4.50, $4.49 is not accounted for, and Done is refused"><br><sub>Gates &amp; Demo. Here the page stands in for Jira.</sub></td>
+<td width="50%" valign="top"><img src="docs/readme/app-proof.png" alt="Proof and Judges: counts of tests, judge steps and blocked attacks above a viewer of the recorded live calls"><br><sub>Proof &amp; Judges. The recorded calls, one by one.</sub></td>
+</tr></table>
+
+<p align="center"><a href="https://burnrate-plus.vercel.app"><img src="docs/readme/landing-1440.png" alt="Burnrate+ landing page: Put the agent on a meter. At the limit, it stops." width="100%"></a><br><sub>The landing page, at the same address.</sub></p>
+
+None of these pictures shows an agent at work: no run from `rovo:mcp` through a working agent to Done has been recorded on live Jira.
 
 ## How it works
 
@@ -72,7 +94,7 @@ A ticket no agent touched closes as before. A site admin can ask for a receipt o
 | In | What |
 |---|---|
 | Jira issue | Budget panel, a status badge in the right-hand column, Done validator, an optional workflow condition that shows Done only when Burnrate's last answer was yes, `burnrate` property for JQL: `burnrateStatus`, `burnrateSpendUsd`, `burnrateBudgetUsd`, `burnrateOverCap`, `burnrateUnreported` |
-| Burnrate+ dashboard | One-click guided demo, every budget, the gate on and off, provider key, site rules |
+| Burnrate+ dashboard | The six views above: guided demo, every budget, the gate on and off, provider key, site rules |
 | Jira dashboard | Gadget: spend against caps, tickets Done would refuse and why, requests waiting |
 | Jira Automation | Check a ticket's budget and stop the rule, or ask a person for more |
 | Confluence (optional) | Macro: read-only spend and approval record of a project or sprint |
@@ -90,20 +112,20 @@ Without the Atlassian MCP server, the agent's first tool call is refused. With i
 
 | Status | What |
 |---|---|
-| **Live, production** | v4.1.0 is deployed: strangers get 401, JQL finds the over-budget ticket, and Jira evaluates the workflow condition to `false` on tickets with no Burnrate status ([record](docs/evidence/V4.1-LIVE.md)). On v4.0.0: the guided demo above. On v3.1.0: Jira refused Done over budget and without a receipt, on sample data; the new JQL fields answer; every endpoint refuses strangers ([record](docs/evidence/PROVIDER-LIVE.md)). v2.25.0: [OAuth calls](docs/evidence/PRODUCTION-MCP.md) to `rovo:mcp` by our own script |
+| **Live, production** | v4.2.0 is deployed, v4.1.0's backend with the new dashboard: strangers get 401 and JQL finds the over-budget ticket. On v4.1.0 Jira evaluated the workflow condition to `false` on tickets with no Burnrate status ([record](docs/evidence/V4.1-LIVE.md)). On v4.0.0: the guided demo above. On v3.1.0: Jira refused Done over budget and without a receipt, on sample data; the new JQL fields answer; every endpoint refuses strangers ([record](docs/evidence/PROVIDER-LIVE.md)). v2.25.0: [OAuth calls](docs/evidence/PRODUCTION-MCP.md) to `rovo:mcp` by our own script |
 | **Live, development** | v4.1, on Forge storage: one of ten takers gets an expired lock, a late save is refused, an older or deleted record is noticed ([record](docs/evidence/V4.1-LIVE.md)). v4: one secret per project, who may confirm, the default Done rule, a changed record, the workflow condition's expression and the account-ID report ([record](docs/evidence/V4-LIVE.md)). v3: under-reported cost, deleted hooks, forged, changed and replayed receipts, strict verification, the guided demo and uninstalling, with a scripted person and scripted amounts. v2.7.0: real Claude Code sessions stopped, approved and finished |
-| **Tested locally** | `npm test`: 490/490. `npm run judge`: 31/31 steps. `npm run attacks`: 59/59 blocked. Jira, Confluence and storage are stand-ins |
+| **Tested locally** | `npm test`: 496/496. `npm run judge`: 31/31 steps. `npm run attacks`: 59/59 blocked. Jira, Confluence and storage are stand-ins |
 | **Not tried yet** | The connector on a real provider account. A Claude Code session on the production install. A ticket passing through Atlassian's own MCP gateway. The Rovo agent. The gadget, badge, macro and Automation actions on screen in Jira or Confluence. The workflow condition on a real workflow. Approve in live Jira. v4.1's new refusals through Jira itself |
 
 What ran where, row by row: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Judge it in three minutes
 
-[Install Burnrate+ in Jira](https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira) (this gives you production, v4.1.0).
+[Install Burnrate+ in Jira](https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira) (this gives you production, v4.2.0).
 
-- **One click, no install:** [open the demo](https://burnrate-james32135s-projects.vercel.app/demo/#demo). The refusal is on screen in about two seconds. Count the cost, and the ticket moves. Sample data, and the page stands in for Jira.
+- **One click, no install:** [open the demo](https://burnrate-plus.vercel.app/#/app/gates/run). The refusal is on screen in about two seconds. Count the cost, and the ticket moves. Sample data, and the page stands in for Jira.
 - **One click, in Jira:** Apps, Burnrate+, **Run the demo**. It makes a SAMPLE ticket, attaches the gate and shows Jira's own refusal. **Remove the demo** takes both away. Needs a Jira admin.
-- **No terminal:** follow [docs/JUDGE-NO-TERMINAL.md](docs/JUDGE-NO-TERMINAL.md), or [play the demo mirror](https://burnrate-james32135s-projects.vercel.app/demo/) (sample data, scripted agent, not live Jira).
+- **No terminal:** follow [docs/JUDGE-NO-TERMINAL.md](docs/JUDGE-NO-TERMINAL.md), or [play the web app](https://burnrate-plus.vercel.app/#/app) (sample data, scripted agent, not live Jira).
 - **Terminal, with this repository:** `npm run judge`. No install and no Atlassian account: the app's handlers, with Jira and storage as stand-ins.
 
 Lines from a real run (sample money; `npm test` fails if they go stale):

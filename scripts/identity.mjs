@@ -2,15 +2,15 @@
 // Writes docs/design/*.svg, static/identity/index.html, and PNG copies (rendered with the product fonts, because GitHub
 // does not load fonts inside an SVG) to docs/readme/ and docs/screens/identity-*.png.
 //
-// Usage: node scripts/identity.mjs     env PW_DIR: playwright-core install dir (default /var/tmp/pw), as in screens.mjs.
+// Usage: node scripts/identity.mjs     env PW_DIR, CHROME: see browser.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launch } from './browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...p) => path.join(ROOT, ...p);
-const C = { cab: '#FFCB1F', lo: '#B98A00', ink: '#14161B', ink2: '#23262E', line: '#3A3F4B', ground: '#EFEFEA', white: '#FFFFFF', text: '#F4F4F0', muted: '#A9ADB8', mutedL: '#555860', stop: '#FF6B5E', stopL: '#C4201C', go: '#45DB91', goL: '#0A7340', hold: '#82B8FF' };
+const C = { cab: '#FFCB1F', lo: '#B98A00', ink: '#14161B', ink2: '#23262E', line: '#3A3F4B', ground: '#F4F5F7', white: '#FFFFFF', text: '#F4F4F0', muted: '#A9ADB8', mutedL: '#555860', stop: '#FF6B5E', stopL: '#C4201C', go: '#45DB91', goL: '#0A7340', hold: '#82B8FF' };
 const SANS = `font-family="Archivo, 'Helvetica Neue', Arial, sans-serif"`;
 const MONO = `font-family="'Spline Sans Mono', ui-monospace, Menlo, Consolas, monospace"`;
 const LIMIT = 1 / 1.3; // 100% of budget on a 0 to 130% scale, as in static/shared/Meter.jsx
@@ -115,11 +115,11 @@ const banner = svg(1280, 400, 'Burnrate+: put the agent on a meter. At the limit
 
 const proof = (() => {
   const rows = [['Real agents stopped', 'two denied at the limit, one at the 80% note, cost exact'], ['Under-reported cost', '$0.01 said, $4.50 billed: Jira answered 400'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Production', 'Done refused: over budget, no receipt (sample)']];
-  return svg(1200, 340, 'Ran live on Forge, 21 to 23 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, an agent’s $0.01 against a signed bill of $4.50 refused by Jira with scripted amounts, rovo:mcp calls over OAuth. Production install: Done refused over budget and without a receipt, sample data. 490 of 490 local tests pass.',
+  return svg(1200, 340, 'Ran live on Forge, 21 to 23 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, an agent’s $0.01 against a signed bill of $4.50 refused by Jira with scripted amounts, rovo:mcp calls over OAuth. Production install: Done refused over budget and without a receipt, sample data. 496 of 496 local tests pass.',
     T(48, 66, 'Ran live on Forge, 21 to 23 December 2026', { size: 24, w: 700, wide: true })
     + T(48, 308, 'First three rows: development install, people and row two’s amounts scripted. Last row: production install.', { size: 16, fill: C.muted })
     + rows.map(([a, b], i) => `<circle cx="58" cy="${111 + i * 46}" r="7" fill="${C.go}"/>` + T(82, 117 + i * 46, a, { size: 20, w: 650 }) + T(330, 117 + i * 46, b, { size: 18, fill: C.muted })).join('')
-    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '490/490', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
+    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '496/496', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
 })();
 
 const logo = svg(32, 32, 'Burnrate+ mark', mark(0, 0, 32), null);
@@ -132,7 +132,7 @@ fs.writeFileSync(at('static/identity/index.html'), `<!doctype html>
 <style>
 @font-face { font-family: "Archivo"; src: url("../shared/fonts/archivo.woff2") format("woff2"); font-weight: 400 800; font-stretch: 100% 118%; }
 @font-face { font-family: "Spline Sans Mono"; src: url("../shared/fonts/spline-mono.woff2") format("woff2"); font-weight: 400 700; }
-* { box-sizing: border-box; } body { margin: 0; background: #EFEFEA; color: #14161B; font: 400 17px/1.55 Archivo, Arial, sans-serif; }
+* { box-sizing: border-box; } body { margin: 0; background: #F4F5F7; color: #14161B; font: 400 17px/1.55 Archivo, Arial, sans-serif; }
 main, .in { width: 100%; max-width: 1240px; margin: 0 auto; padding-inline: clamp(20px, 4vw, 48px); } h1, h2, p, ul { margin: 0; padding: 0; }
 header { background: #FFCB1F; padding-block: 72px; } h1 { max-width: 14ch; margin-top: 40px; font: 700 clamp(42px, 6vw, 84px)/.98 Archivo, Arial, sans-serif; font-stretch: 114%; letter-spacing: -.045em; }
 h2 { font: 700 clamp(28px, 3.4vw, 44px)/1.05 Archivo, Arial, sans-serif; font-stretch: 114%; letter-spacing: -.035em; } header p, section > p { max-width: 62ch; margin-top: 18px; } section > p { color: #555860; }
@@ -149,10 +149,7 @@ section { padding-block: 84px 0; } section:last-child { padding-bottom: 96px; } 
 </main></body></html>
 `);
 
-const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(PW_DIR, 'browsers');
-const { chromium } = createRequire(path.join(PW_DIR, 'noop.js'))('playwright-core');
-const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
+const browser = await launch();
 try {
   const page = await (await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1300, height: 900 } })).newPage();
   await page.goto(pathToFileURL(at('static/identity/index.html')).href, { waitUntil: 'networkidle' });

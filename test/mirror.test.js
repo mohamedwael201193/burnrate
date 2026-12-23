@@ -1,4 +1,4 @@
-// The public demo mirror must stay the app: same resolvers, validator, hook and ingest, same sample numbers,
+// The public web app must stay the app: same resolvers, validator, hook and ingest, same sample numbers,
 // and never presented as live Jira. These tests run its backend in Node, as the page runs it in a browser.
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import standIn, { sha256 } from '../static/mirror/src/node/crypto.js';
 import { createMirror, STORE_KEY } from '../static/mirror/src/backend.js';
-import { nextStep } from '../static/mirror/src/story.js';
+import { nextStep } from '../static/dashboard/src/story.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const memory = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
@@ -123,13 +123,13 @@ test('mirror: the browser hash equals node:crypto at every block edge', () => {
   assert.equal(standIn.timingSafeEqual(sha256('a'), sha256('b')), false);
 });
 
-test('mirror is labelled on the page and in the frames, and stays out of the production build', () => {
-  const page = read('static/mirror/src/Shell.jsx');
-  assert.match(page, /SAMPLE data, not live Jira/);
-  assert.match(page, /scripted agent, real hook/);
-  assert.match(read('static/mirror/src/Proof.jsx'), /scripted agent, real hook/);
-  assert.match(read('static/mirror/src/Proof.jsx'), />SAMPLE</, 'the receipt says it is sample money');
-  assert.match(read('static/shared/lib.jsx'), /__SHIM__ === 'mirror' \? 'Demo mirror'/);
+test('the web app is labelled as sample data on the page, and stays out of the production build', () => {
+  assert.equal(read('static/dashboard/src/App.jsx').match(/SAMPLE data, not live Jira/g).length, 2, 'in the sidebar and, on a phone, over the view');
+  const page = read('static/dashboard/src/web.js');
+  assert.match(page, /IS_WEB = __SHIM__ === 'mirror'/);
+  assert.match(read('static/dashboard/src/Answer.jsx'), /scripted agent, real hook/);
+  assert.match(read('static/dashboard/src/Answer.jsx'), />SAMPLE</, 'the receipt says it is sample money');
+  assert.match(read('static/shared/lib.jsx'), /__SHIM__ === 'mirror' \? 'Web app, sample data'/);
   const install = /https:\/\/developer\.atlassian\.com\/console\/install\/[^\s")']+/;
   assert.equal(page.match(install)[0], read('README.md').match(install)[0]);
   assert.ok(!/static\/mirror/.test(read('manifest.yml')));

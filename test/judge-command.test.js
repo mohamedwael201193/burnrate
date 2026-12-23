@@ -76,7 +76,7 @@ test('first lines: README hook + Devpost tagline/description carry Forge/Jira/ro
   const firstLines = description.split('\n').slice(0, 4).join('\n');
   assert.match(firstLines, /Forge app for Jira/);
   assert.match(firstLines, /rovo:mcp/);
-  assert.match(firstLines, /vercel\.app\/proof\.html/);
+  assert.match(firstLines, /vercel\.app\/#\/app\/proof/);
   assert.ok(!/npm run/.test(description), 'the description never sends a judge to a command that needs the repository');
   assert.match(firstLines, /[Nn]o Teamwork Graph claim/);
 

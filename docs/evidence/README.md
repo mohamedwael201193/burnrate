@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production runs v4.1.0 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
+site. The live site is burnrate.atlassian.net; production runs v4.2.0 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-23, development v3 and v4, production v3.1.0)
 
@@ -44,7 +44,7 @@ site. The live site is burnrate.atlassian.net; production runs v4.1.0 (fresh rei
 | [`SETUP-SESSION.md`](SETUP-SESSION.md) | A folder connected only by `burnrate-setup.mjs`: real Claude Code cost lands to the last digit, the agent stops at the limit, and a session started without the env file is denied | Local harness, real Claude Code (haiku) — **not** Forge |
 | [`local-recording.json`](local-recording.json) | Real Claude Code sessions' OpenTelemetry spend landing on issue ledgers, budgets set through the real resolver, MCP reserve/request flows | Local harness (`scripts/local-harness.mjs`) — **not** Forge, **not** live Jira |
 | `npm run attacks` (59/59 blocked) | Ways to reach Done without the cost being accounted for, through `src/index.js`, with no local hook | Local; storage and Jira are stand-ins |
-| `npm test` (490/490) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
+| `npm test` (496/496) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
 
 | [`hook-session.json`](hook-session.json) | Real Claude Code (haiku, high effort) session on BURN-7, budget $0.0012: read a.txt+b.txt, next tool denied by the PreToolUse hook at $0.0014 spent, agent called request_increase (+$0.05, `inc-1`), human approved in the resolver, same session resumed and completed all 8 files | Local harness (production `src/` + hook + OTel + MCP; Jira edges faked) — **not** live Forge |
 | [`../screens/sample-dashboard-desktop.png`](../screens/sample-dashboard-desktop.png), [`../screens/sample-panel-over-desktop.png`](../screens/sample-panel-over-desktop.png), [`../screens/landing-desktop.png`](../screens/landing-desktop.png) (+ mobile/within) | Fresh sample-scenario screens, SAMPLE-labelled ($2.37 of $2.00, +$1.00 pending, cheapest unblock +$0.38) | Local harness / static landing, regenerated 2026-12-23 — **not** live Jira |
@@ -59,11 +59,11 @@ site. The live site is burnrate.atlassian.net; production runs v4.1.0 (fresh rei
 
 | Hook reservation rule on hand-fed payloads; `rovo:mcp` OAuth calls (v2.25.0) | [`PRODUCTION-MCP.md`](PRODUCTION-MCP.md) | Our own script and hand-fed payloads, not Claude Code. The OAuth reply does not name the environment |
 
-## Demo mirror (not live Jira)
+## Web app (not live Jira)
 
 | Artifact | What it is | What it does not prove |
 | --- | --- | --- |
-| [The demo mirror](https://burnrate-james32135s-projects.vercel.app/demo/) | The panel, the dashboard, the resolvers, the ledger, the validator, the ingest and the hook rule from this repo, running in the browser. The tickets, the one person and the agent are scripted; prices are sample data. `node scripts/mirror-check.mjs` plays it at four sizes and `test/mirror.test.js` checks its backend | Nothing about Forge, Jira, OAuth or real Claude Code cost |
+| [The web app](https://burnrate-plus.vercel.app/#/app) | The dashboard, the resolvers, the ledger, the validator, the ingest and the hook rule from this repo, running in the browser. The tickets, the one person and the agent are scripted; prices are sample data. `node scripts/web-check.mjs` plays it at five sizes and `test/mirror.test.js` checks its backend | Nothing about Forge, Jira, OAuth or real Claude Code cost |
 
 ## Pending live proof (not yet captured — do not cite as live)
 

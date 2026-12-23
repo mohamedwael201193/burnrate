@@ -4,7 +4,7 @@
 
 What stops an agent, what does not, and what the app stores.
 
-Production runs v4.1.0, deployed from this repository on 23 December 2026.
+Production runs v4.2.0, deployed from this repository on 23 December 2026.
 
 > [!IMPORTANT]
 > **No agent tool can approve budget.** The six MCP tools can read, reserve, release and *ask* — approval exists only as a human click in the Jira panel, checked against Jira permissions. Spend is agent-reported OpenTelemetry, secret-authenticated: once spend is on the ledger, Burnrate denies the next tool call while the hook is installed, refuses Done and keeps approval human-only. Reported cost can be false, so it is checked against what your gateway or provider signs that it billed. Without that receipt it stands as reported.

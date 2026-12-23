@@ -12,7 +12,7 @@
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/spline-mono.woff2" as="font" type="font/woff2" crossorigin>
-<style>
+<style id="site-css">
 /* Burnrate+ landing. One HTML file and assets/, works from file://. Display only.
    Identity: the Meter. Same tokens, keys, ticks and printer as static/shared/theme.css.
    Cab yellow = the money running and the one action to take. Ink = the device. Red = stopped.
@@ -22,9 +22,9 @@
 :root {
   --cab: #FFCB1F; --cab-hi: #FFDC63; --cab-lo: #B98A00;
   --ink: #14161B; --ink-2: #1E2128; --ink-3: #2B2F39;
-  --ground: #EFEFEA; --card: #FFFFFF; --line: #DBDBD2; --text: #14161B; --muted: #555860;
+  --ground: #F4F5F7; --card: #FFFFFF; --line: #DFE3E8; --text: #14161B; --muted: #555860;
   --stop: #C4201C; --stop-d: #FF6B5E; --go: #0A7340; --go-d: #45DB91; --hold-d: #82B8FF; --warn: #7F4B00;
-  --on-ink: #F4F4F0; --on-ink-2: #A9ADB8;
+  --on-ink: #F4F5F7; --on-ink-2: #A9ADB8;
   --sans: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
   --mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -55,11 +55,11 @@ a { color: inherit; }
 .wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding-inline: var(--gut); }
 .sec { padding-block: var(--pad); scroll-margin-top: calc(16px - var(--pad)); }   /* a section link lands on its heading, not on the space above it */
 .lead { max-width: 56ch; margin-top: 22px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.5; color: var(--muted); }
-.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 1.5px dashed currentColor; border-radius: 7px; font: 600 13px/1 var(--mono); white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 1.5px dashed currentColor; border-radius: 7px; font: 600 14px/1 var(--mono); white-space: nowrap; }
 
 /* ---------- keys: the same physical key as in the product. It has an edge and it goes down ---------- */
-.btn { --edge: #BDBDB2; --wipe: #F0F0EA; position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px;
-  border: 1px solid #CFCFC5; border-radius: 14px; background: #FFFFFF; color: var(--ink); font: 650 17px/1.2 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+.btn { --edge: #B8BFC9; --wipe: #EEF1F5; position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px;
+  border: 1px solid #C9D0D9; border-radius: 14px; background: #FFFFFF; color: var(--ink); font: 650 17px/1.2 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 5px 0 var(--edge); transition: transform .18s var(--ease), box-shadow .18s var(--ease); }
 .btn::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 13px; background: var(--wipe); clip-path: inset(100% 0 0 0 round 13px); transition: clip-path .42s var(--ease); }
 .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 7px 0 var(--edge), 0 18px 24px -14px rgb(20 22 27 / .5); }
@@ -194,7 +194,7 @@ a { color: inherit; }
 .pr-slot { position: absolute; left: 34px; right: 34px; bottom: 13px; height: 10px; border-radius: 5px; background: #050608; box-shadow: inset 0 3px 4px #000, 0 1px 0 rgb(255 255 255 / .16); }
 .pr-out { position: relative; z-index: 3; margin: -19px 0 0; padding: 0 60px 56px; overflow: hidden; }
 .pr-out::before { content: ""; position: absolute; z-index: 2; left: 60px; right: 60px; top: 0; height: 20px; background: linear-gradient(180deg, rgb(10 11 14 / .55), transparent); pointer-events: none; }
-.pr-paper { padding: 42px 28px 44px; background: repeating-linear-gradient(0deg, rgb(20 22 27 / .022) 0 1px, transparent 1px 3px), linear-gradient(180deg, #F0F0EB, #FFFFFF 80px); color: var(--ink); font: 500 15px/1.6 var(--mono);
+.pr-paper { padding: 42px 28px 44px; background: repeating-linear-gradient(0deg, rgb(20 22 27 / .022) 0 1px, transparent 1px 3px), linear-gradient(180deg, #F4F5F7, #FFFFFF 80px); color: var(--ink); font: 500 15px/1.6 var(--mono);
   --z: 11px; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z) + 1px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--z) * 2) var(--z) repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--z) + 1px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--z) * 2) var(--z) repeat-x; }
 .pr-drop { filter: drop-shadow(0 16px 18px rgb(84 60 0 / .32)) drop-shadow(0 1px 1px rgb(20 22 27 / .25)); }
 .pr[data-s="wait"] .pr-drop { transform: translateY(-101%); }
@@ -211,7 +211,7 @@ a { color: inherit; }
 @keyframes tear { 18% { transform: translate(3px, 8px) rotate(1.2deg); opacity: 1; } to { transform: translate(60px, 130px) rotate(11deg); opacity: 0; } }
 @keyframes blink { 50% { opacity: .3; } }
 .pr-h { font-size: 19px; font-weight: 700; text-align: center; } .pr-sub { color: var(--muted); text-align: center; }
-.pr-rule { margin: 18px 0; border-top: 2px dashed #A4A69F; }
+.pr-rule { margin: 18px 0; border-top: 2px dashed #A0A6B0; }
 .pr-paper dl { display: grid; gap: 7px; } .pr-paper dl > div, .pr-total { display: flex; justify-content: space-between; gap: 16px; }
 .pr-paper dt { color: var(--muted); } .pr-paper dd { font-weight: 600; text-align: right; }
 .pr-total { font-size: 22px; font-weight: 700; }
@@ -225,13 +225,13 @@ a { color: inherit; }
 .tour-h { max-width: 860px; margin-bottom: clamp(40px, 5vw, 72px); }
 .tour { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.55fr); gap: clamp(24px, 3vw, 44px); align-items: stretch; }
 .shot { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; min-width: 0; }
-.shot h3 { display: flex; align-items: center; min-height: 48px; font-size: 22px; }
+.shot h3 { display: flex; align-items: center; min-height: 52px; font-size: 22px; }
 .shot .device { box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 10px 0 #08090B, 0 40px 44px -30px rgb(20 22 27 / .7); }
 .shot .crop { overflow: hidden; border-radius: 11px; } .shot .crop img { border-radius: 0; }
 .shot.panel .crop { position: relative; height: 100%; min-height: 420px; background: #FFFFFF; } .shot.panel .crop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .shot-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.tabs { position: relative; display: grid; grid-template-columns: repeat(4, 104px); padding: 5px; border-radius: 14px; background: var(--ink); }
-.tabs button { position: relative; z-index: 1; min-height: 42px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: #C9CCD4; font: 650 15px/1 var(--sans); cursor: pointer; transition: color .15s; }
+.tabs { position: relative; display: grid; grid-template-columns: repeat(4, 124px); padding: 5px; border-radius: 14px; background: var(--ink); }
+.tabs button { position: relative; z-index: 1; min-height: 42px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: #C9CCD4; font: 650 15px/1.15 var(--sans); cursor: pointer; transition: color .15s; }
 .tabs button:hover { color: #FFFFFF; } .tabs button[aria-selected="true"] { color: var(--ink); }
 .tabs::before { content: ""; position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 4); border-radius: 10px; background: var(--cab); transform: translateX(calc(var(--t, 0) * 100%)); transition: transform .32s var(--ease); }
 .pane { display: grid; } .pane img { grid-area: 1 / 1; visibility: hidden; } .pane img.on { visibility: visible; }
@@ -243,8 +243,8 @@ a { color: inherit; }
 .on-ink .lead { color: #C9CCD4; }
 .on-ink .fine { margin-top: 24px; max-width: 52ch; color: var(--on-ink-2); font-size: 15px; }
 .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 26px; border-radius: 30px; background: #0B0C0F; box-shadow: inset 0 3px 14px #000, 0 0 0 1px #2C2F38; }
-.key { display: grid; align-content: space-between; gap: 18px; min-height: 142px; padding: 18px 20px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF, #ECECE6); color: var(--ink); box-shadow: inset 0 1px 0 #FFF, 0 8px 0 #A9A99E; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
-.key:hover { transform: translateY(6px); box-shadow: inset 0 2px 5px rgb(0 0 0 / .14), 0 2px 0 #A9A99E; }
+.key { display: grid; align-content: space-between; gap: 18px; min-height: 142px; padding: 18px 20px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF, #E9ECF1); color: var(--ink); box-shadow: inset 0 1px 0 #FFF, 0 8px 0 #A7AEB8; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.key:hover { transform: translateY(6px); box-shadow: inset 0 2px 5px rgb(0 0 0 / .14), 0 2px 0 #A7AEB8; }
 .key b { font: 650 clamp(15px, 1.35vw, 18px)/1.2 var(--mono); } .key span { font-size: 16px; line-height: 1.35; color: var(--muted); }
 .key.none { background: #050608; color: #D5D8DF; box-shadow: inset 0 8px 18px #000, inset 0 0 0 2px #2C2F38; transform: none; }
 .key.none b { color: var(--stop-d); } .key.none span { color: var(--on-ink-2); }
@@ -253,7 +253,7 @@ a { color: inherit; }
 .proof-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; margin-bottom: 64px; }
 .proof-h .lead { margin: 0; }
 .rows { border-top: 3px solid var(--ink); }
-.rows li { display: grid; grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid #CDCDC3; }
+.rows li { display: grid; grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid #CDD3DB; }
 .rows b { font-size: 19px; line-height: 1.35; } .rows p { color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
 .st { display: inline-flex; align-items: center; gap: 10px; font: 650 15px/1.4 var(--sans); white-space: nowrap; }
 .st::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--go); }
@@ -280,8 +280,11 @@ a { color: inherit; }
 .foot-b a { font-weight: 600; text-underline-offset: 4px; }
 
 /* ---------- scroll choreography. Content is never hidden: blocks only travel, so a still page is a complete page ---------- */
-.js .rv { transform: translateY(var(--d, 40px)); transition: transform .95s var(--ease) calc(var(--n, 0) * 70ms); }
-.js .rv.in { transform: none; }
+/* A block out of view waits on the side it will come back from (.up: above). Only the way in is animated. */
+.js .rv { transform: translateY(var(--d, 40px)); }
+.js .rv.up { --d: -40px; }
+.js .rv.in { transform: none; transition: transform .95s var(--ease) calc(var(--n, 0) * 70ms); }
+.beat.arm.up .reqs li:not(.in) { transform: translateY(-10px); }
 .js .key.rv { --d: -16px; }
 .js .key.rv.in { transition: transform .2s var(--ease), box-shadow .2s var(--ease); animation: seat .5s var(--ease) calc(var(--n, 0) * 90ms) backwards; }
 .js .key.rv.in:hover { transform: translateY(6px); }
@@ -306,7 +309,7 @@ a { color: inherit; }
   .beat { min-height: 0; gap: 36px; } .beat-n { margin-bottom: 20px; }
   .rows li { grid-template-columns: minmax(0, 1fr); padding: 20px 0; }
   .top nav a:not(.keep) { display: none; }
-  .pr { min-height: 0; }
+  .pr { min-height: 0; margin: 0; } .ask { max-width: 500px; }
 }
 @media (max-width: 599px) {
   body { font-size: 16px; }
@@ -316,18 +319,26 @@ a { color: inherit; }
   .device { padding: 8px 8px 10px; border-radius: 18px; } .device-top { padding: 4px 8px 10px; }
   .beat { padding: 26px 20px 28px; border-radius: 22px; }
   .lamp { padding: 13px 14px; gap: 2px 10px; } .lamp b { font-size: 17px; } .lamp span { font-size: 14px; }
-  .reqs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .reqs li { padding: 10px 2px; font-size: 13px; }
+  .reqs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .reqs li { padding: 10px 2px; font-size: 14px; }
   .ask { padding: 22px 20px; }
   .pr-out { padding-inline: 34px; } .pr-out::before { left: 34px; right: 34px; } .pr-paper { padding-inline: 18px; font-size: 14px; }
   .pad { gap: 14px; padding: 16px; border-radius: 24px; } .key { min-height: 132px; padding: 14px; } .key b { font-size: 14px; } .key span { font-size: 15px; }
   .tabs { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); } .tabs button { font-size: 14px; }
   .ticks > i { margin-right: 5px; } .band-l em { display: none; }
-  .code-h { align-items: center; padding-left: 18px; } .code pre { padding: 20px 18px 24px; font-size: 13px; }
+  .code-h { align-items: center; padding-left: 18px; } .code pre { padding: 20px 18px 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; transition-delay: 0s !important; }
   .js .rv { transform: none; }
   .beat { position: relative; top: 0; }
+}
+/* paper has no scroll: everything stands in its final place */
+@media print {
+  .js .rv { transform: none !important; }
+  .top, .beat { position: relative !important; top: 0 !important; }
+  .beat, .hero .device, .pr-drop, .pr-stamp { transform: none !important; animation: none !important; }
+  .pr-stamp { transform: rotate(-7deg) !important; visibility: visible !important; }
+  .mt i, .reqs li, .ticks > i, .js .rv { transition: none !important; }
 }
 /* ---------- the held request: one recorded run, drawn from docs/evidence/gate-session.json ---------- */
 .held { padding-top: 0; scroll-margin-top: 0; } .held .tag { height: auto; padding-block: 6px; line-height: 1.35; white-space: normal; }
@@ -345,8 +356,36 @@ a { color: inherit; }
 .chart .fine { margin-top: 18px; font-size: 15px; color: var(--on-ink-2); }
 @media (max-width: 760px) { .says { grid-template-columns: minmax(0, 1fr); } .bars li::after { inset-inline: .5px; border-radius: 2px 2px 0 0; } }
 </style>
+<style>html.is-app #site { display: none } :where(html.is-app, html.is-app body) { margin: 0; background: #14161B }</style>
+<script>
+/* One page, two screens: the landing at / and the app at #/app. The app (static/dashboard, built by scripts/pages.mjs into
+   dash/) is loaded the first time it is opened, and the landing's styles are switched off while it is on screen. */
+(function () {
+  var root = document.documentElement, title = document.title, loaded = false;
+  function show() {
+    var on = /^#\/app(\/|$)/.test(location.hash), was = root.classList.contains('is-app');
+    root.classList.toggle('is-app', on);
+    document.getElementById('site-css').media = on ? 'not all' : 'all';
+    var css = document.getElementById('app-css'), box = document.getElementById('app');
+    if (css) css.media = on ? 'all' : 'not all';
+    if (box) box.hidden = !on;
+    if (on && !loaded) {
+      loaded = true;
+      var link = document.createElement('link');
+      link.id = 'app-css'; link.rel = 'stylesheet'; link.href = 'dash/app.css';
+      link.onload = function () { import('./dash/app.js'); };
+      document.head.appendChild(link);
+    }
+    if (!on && was) { document.title = title; dispatchEvent(new Event('resize')); }
+  }
+  addEventListener('hashchange', show);
+  document.addEventListener('DOMContentLoaded', show);
+  show();
+})();
+</script>
 </head>
 <body>
+<div id="site">
 
 <header class="top" id="top">
   <div class="wrap">
@@ -359,7 +398,7 @@ a { color: inherit; }
       <a href="#receipt">Receipt</a>
       <a href="#jira">In Jira</a>
       <a href="#status">Proof</a>
-      <a class="keep" href="judges.html">Judge guide</a>
+      <a class="keep" href="#/app/proof/judges">Judge guide</a>
     </nav>
   </div>
   <i class="run" aria-hidden="true"></i>
@@ -373,7 +412,7 @@ a { color: inherit; }
       <h1 id="hero-title"><span>Put the agent</span> <span>on a meter.</span> <span>At the limit,</span> <span>it stops.</span></h1>
       <p class="lead">Burnrate+ gives a Jira issue an AI budget. Behind its gate, a Claude Code request the issue cannot pay for <a href="#held">is held</a> for a person to approve more, for five minutes by default. Over budget, the next tool call and Done are refused.</p>
       <div class="hero-cta">
-        <a class="btn ink" href="demo/">Play the demo<svg class="arr" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 4.500 16.500 10 11 15.500"/></svg></a>
+        <a class="btn ink" href="#/app">Play the demo<svg class="arr" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 4.500 16.500 10 11 15.500"/></svg></a>
         <a class="btn" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
       </div>
     </div>
@@ -394,7 +433,7 @@ a { color: inherit; }
 <section class="strip" aria-labelledby="judge-title">
   <div class="wrap">
     <h2 id="judge-title">Judging? The agent says $0.01. The provider billed $4.50.</h2>
-    <div><b>One click, no account</b><p><a href="demo/#demo">See Done refused</a>, count the missing $4.49, and watch the ticket close. Sample data, and the page stands in for Jira. Or <a href="demo/">play the whole story</a>.</p></div>
+    <div><b>One click, no account</b><p><a href="#/app/gates/run">See Done refused</a>, count the missing $4.49, and watch the ticket close. Sample data, and the page stands in for Jira. Or <a href="#/app">play the whole story</a>.</p></div>
     <div><b>One click, in Jira</b><p>Apps, Burnrate+, Run the demo. It makes a sample ticket and attaches the gate, and the refusal you read is Jira's own. One more click removes both. Needs a Jira admin.</p></div>
     <div><b>With your own Claude Code</b><p>In the Setup tab, copy one command into a project folder. Your agent's cost lands on the ticket, and once that passes the budget its next tool call is denied.</p></div>
   </div>
@@ -497,7 +536,7 @@ a { color: inherit; }
         <li><b>12:44:43, finished</b><span>All 14 files changed, 21 of 21 tests pass, $0.2611 left.</span></li>
       </ol>
       <details><summary>Every request as a table</summary><div class="tbl"><table class="num"><thead><tr><th>Request</th><th>Time, UTC</th><th>Cost</th><th>Spent</th><th>Limit</th></tr></thead><tbody><tr><td>1</td><td>12:42:34</td><td>$0.0071</td><td>$0.0071</td><td>$0.40</td></tr><tr><td>2</td><td>12:42:37</td><td>$0.0156</td><td>$0.0227</td><td>$0.40</td></tr><tr><td>3</td><td>12:42:41</td><td>$0.0205</td><td>$0.0432</td><td>$0.40</td></tr><tr><td>4</td><td>12:42:44</td><td>$0.0168</td><td>$0.0601</td><td>$0.40</td></tr><tr><td>5</td><td>12:42:50</td><td>$0.0260</td><td>$0.0861</td><td>$0.40</td></tr><tr><td>6</td><td>12:42:53</td><td>$0.0146</td><td>$0.1007</td><td>$0.40</td></tr><tr><td>7</td><td>12:42:57</td><td>$0.0186</td><td>$0.1193</td><td>$0.40</td></tr><tr><td>8</td><td>12:43:02</td><td>$0.0151</td><td>$0.1344</td><td>$0.40</td></tr><tr><td>9</td><td>12:43:06</td><td>$0.0185</td><td>$0.1529</td><td>$0.40</td></tr><tr><td>10</td><td>12:43:10</td><td>$0.0124</td><td>$0.1654</td><td>$0.40</td></tr><tr><td>11</td><td>12:43:14</td><td>$0.0187</td><td>$0.1841</td><td>$0.40</td></tr><tr><td>12</td><td>12:43:16</td><td>$0.0137</td><td>$0.1977</td><td>$0.40</td></tr><tr><td>13</td><td>12:43:20</td><td>$0.0194</td><td>$0.2171</td><td>$0.40</td></tr><tr><td>14</td><td>12:43:24</td><td>$0.0139</td><td>$0.2310</td><td>$0.40</td></tr><tr><td>15</td><td>12:43:28</td><td>$0.0192</td><td>$0.2503</td><td>$0.40</td></tr><tr><td>16</td><td>12:43:32</td><td>$0.0140</td><td>$0.2643</td><td>$0.40</td></tr><tr><td>17</td><td>12:43:36</td><td>$0.0223</td><td>$0.2866</td><td>$0.40</td></tr><tr><td>18</td><td>12:43:39</td><td>$0.0152</td><td>$0.3018</td><td>$0.40</td></tr><tr><td>19</td><td>12:43:43</td><td>$0.0210</td><td>$0.3228</td><td>$0.40</td></tr><tr><td>20</td><td>12:43:47</td><td>$0.0171</td><td>$0.3398</td><td>$0.40</td></tr><tr><td>21</td><td>12:43:49</td><td>$0.0171</td><td>$0.3569</td><td>$0.40</td></tr><tr><td>22</td><td>12:44:05</td><td>$0.0177</td><td>$0.3746</td><td>$0.80</td></tr><tr><td>23</td><td>12:44:08</td><td>$0.0129</td><td>$0.3875</td><td>$0.80</td></tr><tr><td>24</td><td>12:44:13</td><td>$0.0215</td><td>$0.4089</td><td>$0.80</td></tr><tr><td>25</td><td>12:44:17</td><td>$0.0225</td><td>$0.4314</td><td>$0.80</td></tr><tr><td>26</td><td>12:44:24</td><td>$0.0278</td><td>$0.4592</td><td>$0.80</td></tr><tr><td>27</td><td>12:44:28</td><td>$0.0248</td><td>$0.4840</td><td>$0.80</td></tr><tr><td>28</td><td>12:44:34</td><td>$0.0292</td><td>$0.5132</td><td>$0.80</td></tr><tr><td>29</td><td>12:44:43</td><td>$0.0257</td><td>$0.5389</td><td>$0.80</td></tr></tbody></table></div></details>
-      <p class="fine">Seven runs of this work on $0.20 to $0.40, none over. With the hook alone, four of five went over. <a href="proof.html#gate-session">All runs, and what can still pass the gate</a></p>
+      <p class="fine">Seven runs of this work on $0.20 to $0.40, none over. With the hook alone, four of five went over. <a href="#/app/proof/gate-session">All runs, and what can still pass the gate</a></p>
     </figure>
   </div>
 </section>
@@ -563,17 +602,17 @@ a { color: inherit; }
         <div class="shot-h">
           <h3>Dashboard</h3>
           <div class="tabs" role="tablist" aria-label="Dashboard screens" id="tabs">
-            <button type="button" role="tab" id="t0" aria-controls="pane" aria-selected="true">Overview</button>
+            <button type="button" role="tab" id="t0" aria-controls="pane" aria-selected="true">Home</button>
             <button type="button" role="tab" id="t1" aria-controls="pane" aria-selected="false" tabindex="-1">Issues</button>
-            <button type="button" role="tab" id="t2" aria-controls="pane" aria-selected="false" tabindex="-1">Activity</button>
-            <button type="button" role="tab" id="t3" aria-controls="pane" aria-selected="false" tabindex="-1">Setup</button>
+            <button type="button" role="tab" id="t2" aria-controls="pane" aria-selected="false" tabindex="-1">Gates &amp; Demo</button>
+            <button type="button" role="tab" id="t3" aria-controls="pane" aria-selected="false" tabindex="-1">Proof</button>
           </div>
         </div>
         <div class="device"><div class="crop pane" id="pane" role="tabpanel" aria-labelledby="t0">
-          <img class="on" src="assets/dashboard.webp" width="2080" height="1640" decoding="async" alt="Overview tab: the meter for BURN-1 past its limit, next to the decision.">
-          <img src="assets/tab-issues.webp" width="2080" height="1640" decoding="async" alt="Issues tab: every ticket with its own meter, and the detail of the selected one.">
-          <img src="assets/tab-activity.webp" width="2080" height="1640" decoding="async" alt="Activity tab: every reservation, cost, stop and approval in order.">
-          <img src="assets/tab-setup.webp" width="2080" height="1640" decoding="async" alt="Setup tab: the numbered steps that connect Claude Code.">
+          <img class="on" src="assets/tab-home.webp" width="2560" height="1600" decoding="async" alt="Home view: the road a ticket takes from budget to Done, with its five steps and four figures.">
+          <img src="assets/tab-issues.webp" width="2560" height="1600" decoding="async" alt="Issues view: every ticket with its own meter.">
+          <img src="assets/tab-gates.webp" width="2560" height="1600" decoding="async" alt="Gates &amp; Demo view: the guided demo, the gates to try and the reconciliation.">
+          <img src="assets/tab-proof.webp" width="2560" height="1600" decoding="async" alt="Proof &amp; Judges view: the recorded evidence and the judge checklist.">
         </div></div>
       </div>
     </div>
@@ -619,7 +658,7 @@ a { color: inherit; }
       <li><span class="st wait">Pending</span><b>Bills read from a real provider account</b><p>The job reads LiteLLM, Anthropic and OpenAI cost. It is tested on the shapes in their documentation, not yet on a real account.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and make an agent secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 490 of 490 pass.</p>
+    <p class="more">Captures and dates: <a href="#/app/proof">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="#/app/proof/billing-session">five budgets with the hook alone</a>, and <a href="#/app/proof/gate-session">the same work through the gate</a>. Backend tests: 496 of 496 pass.</p>
   </div>
 </section>
 
@@ -637,7 +676,7 @@ a { color: inherit; }
     </div>
     <div class="code rv" style="--n:2">
       <div class="code-h"><span id="copy-say" aria-live="polite">Replace each placeholder in angle brackets</span><button type="button" class="btn small" id="copy">Copy</button></div>
-      <pre id="snippet">curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs
+      <pre id="snippet">curl -fsSLO https://burnrate-plus.vercel.app/burnrate-setup.mjs
 node burnrate-setup.mjs --issue PROJ-123 \
   --mcp "&lt;mcp webtrigger URL&gt;" \
   --ingest "&lt;ingest webtrigger URL&gt;" \
@@ -654,11 +693,11 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
     <h2 class="rv"><span>The meter runs.</span> <span>A person decides.</span></h2>
     <div class="hero-cta rv">
       <a class="btn cab" href="https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c?signature=AYABeOD1E%2F2uiBDvTxNSuL%2BvuSAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAANIlyGPcdC%2FVa9Jf1Ysn5CX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJuDh4dnN9hWDqhjX9q6hKoFPTcLU1HmRNo7St7grthJLe%2FXXgZr1BO9ZQffp2pDVVNiJ%2BaBS1PCPhjbIOOgQbMgnc%3D&product=jira">Install in Jira</a>
-      <a class="btn" href="judges.html">Judge guide</a>
+      <a class="btn" href="#/app/proof/judges">Judge guide</a>
     </div>
   </div>
   <div class="foot-t" aria-hidden="true"></div>
-  <div class="wrap foot-b"><span>Burnrate+, Codegeist 2026. MIT license. <a href="privacy.html">Privacy</a>, <a href="support.html">support</a>, <a href="proof.html">proof</a></span><span>Fonts: Archivo and Spline Sans Mono, <a href="assets/OFL.txt">OFL</a></span></div>
+  <div class="wrap foot-b"><span>Burnrate+, Codegeist 2026. MIT license. <a href="privacy.html">Privacy</a>, <a href="support.html">support</a>, <a href="#/app/proof">proof</a></span><span>Fonts: Archivo and Spline Sans Mono, <a href="assets/OFL.txt">OFL</a></span></div>
 </footer>
 
 <script>
@@ -686,7 +725,7 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
   }
   buildTicks(!still);
   var tw = innerWidth;
-  addEventListener('resize', function () { if (innerWidth !== tw) { tw = innerWidth; buildTicks(false); } });
+  addEventListener('resize', function () { if (innerWidth !== tw || (ticks.children.length < 2 && ticks.clientWidth)) { tw = innerWidth; buildTicks(false); } });
   if (!still && matchMedia('(hover: hover)').matches) {
     ticks.addEventListener('pointermove', function (e) {
       var bars = ticks.children, n = bars.length - 1, c = e.clientX / ticks.clientWidth * n;
@@ -696,10 +735,11 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
   }
 
   /* ---------- everything tied to scroll position, in one frame ---------- */
-  var top = $('top'), hero = document.querySelector('.hero'), device = $('device'), beats = all('.beat'), queued = false;
+  var top = $('top'), hero = document.querySelector('.hero'), device = $('device'), beats = all('.beat'), queued = false, lastY = scrollY, upward = false;
   function frame() {
     queued = false;
     var y = scrollY, max = root.scrollHeight - innerHeight;
+    if (y !== lastY) { upward = y < lastY; lastY = y; }
     top.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
     top.classList.toggle('ink-bar', y > hero.offsetHeight - top.offsetHeight);
     if (still) return;
@@ -709,40 +749,55 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
     beats.forEach(function (b, i) {
       var c = i < beats.length - 1 && innerWidth >= 1000 ? clamp(1 - (tops[i + 1] - tops[i] - 14) / b.offsetHeight) : 0;
       b.style.transform = c > .01 ? 'scale(' + (1 - c * .035).toFixed(4) + ')' : '';
+      var was = b.covered; b.covered = c > .55;
+      if (was && !b.covered && b.due) runBeat(b);   // scrolling back up uncovers it: it runs where it can be seen
     });
   }
   addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
   addEventListener('resize', frame);
   frame();
 
-  /* ---------- blocks travel into place ---------- */
+  /* ---------- blocks travel into place, down the page and back up ---------- */
+  // Two observers for each: it plays when it is well inside, and goes back to its start only once it is fully out of view.
+  function both(els, enter, opts, leave) {
+    var i = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && e.intersectionRatio >= (opts.threshold || 0) - .01) enter(e.target); }); }, opts);
+    var o = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) leave(e.target, e.boundingClientRect.top < 0); }); });
+    els.forEach(function (e) { i.observe(e); o.observe(e); });
+  }
   var rv = all('.rv');
   if (still) rv.forEach(function (e) { e.classList.add('in'); });
-  else {
-    var rio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
-    rv.forEach(function (e) { rio.observe(e); });
-  }
+  else both(rv, function (e) {
+    if (e.classList.contains('in')) return;
+    // a jump can skip a block past the view unseen, so the side is settled on the way in
+    if (e.classList.contains('up') !== upward) { e.classList.toggle('up', upward); void e.offsetWidth; }
+    e.classList.add('in');
+  }, { rootMargin: '0px 0px -8% 0px' }, function (e, above) { e.classList.remove('in'); e.classList.toggle('up', above); });
 
   /* ---------- the deck: each card runs the meter from the last reading to its own ---------- */
   var money = function (v) { return '$' + v.toFixed(2); };
   var at = function (v) { return (v / 2 / 1.3 * 100).toFixed(2) + '%'; };
   function fill(b, v) { b.querySelector('.mt').style.setProperty('--at', at(v)); }
-  function armBeat(b) { b.classList.add('arm'); fill(b, +b.dataset.from); if (b.dataset.steps) b.querySelector('[data-money]').textContent = money(+b.dataset.from); }
+  function armBeat(b) {
+    clearTimeout(b.timer); b.due = b.running = false; b.classList.add('arm'); all('.reqs li', b).forEach(function (l) { l.classList.remove('in'); });
+    fill(b, +b.dataset.from); if (b.dataset.steps) b.querySelector('[data-money]').textContent = money(+b.dataset.from);
+  }
   // The figure steps through the running totals of the requests shown, never through amounts in between.
   function runBeat(b) {
     var steps = (b.dataset.steps || '').split(',').filter(Boolean).map(Number), li = all('.reqs li', b), i = 0;
+    b.due = false;
     if (!steps.length) { b.classList.remove('arm'); fill(b, +b.dataset.to); return; }
+    b.running = true;
     (function next() {
-      if (i >= steps.length) { b.classList.remove('arm'); return; }
+      if (i >= steps.length) { b.running = false; b.classList.remove('arm'); return; }
       li[i].classList.add('in'); fill(b, steps[i]); b.querySelector('[data-money]').textContent = money(steps[i]);
-      i += 1; setTimeout(next, 340);
+      i += 1; b.timer = setTimeout(next, 340);
     })();
   }
-  if (!still) {
-    // Final readings are in the markup. A card is rewound only when it is about to scroll in, and only after the reader has moved.
-    var near = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && scrollY > 0) { near.unobserve(e.target); armBeat(e.target); run.observe(e.target); } }); }, { rootMargin: '0px 0px 30% 0px' });
-    var run = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { run.unobserve(e.target); runBeat(e.target); } }); }, { threshold: innerWidth < 1000 ? .45 : .6 });
-    addEventListener('scroll', function once() { removeEventListener('scroll', once); beats.forEach(function (b) { near.observe(b); }); pnear.observe(pr); }, { passive: true });
+  // The final reading of a card, as the markup has it.
+  function settle(b) {
+    var last = b.querySelector('[data-money]');
+    clearTimeout(b.timer); b.due = b.running = false; b.classList.remove('arm'); all('.reqs li', b).forEach(function (l) { l.classList.remove('in'); });
+    fill(b, +b.dataset.to); if (b.dataset.steps) last.textContent = money(+b.dataset.to);
   }
 
   /* ---------- the dial. test/first-screen.test.js holds dialRules to the product's own rules ---------- */
@@ -775,18 +830,37 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
   }
   function print() { clearTimeout(timer); if (reduce) { state('done'); return; } state('wait'); void pr.offsetWidth; state('feed'); timer = setTimeout(function () { state('done'); }, 2600); }
   state('done');
-  ok.addEventListener('click', print);
-  again.addEventListener('click', print);
-  tear.addEventListener('click', function () { if (reduce) { state('wait'); ok.focus(); return; } state('tear'); timer = setTimeout(function () { state('wait'); ok.focus({ preventScroll: true }); }, 540); });
+  // The scroll plays the approval once a visit: the key goes down, then the paper comes out. A person who has pressed
+  // a key here is left alone until the whole section has been out of view.
+  var touched = false, armed = false, auto = 0;
+  function calm() { clearTimeout(auto); clearTimeout(timer); ok.classList.remove('down'); armed = false; }
+  function mine() { touched = true; clearTimeout(auto); ok.classList.remove('down'); }
+  ok.addEventListener('click', function () { mine(); print(); });
+  again.addEventListener('click', function () { mine(); print(); });
+  tear.addEventListener('click', function () { mine(); if (reduce) { state('wait'); ok.focus(); return; } state('tear'); timer = setTimeout(function () { state('wait'); ok.focus({ preventScroll: true }); }, 540); });
+  function rewind() { calm(); touched = false; state('wait'); armed = true; }
+  function play() {
+    if (!armed || touched || pr.dataset.s !== 'wait') return;
+    armed = false;
+    auto = setTimeout(function () { ok.classList.add('down'); auto = setTimeout(function () { ok.classList.remove('down'); print(); }, 190); }, 420);
+  }
+
+  /* ---------- play again on every visit ---------- */
   if (!still) {
-    var pnear = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { pnear.disconnect(); state('wait'); prun.observe(pr); } }, { rootMargin: '0px 0px 20% 0px' });
-    // The scroll plays the approval once: the key goes down, then the paper comes out.
-    var prun = new IntersectionObserver(function (es) {
-      if (!es.some(function (e) { return e.isIntersecting; })) return;
-      prun.disconnect();
-      if (pr.dataset.s !== 'wait') return;
-      setTimeout(function () { if (pr.dataset.s !== 'wait') return; ok.classList.add('down'); setTimeout(function () { ok.classList.remove('down'); if (pr.dataset.s === 'wait') print(); }, 190); }, 420);
-    }, { rootMargin: '0px 0px -42% 0px' });
+    // Final readings are in the markup. Nothing is rewound before the reader has moved.
+    addEventListener('scroll', function once() {
+      removeEventListener('scroll', once);
+      both(beats, function (b) {
+        b.classList.toggle('up', upward);
+        if (!b.classList.contains('arm') || b.running) return;
+        if (b.covered) b.due = true; else runBeat(b);
+      }, { threshold: innerWidth < 1000 ? .45 : .6 }, armBeat);
+      var first = true;
+      new IntersectionObserver(function (es) { var out = !es[es.length - 1].isIntersecting; if (out || first) rewind(); first = false; }).observe($('receipt'));
+      new IntersectionObserver(function (es) { if (es[es.length - 1].intersectionRatio >= .49) play(); }, { threshold: .5 }).observe(pr);
+    }, { passive: true });
+    // a printed page shows every final reading
+    addEventListener('beforeprint', function () { rv.forEach(function (e) { e.classList.add('in'); }); beats.forEach(settle); calm(); state('done'); });
   }
 
   /* ---------- dashboard tabs: every screen is already decoded, so a tab is instant ---------- */
@@ -813,6 +887,8 @@ source .claude/burnrate.env &amp;&amp; node hooks/burnrate-gate.mjs claude</pre>
   });
 })();
 </script>
+</div>
+<div id="app" hidden></div>
 <script>
 // A link to a section picks its target before the fonts have settled the page above it. Aim once more when they have, unless the visitor has moved.
 (() => {

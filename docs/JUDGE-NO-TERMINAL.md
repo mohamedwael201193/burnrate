@@ -2,7 +2,7 @@
 
 Everything here is done in the browser, on a Jira site with Burnrate+ installed. No secret, no command line.
 
-**Which version you have.** The install link gives production v4.1.0, which is what this page describes.
+**Which version you have.** The install link gives production v4.2.0, which is what this page describes.
 
 **The shortest way.** Jira's top bar, **Apps**, **Burnrate+**, then **Run the demo**: three clicks. The app makes a SAMPLE ticket, attaches the Done gate and asks Jira to close it. You read Jira's own refusal: the agent reported $0.01, the provider billed $4.50. Press **Count the $4.49 and move it again**, and Jira lets it through. **Remove the demo** deletes the ticket and takes the gate off. It needs a Jira admin, because it changes a workflow. We ran these steps on live Jira by script; nobody has clicked them there yet ([capture](evidence/PROVIDER-LIVE.md)).
 

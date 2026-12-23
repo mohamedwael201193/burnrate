@@ -3,6 +3,7 @@ import { router } from '@forge/bridge';
 import { needsPerson } from '../../../src/budget.js';
 import { gateText, usedPct } from '../../shared/lib.jsx';
 import { pendingRequests } from './Queue.jsx';
+import { href } from './router.js';
 
 // Small helpers shared by the dashboard views. All of them only read what getDashboard returned.
 
@@ -24,8 +25,9 @@ export const openIssue = (key) => (e) => {
   try { router.open(`/browse/${key}`); } catch { /* dev */ }
 };
 
+// An issue named in a view opens its drawer here. The drawer has the way on to Jira.
 export function KeyLink({ k }) {
-  return <a className="key" href={`/browse/${k}`} onClick={openIssue(k)}>{k}</a>;
+  return <a className="key" href={href('issues', k)}>{k}</a>;
 }
 
 // Requests still waiting for a person, per issue. The queue rows come from the
@@ -67,9 +69,4 @@ export function headline(rows, focal, asks) {
   if (focal.verdict === 'at-risk') return [`${k} is close to its limit`, 'Open reservations would take it past budget.'];
   const unconfirmed = rows.find(needsPerson);
   return ['Every ticket is under its limit', unconfirmed ? `${unconfirmed.issueKey} needs a person to confirm what the agent spent.` : 'No issue is waiting for a person.'];
-}
-
-// The latest things that were not spend, without the request still waiting in the dock.
-export function decisions(events, pendingIds, n = 5) {
-  return events.filter((e) => e.kind !== 'spend' && !(e.kind === 'increase-request' && pendingIds.has(e.id))).slice(0, n);
 }

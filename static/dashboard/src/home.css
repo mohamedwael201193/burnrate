@@ -1,0 +1,97 @@
+/* Home: the road, what just happened, five steps, four numbers. All of it on the first screen. */
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.home .head h1 { animation: up .36s var(--ease) both; }
+.next { min-width: 210px; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); gap: 16px; }
+
+/* ---------- five steps ---------- */
+.five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.five li { position: relative; min-width: 0; } .five li + li { border-left: 1px solid var(--line); }
+.five button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 12px; align-items: center; align-content: center; width: 100%; height: 100%; padding: 16px 16px 18px; border: 0; border-radius: 19px; background: none; color: inherit; text-align: left; cursor: pointer; transition: background .16s; }
+.five button:disabled { cursor: default; } .five button:hover:not(:disabled) { background: var(--well); }
+.five i { grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--well); box-shadow: inset 0 0 0 1.5px var(--line-strong); font: 700 16px/1 var(--mono); transition: background .25s, color .25s, box-shadow .25s; }
+.five b { font-size: 15px; line-height: 1.25; } .five span { color: var(--muted); font-size: 15px; }
+.five .done i { background: var(--go); color: var(--card); box-shadow: none; } .five .done.bad i { background: var(--stop); }
+.five .now i { background: var(--cab); color: var(--ink); box-shadow: 0 3px 0 var(--cab-lo); }
+.five .now::before { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; background: var(--cab); }
+
+/* ---------- the proof ---------- */
+.answer { position: relative; min-width: 0; padding: 20px 24px 22px; border-radius: 20px; animation: up .42s var(--ease) both; }
+.answer-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 14px; font: 650 16px/1.3 var(--sans); }
+.answer-h span { margin-left: auto; font-weight: 500; font-size: 14px; }
+.tty { background: var(--ink); color: #F4F4F0; color-scheme: dark; font: 500 14.5px/1.55 var(--mono); }
+
+.tty .answer-h span, .tty .say { color: #B9BDC7; }
+.tty .call + *, .tty .say + * { margin-top: 12px; }
+.tty .call-h { overflow-wrap: anywhere; } .tty .call-h b { color: var(--cab); }
+.tty .res { margin-top: 4px; overflow-wrap: anywhere; } .denied .res { color: #FF8A7F; } .ran .res { color: #45DB91; }
+.jira-no { background: var(--card); box-shadow: inset 0 0 0 2px var(--stop); font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.jira-no .answer-h { color: var(--stop); font: 650 18px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.stamp { display: inline-block; border: 4px solid currentColor; border-radius: 9px; padding: 5px 14px 4px; font: 800 25px/1.1 var(--sans); font-stretch: 114%; transform: rotate(-6deg); animation: a-stamp .26s var(--ease) .28s both; }
+.stamp.no { margin-top: 14px; color: var(--stop); } .stamp.yes { color: #0A7340; }
+.printer { display: grid; align-items: end; justify-items: center; padding: 0; background: var(--cab); overflow: hidden; }
+.slot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 12px; border-radius: 8px 8px 0 0; background: #08090B; }
+.paper-out { overflow: hidden; width: min(100%, 390px); padding: 18px 22px 0; }
+.paper { position: relative; padding: 24px 24px 22px; background: #FFFFFF; font: 500 15px/1.5 var(--mono); animation: a-feed 1.25s linear both; -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 14px 100%; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 14px 100%; }
+.paper-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; font-weight: 700; font-size: 18px; } .paper-h span { color: #7F4B00; font-weight: 600; font-size: 15px; }
+.paper dl > div { display: flex; justify-content: space-between; gap: 16px; } .paper dt { color: #555860; } .paper dd { font-weight: 600; }
+.paper .sum { margin-top: 10px; padding-top: 10px; border-top: 2px dashed #B9BBB4; font-size: 21px; } .paper .sum dt { color: inherit; font-weight: 700; }
+/* The stamp has its own row, so it can never sit on a figure, and it lands only after the paper has stopped. */
+.paper-f { display: flex; justify-content: flex-end; padding: 18px 2px 4px; }
+.paper .stamp { animation-delay: 1.3s; }
+
+.jira-no .answer-h { flex-wrap: nowrap; } .jira-no .answer-h svg { flex: none; }
+
+/* ---------- the road ----------
+   --spent, --limit-at and --gate are 0 to 1 along the money scale. Everything moves by transform in container units. */
+.road { --from: 25cqw; --span: 60cqw; container-type: inline-size; position: relative; display: grid; grid-template-rows: auto 1fr; min-height: clamp(280px, 38vh, 400px); border-radius: 20px; overflow: clip; background: linear-gradient(180deg, #262A33, var(--ink) 90px); color: #F4F4F0; }
+.road-read { position: relative; z-index: 3; display: flex; align-items: flex-end; gap: 20px; width: fit-content; padding: 24px 28px 0; pointer-events: none; }
+.road-usd { font-size: clamp(54px, 11cqw, 108px); font-weight: 750; font-stretch: 116%; line-height: .86; letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: var(--cab); transition: color .25s; }
+.road.red .road-usd { color: #FF6B5E; }
+.road-of { padding-bottom: 2px; color: #B9BDC7; font-size: 17px; line-height: 1.4; white-space: nowrap; } .road-of b { color: #FFFFFF; }
+.lane { position: relative; min-height: 138px; }
+.tk { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; --x: calc(var(--from) + var(--spent) * var(--span)); --l: calc(var(--from) + var(--limit-at) * var(--span)); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, #0000 6px 12px); mask: repeating-linear-gradient(90deg, #000 0 6px, #0000 6px 12px); }
+.tk-off { background: #3A3F4B; }
+.tk-on, .tk-past { overflow: hidden; }
+.tk-on::before, .tk-past::before { content: ""; position: absolute; inset: 0; background: var(--cab); transform: translateX(calc(var(--x) - 100cqw)); transition: transform 1.3s cubic-bezier(.32, .72, 0, 1); }
+.tk-past { clip-path: inset(0 0 0 var(--l)); transition: clip-path .7s cubic-bezier(.32, .72, 0, 1); } .tk-past::before { background: #FF6B5E; }
+.limit, .gate, .cab-at { position: absolute; left: 0; bottom: 0; transition: transform .7s cubic-bezier(.32, .72, 0, 1); }
+.limit { width: 6px; height: 52px; margin-left: -3px; border-radius: 3px 3px 0 0; background: #FFFFFF; transform: translateX(calc(var(--from) + var(--limit-at) * var(--span))); }
+.limit b { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; height: 34px; padding: 0 12px; background: #FFFFFF; color: var(--ink); white-space: nowrap; font: 700 15px/1 var(--mono); }
+.gate { z-index: 2; top: -200px; width: 20px; transform: translateX(calc(var(--from) + var(--gate) * var(--span) + 12px)); }
+.gate-bar { position: absolute; inset: 0; border-radius: 0 0 6px 6px; background: repeating-linear-gradient(135deg, #FFFFFF 0 15px, #E5372C 15px 30px); transform: translateY(calc(-100% + 128px)); transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
+.shut .gate-bar { transform: none; transition: transform .26s cubic-bezier(.5, 0, 1, .7); }
+.gate b { position: absolute; left: 32px; bottom: 58px; padding: 7px 11px; border-radius: 7px; background: #0A7340; color: #FFFFFF; font: 650 16px/1 var(--sans); }
+.shut .gate b { background: #C4201C; }
+.cab-at { z-index: 1; transform: translateX(calc(var(--from) + var(--spent) * var(--span) - 100%)); transition-duration: 1.3s; }
+.cab-hit { display: block; }
+/* Near the start of the scale the big number is overhead, so the gate hangs lower and the terminal alone names the call. */
+.early .gate { top: 0; clip-path: inset(0 -160px 0 0); }
+.early .gate-bar { transform: translateY(calc(-100% + 34px)); } .early.shut .gate-bar { transform: none; }
+.zero .tk-on { visibility: hidden; }
+.low .call-tag { display: none; }
+.cab { display: block; width: clamp(124px, 22cqw, 190px); margin-bottom: 26px; overflow: visible; }
+.wheel { transform: rotate(calc(var(--spent) * 2600deg)); transition: transform 1.3s cubic-bezier(.32, .72, 0, 1); }
+.call-tag { position: absolute; right: 6px; bottom: calc(100% + 12px); padding: 9px 13px; border-radius: 10px 10px 2px 10px; background: #FFFFFF; color: var(--ink); font: 500 15px/1.2 var(--mono); white-space: nowrap; }
+.call-tag code { font: inherit; font-weight: 700; }
+.call-tag em { margin-left: 10px; padding: 3px 8px; border-radius: 5px; background: #C4201C; color: #FFFFFF; font: 700 14px/1 var(--sans); }
+.cab-hit[data-hit="1"] { animation: bump .62s linear; }
+.gate[data-hit="1"] .gate-bar { animation: rattle .5s linear .17s; }
+
+@keyframes up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes a-stamp { from { opacity: 0; transform: rotate(-10deg) scale(1.14); } }
+@keyframes a-feed { 0% { transform: translateY(100%); } 14%, 20% { transform: translateY(82%); } 38%, 44% { transform: translateY(54%); } 62%, 68% { transform: translateY(26%); } 88%, 92% { transform: translateY(6%); } 100% { transform: none; } }
+@keyframes bump { 0% { transform: translateX(-46px); } 27% { transform: translateX(9px) rotate(1.6deg); } 46% { transform: translateX(-16px) rotate(-1deg); } 70% { transform: translateX(3px); } 100% { transform: none; } }
+@keyframes rattle { 0%, 100% { translate: 0; } 20% { translate: 9px; } 45% { translate: -5px; } 70% { translate: 3px; } }
+
+@container (max-width: 760px) { .call-tag span { display: none; } }
+@media (max-width: 1199px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) {
+  .five { grid-template-columns: minmax(0, 1fr); } .five li + li { border-left: 0; border-top: 1px solid var(--line); }
+  .five button { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 11px 16px; } .five i { grid-row: auto; } .five .now::before { left: 0; right: auto; top: 10px; bottom: 10px; width: 4px; height: auto; border-radius: 0 4px 4px 0; }
+}
+@media (max-width: 699px) {
+  .road { --from: 42cqw; --span: 47cqw; min-height: 224px; } .road-read { gap: 14px; padding: 18px 18px 0; } .road-usd { font-size: 54px; } .road-of { font-size: 15px; }
+  .cab { width: 116px; } .limit b { padding: 0 8px; font-size: 14px; } .gate { top: 0; width: 15px; clip-path: inset(0); } .gate b { display: none; } .gate-bar { transform: translateY(calc(-100% + 34px)); }
+  .call-tag { padding: 7px 9px; font-size: 14px; }
+}

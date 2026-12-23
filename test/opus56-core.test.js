@@ -230,7 +230,7 @@ test('Setup includes hook install steps and secret/sample controls (UI source)',
   assert.match(lib, /hooks\/burnrate-hook\.mjs/);
   assert.match(lib, /BURNRATE_FAIL_CLOSED/);
   assert.match(lib, /_development/);
-  const app = fs.readFileSync(new URL('../static/dashboard/src/App.jsx', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../static/dashboard/src/Setup.jsx', import.meta.url), 'utf8');
   for (const name of ['rotateInstallSecret', 'revealInstallSecret', 'removeInstallSecret']) assert.ok(app.includes(`run('${name}')`), name);
   assert.match(app, /SampleControls/);
   const sample = fs.readFileSync(new URL('../static/dashboard/src/Sample.jsx', import.meta.url), 'utf8');

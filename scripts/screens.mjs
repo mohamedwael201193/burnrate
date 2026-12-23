@@ -3,22 +3,22 @@
 //  - 24 harness shots: starts scripts/local-harness.mjs on 127.0.0.1:4748 against a fresh temp data dir seeded
 //    from docs/evidence/local-recording.json (real recorded numbers, nothing invented). Dashboard tabs and
 //    issue panels at desktop, mobile, dark and in-between sizes. Each asserts the harness banner text.
-//  - 2 landing shots: static/landing/index.html opened from file:// (no harness). Desktop 1280x800 and mobile
+//  - 2 landing shots: static/landing served as static files (no harness). Desktop 1280x800 and mobile
 //    390x844 at dpr 2. Scrolled to the bottom and back first so scroll reveals run. Each asserts the text
 //    "Sample scenario" instead of the banner.
-// Every shot: no horizontal overflow, no console or page errors, no visible text under 12px, settle 2000ms before the
+// Every shot: no horizontal overflow, no console or page errors, no visible text under 13px, settle 2000ms before the
 // capture (meters and the receipt settle by then). The Approve flow runs last, after the harness shots, and mutates only the temp store.
 // The repo's .build/local is never touched.
 //
-// Usage: node scripts/screens.mjs            (env PW_DIR: playwright-core install dir, default /var/tmp/pw)
+// Usage: node scripts/screens.mjs            (env PW_DIR, CHROME: see browser.mjs)
 // Output: docs/screens/local-recording-<name>-<desktop|mobile>.png (harness)
 //         docs/screens/landing-<desktop|mobile>.png (landing)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { emptyLedger } from '../src/budget.js';
+import { launch, serve } from './browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4748;
@@ -27,15 +27,10 @@ const BANNER = 'Local harness: production code, Jira edges faked, SAMPLE data ba
 const OUT = path.join(ROOT, 'docs', 'screens');
 const EVIDENCE = path.join(ROOT, 'docs', 'evidence', 'local-recording.json');
 const HARNESS = path.join(ROOT, 'scripts', 'local-harness.mjs');
-const LANDING = path.join(ROOT, 'static', 'landing', 'index.html');
 const LANDING_TEXT = 'Sample scenario';
-const MIN_FONT_PX = 12;
+const MIN_FONT_PX = 13;
 const SETTLE_MS = 2000;
 
-const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = `${PW_DIR}/browsers`;
-const require = createRequire(path.join(PW_DIR, 'noop.js'));
-const { chromium } = require('playwright-core');
 
 const VIEWS = {
   desktop: { size: { width: 1280, height: 800 }, panel: { width: 420, height: 800 }, deviceScaleFactor: 1, isMobile: false },
@@ -93,7 +88,7 @@ let shotCount = 0;
 
 // Options:
 //   route   harness path appended to BASE (default for harness shots)
-//   url     full URL to open instead of BASE + route (landing: file:// URL)
+//   url     full URL to open instead of BASE + route (the landing page)
 //   file    output file name inside docs/screens (default local-recording-<name>-<view>.png)
 //   expect  text that must be on the page (default: the harness BANNER)
 //   scrollReveal  scroll to the bottom and back to the top before the settle wait, so scroll reveals run
@@ -174,39 +169,42 @@ async function main() {
   try {
     seed(dir);
     await waitForHarness(child, logs);
-    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
+    browser = await launch();
 
-    const dash = (tab) => async (page) => { await page.getByRole('tab', { name: tab, exact: true }).click(); };
+    const DASH = { home: '', issues: '/issues', activity: '/activity', setup: '/setup' }; // the harness has no Jira to run the guided demo in
+    const dash = (tab) => `/dashboard/#/app${DASH[tab]}`;
     await Promise.all(Object.keys(VIEWS).map(async (view) => {
-      await shoot(browser, { name: 'dashboard-overview', view, route: '/dashboard/', action: dash('Overview') });
-      await shoot(browser, { name: 'dashboard-issues', view, route: '/dashboard/', action: dash('Issues') });
-      await shoot(browser, { name: 'dashboard-activity', view, route: '/dashboard/', action: dash('Activity') });
-      await shoot(browser, { name: 'dashboard-setup', view, route: '/dashboard/', action: dash('Setup') });
+      await shoot(browser, { name: 'dashboard-home', view, route: dash('home') });
+      await shoot(browser, { name: 'dashboard-issues', view, route: dash('issues') });
+      await shoot(browser, { name: 'dashboard-activity', view, route: dash('activity') });
+      await shoot(browser, { name: 'dashboard-setup', view, route: dash('setup') });
       await shoot(browser, { name: 'panel-over', view, route: '/panel/?issue=BURN-1', firstScreen: [/^Approve \+/] });
       await shoot(browser, { name: 'panel-within', view, route: '/panel/?issue=BURN-3' });
     }));
 
-    // Landing page: no harness, opened from file:// so it proves it renders without a server.
+    // Landing page: static files only, no harness.
+    const site = await serve('static/landing');
     for (const view of Object.keys(VIEWS)) {
       await shoot(browser, {
         name: 'landing',
         view,
-        url: pathToFileURL(LANDING).href,
+        url: site.url,
         file: `landing-${view}.png`,
         expect: LANDING_TEXT,
         scrollReveal: true,
         firstScreen: ['Play the demo', 'Judge guide'],
       });
     }
+    site.close();
 
     // Dark theme, and the in-between widths.
-    for (const tab of ['Overview', 'Issues', 'Activity', 'Setup']) {
-      const name = `dashboard-${tab.toLowerCase()}`;
-      await shoot(browser, { name, view: 'desktop', route: '/dashboard/', action: dash(tab), colorScheme: 'dark', file: `local-recording-${name}-dark.png` });
+    for (const tab of Object.keys(DASH)) {
+      const name = `dashboard-${tab}`;
+      await shoot(browser, { name, view: 'desktop', route: dash(tab), colorScheme: 'dark', file: `local-recording-${name}-dark.png` });
     }
     await shoot(browser, { name: 'panel-over', view: 'desktop', route: '/panel/?issue=BURN-1', colorScheme: 'dark', file: 'local-recording-panel-over-dark.png' });
     for (const width of [1024, 1440]) {
-      await shoot(browser, { name: 'dashboard-overview', view: 'desktop', route: '/dashboard/', width, file: `local-recording-dashboard-overview-${width}.png` });
+      await shoot(browser, { name: 'dashboard-home', view: 'desktop', route: dash('home'), width, file: `local-recording-dashboard-home-${width}.png` });
     }
     for (const width of [320, 360]) {
       await shoot(browser, { name: 'panel-over', view: 'desktop', route: '/panel/?issue=BURN-1', width, file: `local-recording-panel-over-${width}.png` });
@@ -215,9 +213,9 @@ async function main() {
     // Approve last. The approval mutates the store, so re-seed before each viewport's approve.
     seed(dir);
     await shoot(browser, {
-      name: 'overview-approved',
+      name: 'issue-approved',
       view: 'desktop',
-      route: '/dashboard/',
+      route: '/dashboard/#/app/issues/BURN-1',
       action: async (page, problems) => {
         await page.getByRole('button', { name: /^Approve \+/ }).first().click({ timeout: 10000 });
         try {

@@ -1,23 +1,22 @@
 // DEV ONLY. Product shots for the landing page and the README, NOT Forge. Never part of the Forge bundle.
 // Starts scripts/local-harness.mjs on a fresh temp store, seeds the labelled SAMPLE scenario by clicking the
-// product's own "Seed sample data" button, and photographs the real dashboard and issue panel. Nothing is drawn
+// product's own "Load the sample" button, and photographs the real dashboard and issue panel. Nothing is drawn
 // or retouched. The harness banner line is hidden for the landing crops only (the landing says where they come
 // from in words); the docs/screens copies keep it.
 //
-// Usage: npm --prefix static run build:shim && node scripts/sample-shots.mjs
-//        env PW_DIR: playwright-core install dir with its browsers/ (default /var/tmp/pw), as in screens.mjs.
+// The README pictures of the web app come from static/landing itself, so build that too (scripts/pages.mjs).
+//
+// Usage: npm --prefix static run build:shim && npm --prefix static run build:web && node scripts/pages.mjs && node scripts/sample-shots.mjs
+//        env PW_DIR, CHROME: see browser.mjs.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { launch, serve } from './browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4749;
 const BASE = `http://127.0.0.1:${PORT}`;
-const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(PW_DIR, 'browsers');
-const { chromium } = createRequire(path.join(PW_DIR, 'noop.js'))('playwright-core');
 const SCREENS = path.join(ROOT, 'docs', 'screens');
 const ASSETS = path.join(ROOT, 'static', 'landing', 'assets');
 const tmp = fs.mkdtempSync('/var/tmp/burnrate-sample-');
@@ -40,7 +39,7 @@ const webp = (png, out, q = 86) => {
 let browser;
 try {
   for (let i = 0; i < 80; i += 1) { try { if ((await fetch(`${BASE}/`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 150)); }
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox', '--allow-file-access-from-files'] });
+  browser = await launch();
   const open = async (route, { width, height, dpr = 2, scheme = 'light', mobile = false, bare = false }) => {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, isMobile: mobile, colorScheme: scheme });
     const page = await ctx.newPage();
@@ -53,8 +52,8 @@ try {
   const keep = async (page, name, opts = { fullPage: true }) => { await page.screenshot({ path: path.join(SCREENS, `sample-${name}.png`), ...opts }); console.log(`docs/screens/sample-${name}.png`); };
 
   let p = await open('/dashboard/', { width: 1280, height: 860 });
-  await p.getByRole('button', { name: 'Seed sample data' }).click();
-  await p.getByText('+$1.00', { exact: true }).first().waitFor();
+  await p.getByRole('button', { name: 'Load the sample' }).click();
+  await p.locator('.road-usd', { hasText: '$2.37' }).waitFor();
   // The stop record, posted the way hooks/burnrate-hook.mjs posts it; the ledger stamps the money.
   await fetch(`${BASE}/mcp/burnrate/stop`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-burnrate-secret': 'br1.BURN.local-harness------------------------------' }, body: JSON.stringify({ issueKey: 'BURN-1', tool: 'Bash' }) }).then(async (r) => console.log('stop record', r.status, (await r.text()).slice(0, 120)));
   await fetch(`${BASE}/validate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ issue: { key: 'BURN-1' } }) }).then(async (r) => console.log('done gate', (await r.text()).slice(0, 160)));
@@ -67,17 +66,17 @@ try {
 
   // README copies: one screen each, so the first look is the product and not a very long page.
   const readme = async (page, name) => { await page.screenshot({ path: path.join(ROOT, 'docs', 'readme', `${name}.png`) }); console.log(`docs/readme/${name}.png`); };
-  p = await open('/dashboard/', { width: 1280, height: 860, dpr: 1.5 }); await readme(p, 'dashboard-1280'); await p.context().close();
-  p = await open('/dashboard/', { width: 390, height: 844, mobile: true }); await readme(p, 'dashboard-390'); await p.context().close();
   p = await open('/panel/?issue=BURN-1', { width: 440, height: 780 }); await readme(p, 'panel-over'); await p.context().close();
 
   // Landing: 1040 px wide so the text in the frame stays readable when it is scaled down.
   p = await open('/dashboard/', { width: 1040, height: 820, bare: true });
   webp(await shot(p, 'dash'), path.join(ASSETS, 'dashboard.webp'));
-  for (const tab of ['Issues', 'Activity', 'Setup']) {
-    await p.getByRole('tab', { name: tab }).click();
-    await p.waitForTimeout(900);
-    webp(await shot(p, tab), path.join(ASSETS, `tab-${tab.toLowerCase()}.webp`));
+  await p.context().close();
+  p = await open('/dashboard/', { width: 1280, height: 800, bare: true });
+  for (const [name, view] of [['home', ''], ['issues', '/issues'], ['gates', '/gates/try'], ['proof', '/proof']]) {
+    await p.evaluate((h) => { location.hash = h; }, `#/app${view}`);
+    await p.waitForTimeout(1500);
+    webp(await shot(p, name), path.join(ASSETS, `tab-${name}.webp`));
   }
   await p.context().close();
   p = await open('/dashboard/', { width: 390, height: 780, bare: true, mobile: true });
@@ -93,12 +92,26 @@ try {
   await p.waitForTimeout(300);
   await readme(p, 'panel-within');
   await p.context().close();
-  // The landing page itself, from its file.
-  for (const [name, o] of [['landing-1280', { width: 1280, height: 800, dpr: 1.5 }], ['landing-390', { width: 390, height: 844, mobile: true }]]) {
-    const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.dpr || 2, isMobile: !!o.mobile });
-    p = await ctx.newPage(); await p.goto(pathToFileURL(path.join(ROOT, 'static', 'landing', 'index.html')).href, { waitUntil: 'networkidle' }); await p.waitForTimeout(2200);
-    await readme(p, name); await ctx.close();
-  }
+  // The public page as a visitor gets it: the landing, and the app at #/app. Each starts in a fresh tab, on the sample.
+  const site = await serve('static/landing');
+  const visit = async (name, hash, o, steps = async () => {}) => {
+    const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: 2, isMobile: !!o.mobile });
+    const page = await ctx.newPage();
+    await page.goto(site.url + hash);
+    await page.waitForTimeout(4200);
+    await steps(page);
+    await page.waitForTimeout(1400);
+    await readme(page, name);
+    await ctx.close();
+  };
+  const wide = { width: 1440, height: 900 };
+  const phone = { width: 390, height: 844, mobile: true };
+  await Promise.all([
+    visit('landing-1440', '', wide), visit('landing-390', '', phone),
+    visit('app-home', '#/app', wide), visit('app-390', '#/app', phone),
+    visit('app-issue', '#/app/issues/BURN-1', wide), visit('app-gates', '#/app/gates/run', wide), visit('app-proof', '#/app/proof', wide),
+  ]);
+  site.close();
 } finally {
   await browser?.close().catch(() => {});
   child.kill('SIGTERM');
