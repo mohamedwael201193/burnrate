@@ -66,7 +66,7 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app, Jira only, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 324 tests. Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in the repository, tested locally, and not deployed.
+One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 385 tests, and an attack suite of 27 attempts. Production runs v2.25.0. Spend tickets, signed spend receipts, a Done check that refuses unless the cost is accounted for, Confirm spend, a dashboard gadget, two Automation actions, an optional Confluence macro and a sixth MCP tool are in the repository, tested locally, and not deployed.
 
 ## What ran live
 
@@ -94,7 +94,7 @@ The same whole session on the production install, more agents than Claude Code, 
 ```
 Built on Atlassian Forge (app ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) for Jira.
 Modules in manifest.yml: jira:issuePanel, jira:globalPage, jira:workflowValidator, jira:entityProperty, webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
-Atlassian MCP: the rovo:mcp module exposes five tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
+Atlassian MCP: the deployed rovo:mcp module exposes five tools (the repository adds a sixth, reconcile-status) through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
 The Claude Code hook and the secret-protected webtrigger endpoint support the product. The bonus claim rests on rovo:mcp only.
 ```
 

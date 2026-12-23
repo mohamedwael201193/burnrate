@@ -59,4 +59,4 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 
 ## Roadmap
 
-On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample. In this repository, not deployed: spend tickets, the stricter Done rules, Confirm spend. Next: deploy them, run a whole session on the production install, a savings study, Confluence.
+On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample. In this repository, not deployed: spend tickets, signed receipts and the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro. Next: deploy them, run a whole session on the production install, a savings study, Confluence.

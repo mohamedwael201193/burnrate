@@ -2,7 +2,7 @@
 
 Everything here is done in the browser, on a Jira site with Burnrate+ installed. No secret, no command line.
 
-**Which version you have.** The install link gives production v2.25.0. Spend tickets, **Confirm spend**, the project cap at Done and reservation on by default are on a later branch and are not deployed. Part C describes that branch: on v2.25.0 the Rovo agent has older instructions and there is no **Confirm spend** card.
+**Which version you have.** The install link gives production v2.25.0. Spend tickets, **Confirm spend**, the strict Done rule and reservation on by default are on a later branch and are not deployed. Part C describes that branch: on v2.25.0 the Rovo agent has older instructions and there is no **Confirm spend** card.
 
 **Who you need to be.** A project admin, or a Jira admin who can see the project.
 
@@ -44,9 +44,10 @@ The Rovo agent has **not** been run live. The actions behind it and the panel ar
 | 4 | Send "Ask a person for $1.00 more on KEY-1", and confirm | 2 | 8 | A request is filed. The agent says to approve it in the panel |
 | 5 | Back on the work item, click **Approve +$1.00** (reload if the card has not appeared yet) | 1 | 9 | Budget $2.00. Self-approved is written on the receipt if you asked and approved |
 | 6 | Ask the agent "What is left of the AI budget on KEY-1?" | 1 | 10 | $2.00 budget, nothing spent reported: unknown, not zero |
-| 7 | Move the work item to Done *(Jira)* | 2 | 12 | Jira lets it through: nothing was reserved |
+| 7 | In the panel's **Confirm spend** card, type 0 and click **Confirm spend** | 2 | 12 | Nothing was reported here, so with the validator attached Done waits for a person to say so |
+| 8 | Move the work item to Done *(Jira)* | 2 | 14 | Jira lets it through |
 
-**If a chat reservation was accepted** (for example "Reserve $0.50"), no cost is ever reported for it. With the validator attached, Done is refused until a person confirms: in the panel's **Confirm spend** card, click the amount box, type 0 (or what it cost), and click **Confirm spend** (2 clicks). Releasing the hold frees the money but does not remove this wait.
+**If a chat reservation was accepted** (for example "Reserve $0.50"), no cost is ever reported for it. Do step 7 after it, with what the chat cost if you know. Releasing the hold frees the money but does not remove this wait.
 
 You must be a project admin to approve your own request. Otherwise a second person with Edit issues approves.
 

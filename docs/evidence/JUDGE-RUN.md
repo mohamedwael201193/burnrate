@@ -17,8 +17,8 @@ REFUSED  hook deny — PreToolUse hook answered permissionDecision: deny before 
 PASS     stop recorded on issue — panel/dashboard show: Agent stopped before Bash — $2.37 of $2.00 (recorded via burnrate/stop, amounts stamped from the ledger)
 REFUSED  Done gate (over budget) — Burnrate: BURN-1 has spent $2.37 of its $2.00 AI budget. A human must approve a budget increase in the Burnrate panel before this can move on.
 PASS     agent requests increase — request-increase filed inc-1 for +$1.00, pending a human
-REFUSED  no agent approve tool — agent tools are exactly [get_budget, reserve_budget, release_budget, request_increase, spend_report] — approval is not one of them
-PASS     Rovo agent + skill: same five tools, none approves — manifest lists [get-budget, release-budget, request-increase, reserve-budget, spend-report] for rovo:mcp, rovo:agent and rovo:skill (manifest check only; agent not proven live)
+REFUSED  no agent approve tool — agent tools are exactly [get_budget, reserve_budget, release_budget, request_increase, spend_report, reconcile_status] — approval is not one of them
+PASS     Rovo agent + skill: same six tools, none approves — manifest lists [get-budget, reconcile-status, release-budget, request-increase, reserve-budget, spend-report] for rovo:mcp, rovo:agent and rovo:skill (manifest check only; agent not proven live)
 REFUSED  agent self-approve — You requested this increase, so another human must approve it. (A project admin approving their own request is the labelled solo-site exception; editors cannot self-approve.)
 PASS     human approve — human acct-human-approver approved +$1.00 in the panel resolver; budget now $3.00, spent $2.37
 PASS     reserve after approval — agent reserved $0.50 again (res-2), $0.13 remaining
@@ -32,9 +32,11 @@ PASS     same call runs after reserving — reserved $0.50 (res-1), the hook bou
 REFUSED  forged ticket — TICKET_FORGED: That ticket does not match any reservation on this issue. It may have been replaced by a newer one.
 REFUSED  spend added with the secret alone — TICKET_MISSING: $0.25 is on hold, $0.00 counted as spend
 REFUSED  Done with unreported work — An agent reserved budget here, but no cost was reported. A person must confirm. An agent reported $0.25 here without a valid ticket. A person must confirm. Open the Burnrate panel on BURN-2 and choose Confirm spend.
+REFUSED  Done with no hook and no report — Burnrate has no spend receipt for BURN-3: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, confirm 0. Open the Burnrate panel on BURN-3 and choose Confirm spend.
 PASS     Done after a person confirms — a person confirmed $0.00 in the panel resolver, and Done passes
+REFUSED  Done on a record changed outside Burnrate — The Burnrate record of BURN-2 does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. Open the Burnrate panel on BURN-2 and choose Confirm spend.
 REFUSED  two issues over one project cap — requested $2.00 but the CAP project cap allows only $1.00 more (project spent + reserved $2.00 of the $3.00 cap). Do not spend; a project admin must raise the project cap.
 
-JUDGE PATH PASS — 23/23 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 25/25 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 Local proof only: KVS/Jira are stand-ins and the $2.37 is the labelled sample sent as OTLP. Live Forge/Jira/rovo:mcp proofs: docs/evidence/.
 ```

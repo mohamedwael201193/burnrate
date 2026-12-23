@@ -4,11 +4,11 @@
 
 Install the app in Jira, connect Claude Code, and change the settings.
 
-**Read this first.** Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. This page describes the repository. The install link, and the Setup tab you get from it, are v2.25.0.
+**Read this first.** Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. This page describes the repository. The install link, and the Setup tab you get from it, are v2.25.0.
 
 ## Setup for admins
 
-Jira only — do not add Confluence (see [Limitations](TRUST.md#limitations)).
+Install it in Jira. Confluence is optional and only adds the audit macro; it is not in the deployed version (see [Limitations](TRUST.md#limitations)).
 
 1. **Install.** Use the signed install link (generated once 2026-12-21; do not regenerate — regenerating invalidates it; sharing links install the production environment):
 
@@ -110,20 +110,31 @@ Dashboard → **Rules for this site**. Only a site admin can change them.
 | Setting | Values | Without a record |
 |---|---|---|
 | Spend tickets | Required: cost with no ticket is held. Optional: it counts as spend | Optional. A new install is set to Required when its first secret is generated |
-| If Burnrate cannot check a budget at Done | Let it through, or Block it | Let it through |
+| If Burnrate cannot check a budget at Done | Block it, or Let it through | Block it |
+| Which issues need a spend receipt at Done | Every issue, or Only where an agent worked | Every issue |
 
-With "Let it through", an outage can let an issue close unchecked. The setting is read from the same storage that may be failing: a running instance uses the value it last read, and otherwise lets Done through.
+With "Let it through", an outage can let an issue close unchecked. The setting is read from the same storage that may be failing: a running instance uses the value it last read, and otherwise blocks.
+
+With "Only where an agent worked", an issue with no reservation, cost or stop closes freely. That also covers an agent that never contacted Burnrate.
 
 ## The Done rules
 
-Done is refused when the issue is over budget; when its project is at its cap and agents have worked on the issue; when an agent reservation has no reported cost; or when cost is held. For the last two, someone with Edit Issues opens the panel and chooses **Confirm spend**, typing what the work cost, 0 included. The confirmer may be the account the agent used; that is recorded and shown.
+Done is refused when the issue is over budget; when its project is at its cap and agents have worked on the issue; when the stored record does not match its signature; when an agent reservation has no reported cost; when cost is held or came with no ticket; when there is no receipt at all; or when Burnrate cannot check. In all but the first two and the last, someone with Edit Issues opens the panel and chooses **Confirm spend**, typing what the work cost, 0 included. The confirmer may be the account the agent used; that is recorded and shown.
 
 ## Moving an existing install
 
 1. Deploy the app **before** you publish the new hook files.
-2. On the server, ticket handling changes nothing until a site admin sets tickets to **Required**. Two Done rules do apply at once: new agent reservations without reported cost now wait at Done, and a project cap, if you set one, is now enforced at Done.
+2. On the server, ticket handling changes nothing until a site admin sets tickets to **Required**. The Done rules do apply at once wherever the validator is attached. **Every issue without a receipt is then refused**, including work no agent touched and cost recorded before this version, until a person confirms it. To ask only where an agent worked, change the third setting first thing after deploying. A project cap, if you set one, is now enforced at Done.
 3. A hook file from an earlier version cannot redeem tickets. Delete `hooks/burnrate-hook.mjs` and run the setup line again; setup keeps a file that is already there.
 4. The reservation rule is on for the new hook. To opt out on one machine, set `BURNRATE_REQUIRE_RESERVATION=off` in `.claude/burnrate.env`. It is ignored when the site requires tickets.
+
+## Dashboard gadget, Automation and Confluence
+
+In this repository only, not deployed, and not yet tried inside Jira or Confluence.
+
+- **Gadget.** Jira dashboard → Add gadget → **AI spend and blocked tickets**. It shows spend against project caps, the tickets Done would refuse and why, and requests waiting.
+- **Automation.** In a rule, add **Check AI budget** (it can stop the rule with Burnrate's reason) or **Ask a person for more AI budget**. They run as the account the rule's connection uses, which needs Browse for the first and Edit Issues for the second. Neither approves anything.
+- **Confluence.** Install the app in Confluence too, then insert **Burnrate AI budget audit** on a page and give it a project key, and a sprint if you want one. Each reader sees only what Jira lets them see.
 
 ## Settings
 
@@ -167,7 +178,9 @@ To see what the hook would do now, without recording a stop on the issue: `node 
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 324 unit + captured-payload tests, incl. rogue drill | no |
+| `npm test` | 385 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
+| `npm run attacks` | 27 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
+| `npm run manifest` | `manifest.yml` against the schema and rules in the Forge CLI package | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |
 | `npm run harness` | Local server running the same handlers (dev only, needs `build:shim`) | no |

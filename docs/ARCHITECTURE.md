@@ -2,9 +2,9 @@
 
 [Setup](SETUP.md) · [Trust](TRUST.md) · [Evidence](EVIDENCE.md) · [README](../README.md)
 
-One Forge app for Jira, one ledger per issue.
+One Forge app for Jira, one signed ledger per issue, an optional Confluence macro.
 
-Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. The diagrams and lists below describe the repository; the architecture image predates tickets.
+Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. The diagrams and lists below describe the repository; the architecture image predates tickets.
 
 ## Diagrams
 
@@ -22,12 +22,17 @@ flowchart LR
         WT[webtriggers: otel-ingest, mcp-endpoint]
         RES[panel + dashboard resolvers]
         VAL[Done workflow validator]
-        LED[(KVS ledger per issue)]
+        LED[(Signed KVS ledger per issue)]
+        RO[gadget + macro resolvers, read-only]
+        AUT[Automation actions]
     end
     subgraph Jira
         PROP[issue property burnrate]
         WF[Done transition]
+        GAD[Dashboard gadget]
+        RULE[Automation rule]
     end
+    CONF[Confluence macro]
     CC --> MCP --> LED
     CC --> WT --> LED
     HK --> WT
@@ -35,6 +40,9 @@ flowchart LR
     HU --> RES --> LED
     LED --> PROP
     WF --> VAL --> LED
+    GAD --> RO --> LED
+    CONF --> RO
+    RULE --> AUT --> LED
 ```
 
 ## How it works
@@ -63,10 +71,10 @@ sequenceDiagram
     Human->>Forge: Confirm spend, if cost is missing or held
     Agent->>Jira: move to Done
     Jira->>Forge: workflow validator
-    Forge-->>Jira: refuse while over, capped, unreported or held
+    Forge-->>Jira: refuse unless a valid signed receipt covers the cost
 ```
 
-<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, and Done on issues agents worked on. A reservation is required by default ([the rule](SETUP.md#the-reservation-rule)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
+<sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, and Done on issues agents worked on. Done also needs a signed receipt: cost metered against a ticket, or a person's confirmation. A reservation is required by default ([the rule](SETUP.md#the-reservation-rule)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
 
 ## One meter
 
@@ -84,15 +92,21 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `src/budget.js` — pure ledger: reserve, release, spend, verdict, approve, cheapest unblock inputs
 - `src/otel.js` / `src/ingest.js` — OTLP parsing, webtrigger handlers, secret check
 - `src/resolvers.js` — panel/dashboard resolvers, validator, permission checks
-- `src/index.js` — Forge wiring, KVS, issue-property mirror
+- `src/done.js` — the one Done rule; validator, dry run, `reconcile-status`, Automation, gadget and JQL status all ask it
+- `src/receipt.js` — signs every ledger on write, checks it on read; the key stays in Forge secret storage
+- `src/project.js` — project caps, and the lock that keeps two issues from both taking the last of one
+- `src/property.js` — the `burnrate` issue property for JQL, written on every change, repaired hourly
+- `src/audit.js` — read-only data for the gadget and the Confluence macro · `src/automation.js` — the two Automation actions
+- `src/index.js` — Forge wiring and KVS
 - `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
 - `src/unblock.js` — cheapest-unblock pricing
-- `src/ticket.js` — one-time spend tickets · `src/settings.js` — the two site settings · `src/privacy.js` — account ID reporting and erasure
+- `src/ticket.js` — one-time spend tickets · `src/settings.js` — the three site settings · `src/privacy.js` — account ID reporting and erasure
 - `scripts/reconcile.mjs` — reported cost against a downloaded provider export
 - `hooks/burnrate-gate.mjs` — prices each request before it is sent · `hooks/burnrate-hook.mjs` — the stop between tool calls · `hooks/burnrate-setup.mjs` — connects a project folder in one command
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
-- `static/` — Custom UI panel, dashboard, landing, identity
-- `test/` — 324 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `static/` — Custom UI: panel, dashboard, gadget, macro and its settings, two Automation forms; landing, identity
+- `scripts/attacks.mjs` — the attack suite, through `src/index.js` · `scripts/manifest-check.mjs` — offline manifest check
+- `test/` — 385 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Repo map
 
@@ -102,7 +116,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 | `src/` | The app: ledger, ingest, resolvers, MCP |
 | `hooks/` | The hook, the gate and the setup command |
 | `skills/budget-guard/` | Skill for the Rovo agent |
-| `static/` | Custom UI panel and dashboard, landing page, demo mirror |
+| `static/` | Custom UI for every surface, landing page, demo mirror |
 | `scripts/` | Judge path, replay, local harness, screenshot and page builders |
 | `test/` | Tests and redacted captured payloads |
 | `docs/` | These documents and [evidence captures](evidence/README.md) |
@@ -118,6 +132,7 @@ Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MC
 | `release-budget` | UPDATE | Releases the unused part of your reservation (owner identity; humans can release any in the panel) | reservation |
 | `request-increase` | CREATE | Asks a human for more; max 3 pending per issue, identical asks deduped | request |
 | `spend-report` | GET | Totals, open reservations, recent events, requests, unreserved-spend flags | no |
+| `reconcile-status` | GET | What Done would answer and why, whether the signed record is intact, and whether Jira's copy of the figures still matches it. Not deployed | no |
 
 A refusal is data, not only a sentence. Every refused call carries a stable `code` and a `nextAction` beside the `reason`, for example `OVER_BUDGET` → `request_increase`, `PROJECT_CAP` → `ask_project_admin`, `TOO_MANY_PENDING` → `wait_for_human` (full list: `REFUSALS` in `src/budget.js`). Both MCP paths return it. The fallback also sends `structuredContent` and tool annotations. Annotations are hints for the client; the refusals are enforced on the server.
 
@@ -125,6 +140,8 @@ There is no approve tool. A person approves in the issue panel. The webtrigger f
 
 JQL (verified live in production 2026-12-22): `burnrateVerdict = "over"`, `burnrateSpentUsd > 2`, `burnrateRemainingUsd < 0`.
 
+New in this repository, not deployed: `burnrateStatus` (`ready`, `over-budget`, `over-project-cap`, `unreported`, `held`, `no-ticket`, `no-receipt`, `record-altered`, `cannot-check`), `burnrateSpendUsd`, `burnrateOverCap = "yes"` and `burnrateUnreported = "yes"`. Jira cannot index a boolean, so those two are text. An issue Burnrate has never written to has no property, so no value of these fields finds it. None of the four has been queried on a live site yet. The property is a copy. Anyone who can edit an issue can change it, so nothing in Burnrate decides from it.
+
 ## Scopes
 
-`storage:app`, `read:jira-work`, `write:jira-work`. Jira only on purpose: one product, one install. No external egress: `manifest.yml` declares no `permissions.external`.
+`storage:app`, `read:jira-work`, `write:jira-work`. The Confluence macro needs no Confluence scope: it reads Jira as the person looking at the page. No external egress: `manifest.yml` declares no `permissions.external`.

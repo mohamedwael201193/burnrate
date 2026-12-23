@@ -4,10 +4,10 @@
 
 What stops an agent, what does not, and what the app stores.
 
-Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. On the installed app, reservations are advisory, the Done check looks at the issue budget only and lets work through if Burnrate fails. The rest of this page describes the repository.
+Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. On the installed app, reservations are advisory, the Done check looks at the issue budget only and lets work through if Burnrate fails. The rest of this page describes the repository.
 
 > [!IMPORTANT]
-> **No agent tool can approve budget.** The five MCP tools can read, reserve, release and *ask* — approval exists only as a human click in the Jira panel, checked against Jira permissions. Spend is agent-reported OpenTelemetry, secret-authenticated: once spend is on the ledger, Burnrate denies the next tool call while the hook is installed, refuses Done and keeps approval human-only. It is not unforgeable metering. Full trust model below.
+> **No agent tool can approve budget.** The six MCP tools can read, reserve, release and *ask* — approval exists only as a human click in the Jira panel, checked against Jira permissions. Spend is agent-reported OpenTelemetry, secret-authenticated: once spend is on the ledger, Burnrate denies the next tool call while the hook is installed, refuses Done and keeps approval human-only. It is not unforgeable metering. Full trust model below.
 
 ## Trust model
 
@@ -20,15 +20,16 @@ Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project c
 | Ingest and fallback MCP fail closed: no secret 503, wrong secret 401, constant-time hash compare | Anyone holding the install secret can post to any issue key on that site. Where tickets are required, cost with no ticket is held, not counted, but held money still counts against the budget |
 | Dashboard lists only issues the viewer can browse; MCP reads need Browse, writes need Edit; refusals reveal nothing | The hook needs a reservation before work by default, but a reservation does not cap a request, and cost arrives after it, so an issue can cross before the hook sees it |
 | No external egress (`manifest.yml` declares no `permissions.external`); prompts, code and file contents are never stored | Ledger concurrency is serialized per issue with a KVS lock; expired-lock takeover races remain, documented in `src/transact.js` |
-| Done refused when over budget, at the project cap, with an unreported reservation or with held cost | A site admin chooses what happens when Burnrate cannot check: let through (default) or block. Attaching the validator is a manual step |
+| Done refused by default unless the issue has a valid signed receipt: cost metered against a ticket, or a person's confirmation. Also refused over budget, over the project cap, and when Burnrate cannot check | An admin attaches the validator and can remove it. A site admin can relax two of these rules. A confirmation is a person's word |
+| Every stored ledger carries an HMAC-SHA256 made in Forge; the key is in encrypted secret storage and no function returns it | It shows a record was changed outside the app. It does not prove a reported cost is true, or notice an older signed record put back |
 | A one-time ticket binds a reservation to one session | It proves who reserved and for which issue, not that the amount is true |
 
 ## What Burnrate+ cannot do
 
 - **Promise a hard limit in every setup.** With the hook alone, spend already on its way still lands: $0.03 to $0.13 over on budgets of $0.20 to $0.40. The gate closes that for Claude Code started through it. It can still be passed by web search results, a prompt cache entry that expires early, or another machine spending on the same ticket at the same moment. It refuses models whose price it does not know.
-- **Stop an agent that has neither hook nor gate.** Both are local. Without them, only the Done gate and the unreserved-spend flag are left.
+- **Stop an agent that has neither hook nor gate.** Both are local. Without them, only Done is left: it waits for a person.
 - **See spend nobody reports**, or prove that a reported number is true.
-- **Check an issue while it is failing.** By default Done then passes; a site admin can set it to block.
+- **Notice an agent that goes quiet after a valid receipt.** Once cost is metered or confirmed, later work that is neither reserved nor reported leaves no trace, and Done opens.
 - **Check a reported total by itself.** `npm run reconcile` compares it with a provider export you download.
 - **Show a saving.** None has been measured.
 
@@ -42,20 +43,24 @@ Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project c
 | Attempt | What happens |
 |---|---|
 | Spend everything in one huge answer | Started through the gate: the answer is capped at what the ticket can pay, or not sent. With the hook alone: **gets past**, by $0.13 at worst in our runs, and Done is refused |
-| Delete the hook | **Gets past the stop.** Over budget, Done is still refused. Where tickets are required, its cost is held and Done waits for a person |
-| Turn telemetry off | No cost reaches the ledger. If the agent reserved, Done waits for a person to confirm. If it never reserved (no hook), **invisible to us** |
-| Report a false cost with the install secret | With no ticket, on a site that requires them: held. From a session that holds a ticket, or with tickets optional: **accepted** |
+| Delete the hook | **Gets past the stop.** Done is still refused: with no receipt, unreported or ticketless cost, it waits for a person |
+| Turn telemetry off | No cost reaches the ledger. If the agent reserved, Done waits for a person to confirm. If it never reserved, Done says there is no receipt and waits too. The amount is what that person types |
+| Report a false cost with the install secret | With no ticket, on a site that requires them: held. With tickets optional: counted, and Done waits for a person. From a session that holds a ticket: **accepted** |
+| Edit the stored record, or copy a receipt from another issue | The signature does not match. Done is refused until a person checks and confirms |
+| Write "ready, $0" into the Jira issue property | JQL shows it until the next write. Done ignores it, and `reconcile-status` reports the difference |
+| Two issues reserve the last of a project cap at once | One gets it. Reservations in a capped project take turns |
+| Take storage down, or delete the signing key | Done is refused |
 | Agent approves its own request | Refused. The approver comes from the Forge context; a name sent in the payload is ignored |
 | Call an approve or set-budget tool | There is none: unknown tool, JSON-RPC -32602 |
 | Name a server `burnrate-evil` to use the always-allowed tools | Checked like any other tool. Server names match exactly |
 | Replay the same telemetry | Counted once, within the last 5,000 ids per issue |
 | Cut the network to the budget check | Tool calls are denied. `BURNRATE_FAIL_CLOSED=false` turns that off |
 
-`npm test` covers the refusals in this table; `node scripts/rogue-agent-drill.mjs` runs the approval, Done and missing-tool attempts end to end.
+`npm run attacks` runs 27 such attempts against the app's Forge entry points, with storage and Jira replaced by stand-ins and no hook present. `npm test` also removes ten protections one at a time and checks that the suite notices. None of this was run on a live site. `npm test` covers the other refusals in this table; `node scripts/rogue-agent-drill.mjs` runs the approval, Done and missing-tool attempts end to end.
 
 ## Data stored and the secret
 
-**Stored per issue** (one KVS key, `ledger:<KEY>`): budget, spent, reservations (id, amount, remaining, status, reserver label), spend events (model, cost, tokens), session totals keyed by Claude Code session id, recent request/datapoint ids for dedupe, increase requests (amount, reason up to 500 chars), approver account id, a hash of each ticket and idempotency key, a shortened hash of the bound session, held cost rows, and confirmations (account id, amount, time, note). The site settings are one more record, with the account id of who changed them. The `burnrate` issue property mirrors the summary for JQL.
+**Stored per issue** (one KVS key, `ledger:<KEY>`): budget, spent, reservations (id, amount, remaining, status, reserver label), spend events (model, cost, tokens), session totals keyed by Claude Code session id, recent request/datapoint ids for dedupe, increase requests (amount, reason up to 500 chars), approver account id, a hash of each ticket and idempotency key, a shortened hash of the bound session, held cost rows, and confirmations (account id, amount, time, note). The site settings are one more record, with the account id of who changed them. A signature and a counter are stored with each ledger, and the time of its last write. The `burnrate` issue property mirrors the summary and that signature for JQL.
 
 **Not stored:** prompts, responses, code, file contents. The parser reads only the fields named in `src/otel.js`; account/email telemetry attributes are not read; test fixtures are redacted.
 
@@ -67,10 +72,11 @@ The [privacy policy](../PRIVACY.md) lists what is stored and for how long.
 
 - **The hook alone is a checkpoint, not a guarantee.** Spend arrives after each request, so an issue can cross its budget before the hook or validator sees the cost. The gate checks before the request instead, for Claude Code started through it; [what can still pass it](evidence/GATE-SESSION.md#what-can-still-pass-it).
 - **Agent-reported spend.** Telemetry is secret-authenticated, not unforgeable metering. Unreserved spend is flagged, or held where tickets are required.
-- **Manual validator attach** in the workflow editor; `gateLastSeenAt` records when it last ran, which is not proof it is still attached. When Burnrate cannot check, the site setting decides; the default lets Done through.
-- **Project cap races:** two issues reserving concurrently can jointly pass the cap; ingest spend records even past the cap, then the hook stops further calls. Dashboard totals count only issues the viewer can browse.
+- **Manual validator attach** in the workflow editor; `gateLastSeenAt` records when it last ran, which is not proof it is still attached. When Burnrate cannot check, Done is refused unless a site admin chose otherwise.
+- **Project cap:** reservations in a capped project take turns through a KVS lock, with the same expired-lock caveat as above; ingest spend records even past the cap, then the hook stops further calls. Dashboard totals count only issues the viewer can browse.
 - **Dedupe bounds:** last 5,000 hashed request/datapoint ids and 1,000 sessions per issue; older replays would recount. Id-less log events always count. Cumulative high-water marks are not pruned.
 - **Caps:** 100 open reservations / 3 pending requests per issue refuse new ones until cleared; open items are never evicted. Forecast suppressed until ≥3 events over ≥1 day and ≥$0.05.
 - **Sample data** is labelled, included in totals/verdict until cleared, needs admin + untouched issue; clearing restores the pre-seed budget exactly.
-- **Jira only.** A thread on the hackathon forum (46161) reports that Atlassian's gateway refused `rovo:mcp` tools to apps on both products; staff confirmed it and said a fix was rolling out. We have not tested whether it has reached everyone. `rovo:mcp` is Preview; external MCP is off until an admin enables it. The fallback endpoint has no Jira user: the secret is its only check.
+- **Confluence is optional, and a risk to test before deploying.** A thread on the hackathon forum (46161) reported that Atlassian's gateway refused `rovo:mcp` tools to apps on both Jira and Confluence; staff confirmed it and said a fix was rolling out. We could not confirm that it has. Before this version goes to production, call the tools on a development install. If they are refused, remove the `macro` module and the `confluence` entry from `manifest.yml`; nothing else depends on them.
+- **The gadget has an end date.** Atlassian has announced that the `jira:dashboardGadget` module is deprecated by May 2027. `rovo:mcp` is Preview; external MCP is off until an admin enables it. The fallback endpoint has no Jira user: the secret is its only check.
 - **Runtime** `nodejs24.x`; webtrigger payloads seen so far are ~1–8 KB.

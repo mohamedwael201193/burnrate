@@ -2,7 +2,7 @@
 
 Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-23.
 
-Production runs v2.25.0. Items marked "new" below belong to spend tickets and Confirm spend, which are in the repository and not deployed to either install.
+Production runs v2.25.0. Items marked "new" below belong to spend tickets, Confirm spend, the dashboard gadget and the Confluence macro, which are in the repository and not deployed to either install.
 
 ## In short
 
@@ -22,7 +22,10 @@ Burnrate+ keeps an AI budget per Jira issue. It runs on Atlassian Forge and stor
 | The reason an agent or person typed for a budget request or a rejection | Forge storage, and in a Jira comment on that issue for a request | So a person can decide |
 | **Atlassian account ID** of whoever set a budget, reserved, asked, approved, rejected, set a project cap, seeded the sample or generated the secret (new: or confirmed spend, or changed a site setting) | Forge storage | Receipts, and the rule that nobody approves their own request |
 | The install secret | Forge secret storage, encrypted; a hash beside it | To check the agent's requests |
+| New: a signing key, made by the app | Forge secret storage, encrypted | To notice a record changed by anything but the app. The signature covers no account ID |
 | Budget totals and verdict for the issue | The `burnrate` property on the Jira issue | So JQL can search them. No account ID is in it |
+
+New: the dashboard gadget and the Confluence macro store nothing more. They show budgets, spend and decisions for issues the reader can see in Jira, with no account ID and no typed reason.
 
 An account ID is the only personal data the app keeps on purpose. It stores no names, email addresses or avatars.
 

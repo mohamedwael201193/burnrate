@@ -4,7 +4,7 @@
 
 What ran live, what was tested locally, and what has not been tested. Every capture is indexed in [docs/evidence](evidence/README.md).
 
-Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install. Version numbers in the rows below are the version each record was made on.
+Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. Version numbers in the rows below are the version each record was made on.
 
 ## Live run: passed and refused
 
@@ -33,11 +33,11 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 | Forge app on burnrate.atlassian.net; Done refusal and JQL on the production install; `rovo:mcp` OAuth, hook stops, approvals and whole sessions on the development install | Sample scenario $2.00 / $2.37 / +$1.00 on every screen, badged SAMPLE |
 | Real Claude Code OTel cost on the ledger, deduped, reservations consumed FIFO | Screens in the [tour](TOUR.md): local harness, production code, Jira edges faked, banner says so |
 | Per-install secret, permission-checked panel actions, project cap enforced on reserve/approve | The people and their permission answers in the 22 December development run: scripted, labelled |
-| 324/324 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
+| 385/385 tests, CI builds the UI on every push; JQL verified live in production 2026-12-22 (`burnrateVerdict = "over"` → BURN-1 only) | Spend on BURN-1, 2 and 3 in production: SAMPLE data |
 
 ## Tested
 
-<p align="center"><img src="readme/proof.png" alt="Live proof card. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 324 of 324 local tests" width="100%"><br><sub>Live rows as of 22 December 2026. Test count from this branch.</sub></p>
+<p align="center"><img src="readme/proof.png" alt="Live proof card. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 385 of 385 local tests" width="100%"><br><sub>Live rows as of 22 December 2026. Test count from this branch.</sub></p>
 
 | Claim | How to verify | Source |
 |---|---|---|
@@ -73,8 +73,12 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 | JQL on `burnrate` property | `manifest.yml` | Live queries 2026-12-22: verdict/spent/remaining/budget aliases all discriminate ([`PRODUCTION-API-PROOF.md`](evidence/PRODUCTION-API-PROOF.md)) | verified live, production |
 | No external egress | `manifest.yml` | No `permissions.external` | read from manifest |
 | Spend tickets bind cost to a reservation | `src/ticket.js`, `src/budget.js` | Tests; one local session | tested locally, not deployed |
-| Done waits for unreported or held cost and enforces the project cap | `src/resolvers.js` `doneDecision` | Tests; `npm run judge` | tested locally, not deployed |
-| Confirm spend, and the two site settings | `src/resolvers.js`, `src/settings.js` | Tests | tested locally, not deployed |
+| Done is refused without a valid signed receipt, over the project cap, and when Burnrate cannot check | `src/done.js`, `src/receipt.js` | `npm run attacks` (27 attempts through `src/index.js`), tests, `npm run judge` | tested locally, not deployed |
+| Two issues cannot both take the last of a project cap | `src/project.js` | `npm run attacks`, two app instances, lagging queries | tested locally, not deployed |
+| `burnrateStatus`, `burnrateSpendUsd`, `burnrateOverCap`, `burnrateUnreported` follow every change | `src/property.js` | `test/platform.test.js` | tested locally, not deployed; no live query yet |
+| Dashboard gadget, Confluence macro, two Automation actions | `src/audit.js`, `src/automation.js` | `test/platform.test.js`; screens opened on the local harness | tested locally, not deployed, not yet run in Jira or Confluence |
+| `manifest.yml` is valid | `scripts/manifest-check.mjs` | The schema and rules in the Forge CLI's own package. One known message is allowed: it does not list `app.rovo` yet. `forge lint` needs a login and was not run | checked offline |
+| Confirm spend, and the three site settings | `src/resolvers.js`, `src/settings.js` | Tests | tested locally, not deployed |
 
 ## Recorded runs
 

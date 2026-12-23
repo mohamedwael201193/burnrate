@@ -4,7 +4,7 @@ Proof artifacts for Burnrate+, one row per claim. A row is only marked
 **captured** when the artifact named shows it; anything else is **pending**
 and must not be cited as live proof. Local-harness recordings are labelled
 as such — they run the production `src/` code, but they are not a live Jira
-site. The live site is burnrate.atlassian.net; production runs v2.25.0 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment. Spend tickets, the unreported-spend rule, the cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are tested and seen locally, and **not deployed** to either install.
+site. The live site is burnrate.atlassian.net; production runs v2.25.0 (fresh reinstall was verified on a demo site with v2.11.0). Live proofs below name their environment. Spend tickets, signed receipts, the strict Done rule, Confirm spend, the gadget, the macro, the Automation actions and reservation-on-by-default are tested locally, and **not deployed** to either install.
 
 ## Captured live (burnrate.atlassian.net, 2026-12-21, development install)
 
@@ -34,7 +34,8 @@ site. The live site is burnrate.atlassian.net; production runs v2.25.0 (fresh re
 | [`JUDGE-RUN.md`](JUDGE-RUN.md) | The full output of one `npm run judge` | Local, stand-ins for Jira and storage |
 | [`SETUP-SESSION.md`](SETUP-SESSION.md) | A folder connected only by `burnrate-setup.mjs`: real Claude Code cost lands to the last digit, the agent stops at the limit, and a session started without the env file is denied | Local harness, real Claude Code (haiku) — **not** Forge |
 | [`local-recording.json`](local-recording.json) | Real Claude Code sessions' OpenTelemetry spend landing on issue ledgers, budgets set through the real resolver, MCP reserve/request flows | Local harness (`scripts/local-harness.mjs`) — **not** Forge, **not** live Jira |
-| `npm test` (324/324) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
+| `npm run attacks` (27/27 blocked) | Ways to reach Done without the cost being accounted for, through `src/index.js`, with no local hook | Local; storage and Jira are stand-ins |
+| `npm test` (385/385) | Ledger accounting, the gate's prices and holds, dedupe, eviction, exact-budget and unconfigured-issue rules, hook decisions, validator, permission gates | Local, no Atlassian account |
 
 | [`hook-session.json`](hook-session.json) | Real Claude Code (haiku, high effort) session on BURN-7, budget $0.0012: read a.txt+b.txt, next tool denied by the PreToolUse hook at $0.0014 spent, agent called request_increase (+$0.05, `inc-1`), human approved in the resolver, same session resumed and completed all 8 files | Local harness (production `src/` + hook + OTel + MCP; Jira edges faked) — **not** live Forge |
 | [`../screens/sample-dashboard-desktop.png`](../screens/sample-dashboard-desktop.png), [`../screens/sample-panel-over-desktop.png`](../screens/sample-panel-over-desktop.png), [`../screens/landing-desktop.png`](../screens/landing-desktop.png) (+ mobile/within) | Fresh sample-scenario screens, SAMPLE-labelled ($2.37 of $2.00, +$1.00 pending, cheapest unblock +$0.38) | Local harness / static landing, regenerated 2026-12-22 — **not** live Jira |

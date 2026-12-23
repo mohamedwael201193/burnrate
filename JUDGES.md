@@ -2,7 +2,7 @@
 
 **A Jira issue gets an AI budget. Through the optional gate, a model request the issue cannot pay for is not sent. Done is refused over the limit, and only a person can approve more.**
 
-**What you install is not all of this repository.** Production runs v2.25.0. Spend tickets, the unreported-spend rule, the project cap at Done, the Done-on-error setting, Confirm spend and reservation-on-by-default are in this repository, tested and seen in local sessions. They are **not deployed** to either install.
+**What you install is not all of this repository.** Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install.
 
 Category: **Apps for Software Teams**. Bonus: **Best app with Atlassian MCP**, through the Forge `rovo:mcp` module.
 
@@ -17,7 +17,7 @@ Category: **Apps for Software Teams**. Bonus: **Best app with Atlassian MCP**, t
 | 20 seconds | [See a request held](https://burnrate-james32135s-projects.vercel.app/#held) | One recorded run, bar by bar: the next request did not fit the budget and waited, the approval came, that same request went on, all tests passed. Real agent, local stand-in for Jira, scripted approval |
 | Nothing but this page | [Read a recorded run](docs/evidence/JUDGE-RUN.md) of `npm run judge`. With the repository you can run it: no install, no Atlassian account | The same path through the production handlers, PASS or REFUSED per step |
 
-App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. Jira only, on purpose: one product, one install.
+App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The installed app is for Jira. The repository adds one optional Confluence macro.
 
 ## In Jira: the sample, step by step
 
@@ -59,10 +59,10 @@ Two installs, never mixed. Production is what you install.
 | Project cap, also when the cap cannot be read | Not tried | **Yes**, 22 December |
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
 | Reservation rule in the hook | Earlier opt-in form, hand-fed payloads, 22 December ([capture](docs/evidence/PRODUCTION-MCP.md)) | Deployed, not run live |
-| Reservation on by default, tickets, new Done rules, Confirm spend | Not deployed | Not deployed. Tested locally; [one local session](docs/evidence/TICKET-SESSION.md) |
+| Reservation on by default, tickets, signed receipts, strict Done, Confirm spend, gadget, macro, Automation actions | Not deployed | Not deployed. Tested locally; [one local session](docs/evidence/TICKET-SESSION.md) |
 | Rovo agent | In the manifest, never exercised | Same |
 
-Production runs v2.25.0. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 324/324, `npm run judge` 23/23.
+Production runs v2.25.0. The sessions in the right-hand column ran on development version 2.7.0. Local: `npm test` 385/385, `npm run judge` 25/25, `npm run attacks` 27/27 blocked.
 
 **The whole chain in one run**, on the local harness with the app's production code: a real Claude Code agent got a 14-file refactor and a $0.40 budget, and was asked for one file per step. It reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved by a scripted click in the panel, and finished with every test passing. On a $0.35 budget its next command was denied. The ledger equals Claude Code's own total each time ([five runs](docs/evidence/BILLING-SESSION.md), and the video). **Then the same work through the gate:** at $0.3569 of $0.40 it held the next request, a scripted approval came, the same request went on by itself, and the agent finished with 21 of 21 tests passing ([seven runs](docs/evidence/GATE-SESSION.md), after the video). What no run has joined yet is that chain with the reservation going through Atlassian MCP.
 
@@ -70,11 +70,11 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 ## Judge FAQ
 
-**Does it stop the agent, or only warn?** It stops it, twice. The gate does not send a model request the ticket cannot pay for. At 100% the hook denies every tool call except the four Burnrate tools that cannot spend, and loading those four. From 80% it warns and denies subagents.
+**Does it stop the agent, or only warn?** It stops it, twice. The gate does not send a model request the ticket cannot pay for. At 100% the hook denies every tool call except the Burnrate tools that cannot spend, and loading those. From 80% it warns and denies subagents.
 
 **So can an issue never go over budget?** With the hook alone it can, because cost arrives after each request. On budgets of $0.20 to $0.40 the same refactor ended $0.03 to $0.13 over, and on budgets under one cent at 1.2× to 3.05× the limit. So we built the gate, which checks *before* each request. In seven runs of the same refactor, on $0.20 to $0.40, none ended over. That is a local harness and one task, not a proof for every case; [what can still pass the gate](docs/evidence/GATE-SESSION.md#what-can-still-pass-it) is a short list.
 
-**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Over budget, Done is still refused. In this repository, where a site requires spend tickets, cost without a ticket is held and Done waits for a person.
+**What if a developer deletes the hook, or starts Claude Code without the gate?** Then that stop is gone. Both are files on their machine. Over budget, Done is still refused. In this repository Done is also refused when nothing was reported, until a person confirms what the work cost. That check runs in Forge, not on the developer's machine. `npm run attacks` tries it 27 ways.
 
 **Does it have to reserve first?** In this repository, yes by default: without an Atlassian MCP reservation the first tool call is refused. A machine can set `BURNRATE_REQUIRE_RESERVATION=off`, unless the site requires tickets ([details](docs/SETUP.md#the-reservation-rule)). Not deployed; the installed v2.25.0 has the rule as an opt-in.
 
@@ -98,7 +98,7 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. `npm test` 324/324, 96 captured checks in [`docs/evidence`](docs/evidence/README.md) |
+| Technological implementation | Live table above. Rules in one pure file, `src/budget.js`; hook, Done validator, MCP tools and panel all use it. Every stored record is signed and checked (`src/receipt.js`). `npm test` 385/385, 96 captured checks in [`docs/evidence`](docs/evidence/README.md) |
 | Design | The [mirror](https://burnrate-mirror.vercel.app) and the panel: one meter everywhere for spent, held and limit. One paste connects an agent |
 | Potential impact | Anyone who runs coding agents on tickets. The panel prices the smallest approval that unblocks the work, and the dashboard shows cost per Done issue. No savings figure is claimed. Project cap, 80% alert and unreserved-spend flags are on the dashboard |
 | Innovation | The ticket's budget is enforced at four points on measured cost: when work is reserved, before each model request (when started through the gate), before each tool call, and at Done. The agent can ask but has no way to approve. **An approval on the ticket releases the very request that was held,** so nobody restarts the agent. The gate waits 300 s by default (`BURNRATE_GATE_WAIT`), then stops, and you continue with `--continue` |
@@ -106,8 +106,9 @@ The production refusal is on sample data with the sample's $2.00 budget. Until v
 
 ## Reproduce locally
 
-1. `npm run judge`: reserve, measure, hook deny, approve, Done, then tickets and Confirm spend, 23/23 steps, through this repository's handlers. Jira and storage are labelled stand-ins.
+1. `npm run judge`: reserve, measure, hook deny, approve, Done, then tickets, a missing receipt, an altered record and Confirm spend, 25/25 steps, through this repository's handlers. Jira and storage are labelled stand-ins.
 2. `npm test`: the rules, captured Claude Code payloads, and a rogue agent whose four break-out attempts are refused.
-3. `npm run replay`: the recorded session, request by request, and how far past its budget it stopped.
+3. `npm run attacks`: 27 ways to reach Done without the cost being accounted for, against the functions Forge calls, with no hook present.
+4. `npm run replay`: the recorded session, request by request, and how far past its budget it stopped.
 
 This does not replace the live proofs above.
