@@ -27,13 +27,13 @@ export async function serve(dir) {
   const dist = path.join(ROOT, dir);
   const conf = path.join(dist, 'vercel.json');
   const { redirects = [], rewrites = [] } = fs.existsSync(conf) ? JSON.parse(fs.readFileSync(conf, 'utf8')) : {};
-  const rule = (list, p) => list.find(({ source }) => (source.endsWith('/:path*') ? `${p}/`.startsWith(source.slice(0, -6)) : p === source))?.destination;
+  const rule = (list, p) => list.find(({ source }) => new RegExp(`^${source}$`).test(p))?.destination; // sources use (.*): on Vercel :path* misses a trailing slash
   const server = http.createServer((req, res) => {
     const p = path.normalize(new URL(req.url, 'http://x').pathname);
     const to = rule(redirects, p);
     if (to) { res.writeHead(307, { location: to }); return res.end(); }
     let f = process.env.DASH && p.startsWith('/dash/') ? path.join(process.env.DASH, p.slice(6)) : path.join(dist, rule(rewrites, p) ?? p);
-    if (f.endsWith('/')) f += 'index.html';
+    if (f.endsWith('/') || fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) f = path.join(f, 'index.html');
     if (![dist, process.env.DASH].some((d) => d && f.startsWith(d)) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' });
     return res.end(fs.readFileSync(f));

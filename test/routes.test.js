@@ -13,7 +13,7 @@ const appHash = new Function(`${read('static/landing/app/index.html').match(/fun
 // What a browser ends up showing: the redirect, then the forward page. It keeps the fragment, as the redirect names none.
 const follow = (url) => {
   const [path, hash = ''] = url.split('#');
-  const to = redirects.find(({ source }) => (source.endsWith('/:path*') ? `${path}/`.startsWith(source.slice(0, -6)) : source === path))?.destination ?? path;
+  const to = redirects.find(({ source }) => new RegExp(`^${source}$`).test(path))?.destination ?? path;
   assert.ok(!to.includes('#'), 'a redirect with its own fragment would drop the old one');
   return parse(appHash(to, hash && `#${hash}`));
 };
@@ -24,7 +24,8 @@ test('routes: old links open the view that replaced them', () => {
     ['/proof.html', 'proof', null], ['/proof.html#gate-session', 'proof', 'gate-session'], ['/judges.html', 'proof', 'judges'], ['/judges.html#anything', 'proof', 'judges'],
     ['/app', 'home', null], ['/app/', 'home', null], ['/app/setup', 'setup', null], ['/app/issues/BURN-1', 'issues', 'BURN-1'], ['/app/nonsense', 'home', null],
   ]) assert.deepEqual(follow(url), { view, sub }, url);
-  assert.deepEqual(rewrites, [{ source: '/app/:path*', destination: '/app/index.html' }]);
+  assert.deepEqual(rewrites, [{ source: '/app/(.*)', destination: '/app/index.html' }]);
+  assert.ok([...redirects, ...rewrites].every((r) => !r.source.includes(':path*')), 'Vercel answers 404 for /demo/ under /demo/:path*');
   assert.ok(redirects.every((r) => r.permanent === false));
 });
 
