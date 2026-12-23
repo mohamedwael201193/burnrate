@@ -1,0 +1,25 @@
+/* The small surfaces that live inside someone else's page: dashboard gadget, Confluence macro, settings forms. */
+html, body { background: transparent; }
+.sf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 4px 4px 12px; }
+.sf h2 { font-size: 15px; }
+.sf-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.sf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.sf-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sf-list > li > p { grid-column: 1 / -1; font-size: 14px; overflow-wrap: anywhere; }
+.sf-name { min-width: 0; overflow-wrap: anywhere; }
+.sf-scroll { overflow-x: auto; }
+.sf table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sf th { padding: 6px 12px 6px 0; color: var(--muted); font-weight: 600; text-align: left; white-space: nowrap; }
+.sf td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.sf .r { text-align: right; }
+.sf td a.mono { white-space: nowrap; }
+.sf-state { white-space: nowrap; font-weight: 650; }
+.sf-state.ready { color: var(--go); }
+.sf-state.blocked { color: var(--stop); }
+.sf-form { display: grid; gap: 18px; max-width: 460px; padding: 16px; }
+.sf-form label { display: grid; gap: 6px; font-weight: 650; }
+.sf-form label.tick { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; }
+.sf-form input:not([type="checkbox"]) { min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); font-weight: 400; }
+.sf-form input[type="checkbox"] { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--ink); }
+.sf-form small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.sf-keys { display: flex; gap: 12px; }

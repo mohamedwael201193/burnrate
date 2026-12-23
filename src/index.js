@@ -6,6 +6,8 @@ import { createTransact, createKvsLock, createMutex } from './transact.js';
 import { createLedgerStore, createReceiptKey, RECEIPT_KEY } from './receipt.js';
 import { createProjectStore } from './project.js';
 import { createPublisher } from './property.js';
+import { auditFns, gadgetFns } from './audit.js';
+import { askForBudget, checkTicketBudget } from './automation.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, budgetAdmin, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
@@ -167,6 +169,23 @@ const resolverDeps = {
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
     comment: jiraComment,
     getProperty: propertyReader(() => api.asUser()),
+    // Keys matching a query, as the calling user (the Confluence macro's sprint filter).
+    async searchKeys(jql, max = 1000) {
+      const keys = [];
+      let nextPageToken;
+      do {
+        const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ jql, maxResults: 100, fields: ['summary'], ...(nextPageToken ? { nextPageToken } : {}) }),
+        });
+        if (!res.ok) throw new Error(`Jira search returned HTTP ${res.status}`);
+        const data = await res.json();
+        keys.push(...(data.issues || []).map((i) => i.key));
+        nextPageToken = data.nextPageToken;
+      } while (nextPageToken && keys.length < max);
+      return keys;
+    },
   },
   syncProject: (projectKey) => publisher.syncProject(projectKey),
   async setProjectCap(projectKey, capUsd, who) {
@@ -245,6 +264,10 @@ export const requestIncreaseAction = viaAction('request_increase');
 export const spendReport = viaAction('spend_report');
 export const reconcileStatus = viaAction('reconcile_status');
 
+// --- Jira Automation actions: run as the person whose connection the rule uses (src/automation.js).
+export const automationCheck = (payload, context) => checkTicketBudget(payload, resolverDeps, context);
+export const automationAsk = (payload, context) => askForBudget(payload, resolverDeps, context);
+
 export const validate = (args) => validateTransition(args, deps);
 
 // --- Weekly, per installation: report stored account IDs to Atlassian and erase the closed ones (src/privacy.js).
@@ -276,3 +299,12 @@ export async function propertySync() {
 const resolver = new Resolver();
 for (const [name, fn] of Object.entries(resolverFns)) resolver.define(name, (req) => fn(req, resolverDeps));
 export const panelResolver = resolver.getDefinitions();
+
+// The dashboard gadget and the Confluence macro each get their own resolver with one read-only function (src/audit.js).
+const readOnly = (fns) => {
+  const r = new Resolver();
+  for (const [name, fn] of Object.entries(fns)) r.define(name, (req) => fn(req, resolverDeps));
+  return r.getDefinitions();
+};
+export const gadgetResolver = readOnly(gadgetFns);
+export const auditResolver = readOnly(auditFns);

@@ -201,13 +201,15 @@ test('seed: secret is never sent over plain http to a remote host', async () => 
     /must be https/);
 });
 
-test('manifest: Jira-only, rovo:mcp tools match action keys, minimal scopes, app.rovo present', () => {
+test('manifest: Jira required, Confluence optional, rovo:mcp tools match action keys, minimal scopes, app.rovo present', () => {
   const y = fs.readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
-  assert.ok(!/confluence/i.test(y.replace(/#.*$/gm, '')), 'no Confluence modules (rovo:mcp Jira-only)');
+  assert.match(y, /compatibility:\n {4}jira:\n {6}required: true\n {4}confluence:\n {6}required: false\n/);
   const tools = [...y.match(/rovo:mcp:[\s\S]*?tools:\n((?:\s+- .+\n)+)/)[1].matchAll(/- ([\w-]+)/g)].map((m) => m[1]);
   const actionSection = y.slice(y.indexOf('\n  action:'), y.indexOf('\n  function:'));
   const actions = [...actionSection.matchAll(/^ {4}- key: ([\w-]+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(tools.sort(), actions.sort());
+  const automation = [...y.match(/automation:actionProvider:[\s\S]*?actions:\n((?:\s+- .+\n)+)/)[1].matchAll(/- ([\w-]+)/g)].map((m) => m[1]);
+  assert.deepEqual(automation, ['check-ticket-budget', 'ask-for-budget']);
+  assert.deepEqual([...tools, ...automation].sort(), actions.sort());
   assert.deepEqual([...y.matchAll(/^ {4}- ([\w:.-]+)$/gm)].map((m) => m[1]),
     ['storage:app', 'read:jira-work', 'write:jira-work']);
   assert.match(y, /rovo:\n {4}tag: burnrate/);

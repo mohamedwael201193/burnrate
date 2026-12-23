@@ -17,7 +17,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { emptyLedger } from '../src/budget.js';
+import { createLedgerStore } from '../src/receipt.js';
+import { gadgetFns, auditFns } from '../src/audit.js';
 import { callTool } from '../src/mcp.js';
 import { checkSecret, handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { resolverFns, validate } from '../src/resolvers.js';
@@ -38,10 +39,20 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
 const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 1));
 const issues = () => readJson(ISSUES, {}); // { KEY: {summary, status, visible, editable} }  <- the faked Jira edge
 
+// Ledgers are signed and checked as on Forge; the key is a fixed local one.
+const ledgers = createLedgerStore({
+  read: async (k) => readJson(STORE, {})[k] || null,
+  write: async (l) => { const s = readJson(STORE, {}); s[l.issueKey] = l; writeJson(STORE, s); },
+  key: async () => 'local-harness-receipt-key',
+});
+const listLedgers = () => Promise.all(Object.keys(readJson(STORE, {})).map(ledgers.load));
+const fns = { ...resolverFns, ...gadgetFns, ...auditFns };
 const deps = {
-  load: async (k) => readJson(STORE, {})[k] || emptyLedger(k),
-  save: async (l) => { const s = readJson(STORE, {}); s[l.issueKey] = l; writeJson(STORE, s); },
-  listLedgers: async () => Object.values(readJson(STORE, {})),
+  load: ledgers.load,
+  save: ledgers.save,
+  listLedgers,
+  listProjectLedgers: async (projectKey) => (await listLedgers()).filter((l) => l.projectKey === projectKey),
+  getProjectCap: async (projectKey) => (process.env.HARNESS_CAP && projectKey === 'BURN' ? Number(process.env.HARNESS_CAP) : null),
   jira: {
     bulkFetch: async (keys) => keys.filter((k) => issues()[k]?.visible !== false && issues()[k]).map((k) => ({ key: k, summary: issues()[k].summary, status: issues()[k].status || 'To Do' })),
     canEdit: async (k) => issues()[k]?.editable !== false,
@@ -107,7 +118,7 @@ http.createServer((req, res) => {
       }
       if (p.startsWith('/invoke/')) {
         const name = decodeURIComponent(p.slice(8));
-        const fn = resolverFns[name];
+        const fn = fns[name];
         if (!fn) return send(res, 404, { error: `no resolver ${name}` });
         const { payload, issueKey } = body ? JSON.parse(body) : {};
         // Same request shape Forge gives a resolver: { payload, context }. The human is one fixed fake account.
@@ -122,10 +133,10 @@ http.createServer((req, res) => {
       }
       if (p === '/harness/ledgers') return send(res, 200, readJson(STORE, {}));
       if (p === '/harness/log') return send(res, 200, fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '', 'text/plain');
-      const m = p.match(/^\/(panel|dashboard)(\/.*)?$/);
+      const m = p.match(/^\/(panel|dashboard|gadget|audit|audit-config|automation-check|automation-ask)(\/.*)?$/);
       if (m) {
         if (!m[2]) { res.writeHead(302, { Location: `/${m[1]}/${u.search}` }); return res.end(); }
-        return serveStatic(res, m[1] === 'panel' ? 'issue-panel' : 'dashboard', m[2].slice(1));
+        return serveStatic(res, m[1] === 'panel' ? 'issue-panel' : m[1], m[2].slice(1));
       }
       if (p === '/') return send(res, 200, '<!doctype html><meta charset=utf-8><title>Burnrate local harness</title><body style="font:16px system-ui;background:#101010;color:#f4f4f5;padding:24px"><p>Local harness (not Forge). <a style="color:#6DB1FF" href="/dashboard/">Dashboard</a> · <a style="color:#6DB1FF" href="/panel/?issue=BURN-1">Panel BURN-1</a></p>', 'text/html');
       send(res, 404, { error: 'not found' });

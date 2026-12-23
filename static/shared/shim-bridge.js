@@ -6,5 +6,13 @@ export async function invoke(name, payload) {
   if (!r.ok) throw new Error(`harness ${name}: HTTP ${r.status}`);
   return r.json();
 }
-export const view = { theme: { enable: async () => {} } };
+// ?config=<JSON> stands in for a macro's saved settings; what a form hands over is kept on window for the checks.
+const config = JSON.parse(new URLSearchParams(location.search).get('config') || '{}');
+export const view = {
+  theme: { enable: async () => {} },
+  getContext: async () => ({ extension: { config, data: { inputs: config } } }),
+  submit: async (v) => { window.submitted = v; },
+  close: async () => { window.closed = true; },
+};
+export const events = { on: async () => ({ unsubscribe() {} }) };
 export const router = { open: async () => {}, navigate: async () => {} };

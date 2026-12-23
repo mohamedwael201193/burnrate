@@ -1,3 +1,4 @@
+# A Jira app. Confluence is optional and adds one read-only macro; see app.compatibility at the end.
 modules:
   jira:issuePanel:
     - key: burnrate-panel
@@ -13,6 +14,36 @@ modules:
         function: panelResolver
       title: Burnrate+
       icon: resource:dashboard-ui;icon.svg
+  jira:dashboardGadget:
+    # Read-only (src/audit.js getGadget): spend against caps, tickets Done would refuse, requests waiting for a person.
+    - key: burnrate-gadget
+      title: AI spend and blocked tickets
+      description: AI spend against each project's cap, the tickets Burnrate would not let move to Done and why, and budget requests waiting for a person. Shows only issues you can see.
+      thumbnail: resource:gadget-ui;icon.svg
+      resource: gadget-ui
+      resolver:
+        function: gadgetResolver
+  macro:
+    # Read-only (src/audit.js getAudit): the spend and approval record of one Jira project or sprint on a Confluence page.
+    - key: burnrate-audit
+      resource: audit-ui
+      resolver:
+        function: auditResolver
+      title: Burnrate AI budget audit
+      description: AI spend, budgets and approvals of a Jira project or sprint. Each reader sees only the issues Jira lets them see.
+      icon: resource:audit-ui;icon.svg
+      layout: block
+      config:
+        resource: audit-config-ui
+        title: Burnrate AI budget audit
+        viewportSize: medium
+        openOnInsert: true
+  automation:actionProvider:
+    # src/automation.js. Neither action approves or confirms anything.
+    - key: burnrate-automation
+      actions:
+        - check-ticket-budget
+        - ask-for-budget
   jira:entityProperty:
     # Index the `burnrate` issue property (written by the app on every ledger change, src/property.js) so JQL can search
     # it, e.g. burnrateStatus = "unreported", burnrateOverCap = "yes", burnrateSpendUsd > 1.
@@ -238,6 +269,99 @@ modules:
           type: string
           required: true
           description: Jira issue key, for example BURN-1
+    - key: check-ticket-budget
+      name: Check AI budget
+      function: automationCheck
+      actionVerb: GET
+      description: Gets whether Burnrate would let a work item move to Done, with its AI spend
+        and budget. Can stop the rule when Done would be refused.
+      config:
+        resource: automation-check-ui
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The work item to check, usually {{issue.key}}
+        stopWhenRefused:
+          title: Stop the rule when Done would be refused
+          type: boolean
+          required: false
+          description: Ends the rule with Burnrate's reason instead of going on
+      outputs:
+        status:
+          description: ready, over-budget, over-project-cap, unreported, held, no-ticket, no-receipt or record-altered
+          type: string
+          nullable: false
+        doneAllowed:
+          description: Whether Burnrate would let the work item move to Done
+          type: boolean
+          nullable: false
+        spentUsd:
+          description: AI spend counted on the work item, in USD
+          type: number
+          nullable: false
+        budgetUsd:
+          description: AI budget of the work item, in USD
+          type: number
+          nullable: false
+        heldUsd:
+          description: Reported cost waiting for a person to confirm, in USD
+          type: number
+          nullable: false
+        reason:
+          description: One sentence saying why
+          type: string
+          nullable: false
+      outputContext:
+        entityName: budget
+        outputType: OBJECT
+        outputDomain: jira
+    - key: ask-for-budget
+      name: Ask a person for more AI budget
+      function: automationAsk
+      actionVerb: CREATE
+      description: Files a budget increase request on a work item. A person approves or rejects it
+        in the Burnrate panel; the rule cannot.
+      config:
+        resource: automation-ask-ui
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The work item to ask for, usually {{issue.key}}
+        amountUsd:
+          title: Amount USD
+          type: number
+          required: true
+          description: Additional USD to ask for, at most 1000
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Shown to the person who decides
+      outputs:
+        requestId:
+          description: Id of the waiting request
+          type: string
+          nullable: false
+        amountUsd:
+          description: Amount asked for, in USD
+          type: number
+          nullable: false
+        alreadyWaiting:
+          description: Whether the same request was already waiting, so none was added
+          type: boolean
+          nullable: false
+        result:
+          description: One sentence saying what happened
+          type: string
+          nullable: false
+      outputContext:
+        entityName: request
+        outputType: OBJECT
+        outputDomain: jira
   function:
     - key: ingest
       handler: index.ingest
@@ -264,22 +388,46 @@ modules:
       timeoutSeconds: 300
     - key: reconcileStatus
       handler: index.reconcileStatus
+    - key: automationCheck
+      handler: index.automationCheck
+    - key: automationAsk
+      handler: index.automationAsk
+    - key: gadgetResolver
+      handler: index.gadgetResolver
+    - key: auditResolver
+      handler: index.auditResolver
 resources:
   - key: panel-ui
     path: static/issue-panel/dist
   - key: dashboard-ui
     path: static/dashboard/dist
+  - key: gadget-ui
+    path: static/gadget/dist
+  - key: audit-ui
+    path: static/audit/dist
+  - key: audit-config-ui
+    path: static/audit-config/dist
+  - key: automation-check-ui
+    path: static/automation-check/dist
+  - key: automation-ask-ui
+    path: static/automation-ask/dist
 permissions:
   # Minimal scopes, each used: storage:app = KVS ledgers, lock keys and the encrypted receipt key.
-  # read:jira-work = asUser bulkfetch (visibility filter, titles), mypermissions
+  # read:jira-work = asUser bulkfetch and search (visibility filter, titles, sprint), mypermissions
   # (Browse/Edit/Administer-projects checks) and reading the `burnrate` issue property.
   # write:jira-work = asApp PUT of that property and asApp issue comments (over budget, approve,
-  # reject). No Confluence, user, or configuration scopes.
+  # reject). No Confluence, user, or configuration scopes: the macro reads nothing from Confluence.
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
 app:
+  # One app on one site. Jira is where it works; a site without Confluence only lacks the macro.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   runtime:
     name: nodejs24.x
     memoryMB: 256

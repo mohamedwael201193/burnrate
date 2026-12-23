@@ -6,8 +6,13 @@
   "scripts": {
     "build:panel": "vite build --config issue-panel/vite.config.js",
     "build:dashboard": "vite build --config dashboard/vite.config.js",
-    "build": "npm run build:panel && npm run build:dashboard",
-    "build:shim": "vite build --mode shim --config issue-panel/vite.config.js && vite build --mode shim --config dashboard/vite.config.js",
+    "build:gadget": "vite build --config gadget/vite.config.js",
+    "build:audit": "vite build --config audit/vite.config.js",
+    "build:audit-config": "vite build --config audit-config/vite.config.js",
+    "build:automation-check": "vite build --config automation-check/vite.config.js",
+    "build:automation-ask": "vite build --config automation-ask/vite.config.js",
+    "build": "npm run build:panel && npm run build:dashboard && npm run build:gadget && npm run build:audit && npm run build:audit-config && npm run build:automation-check && npm run build:automation-ask",
+    "build:shim": "vite build --mode shim --config issue-panel/vite.config.js && vite build --mode shim --config dashboard/vite.config.js && vite build --mode shim --config gadget/vite.config.js && vite build --mode shim --config audit/vite.config.js && vite build --mode shim --config audit-config/vite.config.js && vite build --mode shim --config automation-check/vite.config.js && vite build --mode shim --config automation-ask/vite.config.js",
     "build:mirror": "vite build --config mirror/vite.config.js && vite build --mode mirror --config issue-panel/vite.config.js && vite build --mode mirror --config dashboard/vite.config.js"
   },
   "dependencies": {
