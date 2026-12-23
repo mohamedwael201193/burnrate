@@ -4,11 +4,11 @@
 
 Install the app in Jira, connect Claude Code, and change the settings.
 
-**Read this first.** Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. This page describes the repository. The install link, and the Setup tab you get from it, are v2.25.0.
+Production runs v3.1.0, deployed from this repository on 23 December 2026.
 
 ## Setup for admins
 
-Install it in Jira. Confluence is optional and only adds the audit macro; it is not in the deployed version (see [Limitations](TRUST.md#limitations)).
+Install it in Jira. Confluence is optional and only adds the audit macro (see [Limitations](TRUST.md#limitations)).
 
 1. **Install.** Use the signed install link (generated once 2026-12-21; do not regenerate — regenerating invalidates it; sharing links install the production environment):
 
@@ -25,11 +25,11 @@ Install it in Jira. Confluence is optional and only adds the audit macro; it is 
    npx forge install --site <your-site>.atlassian.net --product jira -e production
    ```
 
-   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v2.25.0 on burnrate.atlassian.net.
+   App ID: `bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c`. The UI build is required; `static/*/dist` is not in the repo. Fresh uninstall + reinstall verified on a clean demo site 2026-12-22; production runs v3.1.0 on burnrate.atlassian.net.
 
-2. **Generate the install secret.** Dashboard → Setup tab → **Generate install secret** (site admin). No terminal needed. On a new install, this branch also sets spend tickets to **Required** at this step ([site settings](#site-settings)). Without a secret both webtriggers return 503 with that instruction; a wrong secret gets 401. **Rotate secret** revokes the old value immediately.
+2. **Generate the install secret.** Dashboard → Setup tab → **Generate install secret** (site admin). No terminal needed. On a new install, this also sets spend tickets to **Required** at this step ([site settings](#site-settings)). Without a secret both webtriggers return 503 with that instruction; a wrong secret gets 401. **Rotate secret** revokes the old value immediately.
 
-3. **Attach the validator to Done.** Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish. It refused BURN-1 in production on 2026-12-22, on sample data.
+3. **Attach the gate to Done.** Dashboard → Setup → step 5 → pick the project → **Attach the gate to Done** (Jira admin). It adds the Burnrate validator to every transition into a Done status and changes nothing else on the workflow. If other projects share that workflow, it asks first. **Take the gate off** undoes it, and so does uninstalling the app. By hand: Project settings → Workflows → edit → transition into Done → Rules → Validators → "Burnrate budget validator" → Publish.
 
 4. **Enable external MCP.** Atlassian Administration → Apps → Sites → your site → Connected apps → Burnrate+ → Details → **Enable tools**. Off by default and set per installation; without it the sign-in page has no site to pick. With the reservation rule on, an agent cannot work without these tools. On 22 December the endpoint answered OAuth calls made by our own script ([what that shows](evidence/PRODUCTION-MCP.md)).
 
@@ -37,7 +37,7 @@ Install it in Jira. Confluence is optional and only adds the audit macro; it is 
 
 ## Setup for Claude Code users
 
-One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in (this branch's tab adds `--actor`, your account ID). Its last line there starts plain `claude`; the gate line below comes from these docs. The downloaded files are whatever is published on the landing site; this branch's hook files are not deployed, so take them from the repository's `hooks/` folder to get what this page describes.
+One command per project folder. The Setup tab prints it with your site's addresses and your issue key filled in. Its last line there starts plain `claude`; the gate line below comes from these docs.
 
 ```
 curl -fsSLO https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs
@@ -85,7 +85,7 @@ What can still pass it: [the list](evidence/GATE-SESSION.md#what-can-still-pass-
 
 ## The reservation rule
 
-On by default. **In this repository only, not deployed.** The hook refuses a tool call unless the issue has an open reservation made through the Atlassian MCP server (`rovo:mcp`). Over budget, everything is refused anyway.
+On by default. The hook refuses a tool call unless the issue has an open reservation made through the Atlassian MCP server (`rovo:mcp`). Over budget, everything is refused anyway.
 
 | `BURNRATE_REQUIRE_RESERVATION` | A tool call needs |
 |---|---|
@@ -112,14 +112,45 @@ Dashboard → **Rules for this site**. Only a site admin can change them.
 | Spend tickets | Required: cost with no ticket is held. Optional: it counts as spend | Optional. A new install is set to Required when its first secret is generated |
 | If Burnrate cannot check a budget at Done | Block it, or Let it through | Block it |
 | Which issues need a spend receipt at Done | Every issue, or Only where an agent worked | Every issue |
+| Whose word counts for the cost | Reported, checked where a receipt exists, or Only the provider's | Reported |
 
 With "Let it through", an outage can let an issue close unchecked. The setting is read from the same storage that may be failing: a running instance uses the value it last read, and otherwise blocks.
 
 With "Only where an agent worked", an issue with no reservation, cost or stop closes freely. That also covers an agent that never contacted Burnrate.
 
+## Provider receipts
+
+Agents report their own cost. This checks it against what was billed.
+
+1. On the server where your LLM gateway runs, never where an agent works:
+
+   ```
+   curl -fsSLO https://burnrate-james32135s-projects.vercel.app/provider-receipt.mjs
+   node provider-receipt.mjs new-key --key burnrate-provider.pem
+   ```
+
+2. Paste the `brk_…` line it prints into Dashboard → Setup → **Provider receipts** (site admin).
+3. Give each ticket its own gateway key whose alias is the issue key, for example `BURN-12`, or write a map: `{"<API key ID or alias>": "BURN-12"}`.
+4. Run this on a schedule. Keep `--since` fixed: totals are "so far", counted from that day.
+
+   ```
+   node provider-receipt.mjs send --key burnrate-provider.pem --url "<mcp webtrigger URL>" --source litellm --since 2026-12-01
+   ```
+
+| `--source` | Reads | Needs | How late the log is |
+|---|---|---|---|
+| `litellm` | `/spend/logs/v2` on your proxy | `LITELLM_URL`, `LITELLM_KEY` | about two minutes |
+| `anthropic` | The organisation's cost report, by API key | `ANTHROPIC_ADMIN_KEY` | usually up to 4 hours |
+| `openai` | The organisation's costs, by API key | `OPENAI_ADMIN_KEY` | up to a day |
+| `file` | `{"through": time, "rows": [{"key", "usd", "requests"}]}` | `--file` | up to you |
+
+`--dry-run` prints the totals and sends nothing. The three provider readers are written from the providers' documentation and tested on that shape; we have not run them on a real account.
+
+A bill higher than the reported cost, beyond a cent or 5%, refuses Done on every site with a key. For strict verification, set **Whose word counts for the cost** to **Only the provider's**: Done then also waits for a receipt newer than the agent's last work. Do that with a gateway. With OpenAI's daily log, a ticket would wait until the next day.
+
 ## The Done rules
 
-Done is refused when the issue is over budget; when its project is at its cap and agents have worked on the issue; when the stored record does not match its signature; when an agent reservation has no reported cost; when cost is held or came with no ticket; when there is no receipt at all; or when Burnrate cannot check. In all but the first two and the last, someone with Edit Issues opens the panel and chooses **Confirm spend**, typing what the work cost, 0 included. The confirmer may be the account the agent used; that is recorded and shown.
+Done is refused when the provider billed more than was reported; when the issue is over budget; when its project is at its cap and agents have worked on the issue; when the stored record does not match its signature; when an agent reservation has no reported cost; when cost is held or came with no ticket; when there is no receipt at all; or when Burnrate cannot check. In all but over budget, over the cap and cannot check, someone with Edit Issues opens the panel and chooses **Confirm spend**, typing what the work cost, 0 included. The confirmer may be the account the agent used; that is recorded and shown.
 
 ## Moving an existing install
 
@@ -130,7 +161,7 @@ Done is refused when the issue is over budget; when its project is at its cap an
 
 ## Dashboard gadget, Automation and Confluence
 
-In this repository only, not deployed, and not yet tried inside Jira or Confluence.
+Deployed, and not yet opened inside Jira or Confluence by us.
 
 - **Gadget.** Jira dashboard → Add gadget → **AI spend and blocked tickets**. It shows spend against project caps, the tickets Done would refuse and why, and requests waiting.
 - **Automation.** In a rule, add **Check AI budget** (it can stop the rule with Burnrate's reason) or **Ask a person for more AI budget**. They run as the account the rule's connection uses, which needs Browse for the first and Edit Issues for the second. Neither approves anything.
@@ -178,8 +209,8 @@ To see what the hook would do now, without recording a stop on the issue: `node 
 | Command | What it does | Atlassian account |
 |---|---|---|
 | `npm run judge` | One-command judge path: reserve → measure → hook deny + stop record → human approve → Done gate, PASS/REFUSED per step | no |
-| `npm test` | 385 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
-| `npm run attacks` | 27 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
+| `npm test` | 429 tests: rules, captured payloads, surfaces, manifest, rogue drill, attack suite | no |
+| `npm run attacks` | 39 ways to reach Done without the cost being accounted for, each blocked in Forge code | no |
 | `npm run manifest` | `manifest.yml` against the schema and rules in the Forge CLI package | no |
 | `npm --prefix static ci && npm run build:ui` | Build panel + dashboard Custom UI | no |
 | `npm run replay` | Replays the recorded session: the overshoot numbers, then the same requests against other caps (`-- --cap 0.005`) | no |

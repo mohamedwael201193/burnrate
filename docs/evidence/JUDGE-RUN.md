@@ -1,6 +1,6 @@
 # `npm run judge`, recorded (2026-12-23)
 
-The whole path through the production handlers on one machine: no install, no Atlassian account. Jira and storage are labelled stand-ins and the money is the sample. This is the full output of one run, from the code in this repository, some of which is not deployed to either install. `npm test` fails if the README lines taken from it go stale.
+The whole path through the production handlers on one machine: no install, no Atlassian account. Jira and storage are labelled stand-ins and the money is the sample. This is the full output of one run, from the code in this repository. `npm test` fails if the README lines taken from it go stale.
 
 ```
 Burnrate+ judge path (local, production handlers; KVS + Jira permissions are labelled stand-ins)
@@ -36,7 +36,10 @@ REFUSED  Done with no hook and no report — Burnrate has no spend receipt for B
 PASS     Done after a person confirms — a person confirmed $0.00 in the panel resolver, and Done passes
 REFUSED  Done on a record changed outside Burnrate — The Burnrate record of BURN-2 does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. Open the Burnrate panel on BURN-2 and choose Confirm spend.
 REFUSED  two issues over one project cap — requested $2.00 but the CAP project cap allows only $1.00 more (project spent + reserved $2.00 of the $3.00 cap). Do not spend; a project admin must raise the project cap.
+REFUSED  provider receipt signed by somebody else — BAD_SIGNATURE: That receipt is not signed with the key set on this site.
+REFUSED  Done on under-reported cost — Burnrate: reported $0.01 vs verified provider usage $4.50 on BURN-4. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BURN-4 and choose Confirm spend.
+PASS     Done after a person counts it — a person counted $4.49 in the panel resolver, $4.50 is on the ledger, and Done passes
 
-JUDGE PATH PASS — 25/25 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 28/28 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 Local proof only: KVS/Jira are stand-ins and the $2.37 is the labelled sample sent as OTLP. Live Forge/Jira/rovo:mcp proofs: docs/evidence/.
 ```

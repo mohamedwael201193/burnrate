@@ -181,5 +181,5 @@ test('judge script: totals add up, first refusal within 6 clicks, labels and tes
   for (const name of cited) assert.ok(tests.includes(`test('${name}'`), `no test named ${name}`);
   for (const [, file] of doc.matchAll(/\]\((evidence\/[^)#]+)/g)) assert.ok(fs.existsSync(root(`docs/${file}`)), file);
   assert.match(doc, /Rovo agent has \*\*not\*\* been run live/);
-  assert.match(doc, /not deployed/);
+  assert.doesNotMatch(doc, /not deployed/);
 });

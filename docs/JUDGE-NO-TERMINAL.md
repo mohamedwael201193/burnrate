@@ -2,7 +2,9 @@
 
 Everything here is done in the browser, on a Jira site with Burnrate+ installed. No secret, no command line.
 
-**Which version you have.** The install link gives production v2.25.0. Spend tickets, **Confirm spend**, the strict Done rule and reservation on by default are on a later branch and are not deployed. Part C describes that branch: on v2.25.0 the Rovo agent has older instructions and there is no **Confirm spend** card.
+**Which version you have.** The install link gives production v3.1.0, which is what this page describes.
+
+**The shortest way.** Jira's top bar, **Apps**, **Burnrate+**, then **Run the demo**: three clicks. The app makes a SAMPLE ticket, attaches the Done gate and asks Jira to close it. You read Jira's own refusal: the agent reported $0.01, the provider billed $4.50. Press **Count the $4.49 and move it again**, and Jira lets it through. **Remove the demo** deletes the ticket and takes the gate off. It needs a Jira admin, because it changes a workflow. We ran these steps on live Jira by script; nobody has clicked them there yet ([capture](evidence/PROVIDER-LIVE.md)).
 
 **Who you need to be.** A project admin, or a Jira admin who can see the project.
 
@@ -30,7 +32,7 @@ The **Check the Done gate** answer is a dry run of the real rule. Step 6 is only
 
 ## B. Make Jira itself refuse Done (optional, once per workflow)
 
-All of this is Jira's own screens, about 8 clicks: Project settings, Workflows, edit the workflow, select the transition into Done, Rules, add a validator, **Burnrate budget validator**, then publish. Do it before step 5. Then moving the sample work item to Done is refused with "Burnrate: … has spent $2.37 of its $2.00 AI budget", and passes after step 5.
+Apps, Burnrate+, **Setup**, step 5: pick the project and press **Attach the gate to Done**. It needs a Jira admin. Do it before step 5 of part A. Then moving the sample work item to Done is refused with "Burnrate: … has spent $2.37 of its $2.00 AI budget", and passes after step 5.
 
 ## C. Your own budget, asked for in Rovo chat
 
@@ -66,4 +68,4 @@ You must be a project admin to approve your own request. Otherwise a second pers
 | C1 Set budget | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | yes, development: [capture](evidence/HOOK-DENY-LIVE.md) |
 | C2 to C4, C6 Rovo agent | `T: manifest: every agent action, its function, its export, its inputs and the skill exist` | **no**. The same budget tools, without the agent, ran on development over Atlassian MCP: [capture](evidence/ROVO-OAUTH-LIVE.md) |
 | C5 Approve a chat request | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | no |
-| Confirm spend | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | no (not deployed) |
+| Confirm spend | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | server function on development, scripted person: [capture](evidence/PROVIDER-LIVE.md) |

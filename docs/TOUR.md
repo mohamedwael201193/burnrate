@@ -2,7 +2,7 @@
 
 [Setup](SETUP.md) · [Trust](TRUST.md) · [Architecture](ARCHITECTURE.md) · [Evidence](EVIDENCE.md) · [README](../README.md)
 
-The screens were captured before spend tickets and Confirm spend, so they do not show them. Those are in this repository and not deployed to either install; production runs v2.25.0.
+The screens were captured before spend tickets and Confirm spend, so they do not show them. Production runs v3.1.0, which has them, and the provider check and guided demo as well.
 
 ## The problem
 
@@ -59,4 +59,4 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 
 ## Roadmap
 
-On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample. In this repository, not deployed: spend tickets, signed receipts and the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro. Next: deploy them, run a whole session on the production install, a savings study, Confluence.
+On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample, spend tickets, signed records, provider receipts and strict verification, Confirm spend, the guided demo, the dashboard gadget, the Automation actions, the Confluence macro. Next: the connector on a real provider account, a whole session on the production install, a savings study.

@@ -37,7 +37,7 @@ Best app with Atlassian MCP
 Bonus explanation, if asked:
 
 ```
-Burnrate+ declares a Forge rovo:mcp module with five action-backed tools: get-budget, reserve-budget, release-budget, request-increase and spend-report. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Four of the five were called live over OAuth on the development install on 21 December 2026, including one refused reservation; spend-report was not. On 22 December the endpoint answered OAuth calls for this app with 5 tools without a _development suffix; get-budget, reserve-budget, release-budget and spend-report were called by our own script, not Claude Code. It points to the production install, but the reply does not name the environment.
+Burnrate+ declares a Forge rovo:mcp module with six action-backed tools: get-budget, reserve-budget, release-budget, request-increase, spend-report and reconcile-status. An agent signs in through Atlassian's MCP gateway with OAuth and works with that person's Jira permissions: Browse to read, Edit Issues to write. It can reserve money before expensive work and is refused above what is left. There is deliberately no approve tool. Four were called live over OAuth on the development install on 21 December 2026, including one refused reservation. On 22 December the endpoint answered OAuth calls for this app with 5 tools without a _development suffix; get-budget, reserve-budget, release-budget and spend-report were called by our own script, not Claude Code. It points to the production install, but the reply does not name the environment.
 ```
 
 ## What it does (project description)
@@ -59,18 +59,19 @@ A cap at the AI provider or a gateway covers a key, a team or a month. It cannot
 2. Before expensive work, the agent can reserve money through Atlassian MCP. Asking for more than is left is refused.
 3. Claude Code reports the price of each request over OpenTelemetry, and it lands on the issue once. Money nobody reserved is flagged.
 4. Before each model request, a small local gate reads what the ticket has left and shortens the longest allowed answer to what it can pay, the way a petrol pump holds an amount first. If even a short answer does not fit, the request waits for a person, and an approval on the ticket releases that same request. Nobody restarts the agent. The gate waits 300 seconds by default (BURNRATE_GATE_WAIT), then stops, and you continue with --continue. Without the gate, a Claude Code hook denies the next tool call at 100%.
-5. Jira refuses to move the issue to Done while it is over budget.
+5. Jira refuses to move the issue to Done while it is over budget, while its cost is unaccounted for, or when the bill signed by your LLM gateway or provider is higher than what the agent reported.
 6. The agent can ask for more. It has no tool to approve. A person approves all of it, part of it, or the smallest amount that unblocks the work, and the panel prints a receipt.
 
 The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three checks refuse. Approve, and all three pass.
 
 ## How we built it
 
-One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work. Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 385 tests, and an attack suite of 27 attempts. Production runs v2.25.0. Spend tickets, signed spend receipts, a Done check that refuses unless the cost is accounted for, Confirm spend, a dashboard gadget, two Automation actions, an optional Confluence macro and a sixth MCP tool are in the repository, tested locally, and not deployed.
+One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work, manage:jira-configuration (for the button that puts the gate on a workflow). Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 429 tests, and an attack suite of 39 attempts. Production runs v3.1.0, with spend tickets, signed spend records, provider receipts, a Done check that refuses unless the cost is accounted for, a one-click demo, a dashboard gadget, two Automation actions, an optional Confluence macro and a sixth MCP tool.
 
 ## What ran live
 
-On the production install: Jira refused Done at $2.37 of $2.00 (sample data), and JQL found the over-budget issue.
+On 23 December 2026, development install: an agent's $0.01 against a signed bill of $4.50, and Jira answered 400 with both figures. Counted, it answered 204. The amounts and the person were scripted.
+On the production install: Jira refused Done at $2.37 of $2.00 (sample data) and on a ticket with no spend receipt, and JQL found the over-budget issue.
 On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
 On a local stand-in for Jira, in the video: a real agent on a 14-file refactor with a $0.40 budget, asked for one file per step, reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved with a scripted click, and finished with all 21 tests passing. On a $0.35 budget its next command was denied. These sessions used our backup endpoint, not Atlassian MCP.
 Not yet on production: a Claude Code MCP sign-in and an agent's own cost.
@@ -82,7 +83,7 @@ Real runs found flaws no test had. Our hook also blocked the lookup Claude Code 
 
 ## Limits
 
-The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; it is not independent metering. The gate has run on a local stand-in for Jira, not yet against a live site. On the installed app the Done check covers the issue budget, not the project cap, and lets work through if Burnrate itself fails; the change to both is not deployed. We have not measured savings and claim none.
+The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; the provider's signed receipt checks it, but cannot see a private API key, and has not been run on a real provider account yet. The gate has run on a local stand-in for Jira, not yet against a live site. We have not measured savings and claim none.
 
 ## What's next
 
@@ -94,7 +95,7 @@ The same whole session on the production install, more agents than Claude Code, 
 ```
 Built on Atlassian Forge (app ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) for Jira.
 Modules in manifest.yml: jira:issuePanel, jira:globalPage, jira:workflowValidator, jira:entityProperty, webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
-Atlassian MCP: the deployed rovo:mcp module exposes five tools (the repository adds a sixth, reconcile-status) through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (all five listed, four called; spend-report was not); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
+Atlassian MCP: the deployed rovo:mcp module exposes six tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (five listed, four called; reconcile-status came later); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
 The Claude Code hook and the secret-protected webtrigger endpoint support the product. The bonus claim rests on rovo:mcp only.
 ```
 
@@ -117,6 +118,9 @@ https://developer.atlassian.com/console/install/bfc2dcf6-c831-47c2-8f4b-dc03349b
 ```
 Jira only. Installing needs a site admin. Loading the sample and approving needs an admin of the site or the project.
 
+ONE CLICK
+0. https://burnrate-mirror.vercel.app/#demo shows the refusal on sample data. In Jira, after installing: Apps, Burnrate+, "Run the demo" (needs a Jira admin). Expect Jira's own refusal: reported $0.01 vs verified provider usage $4.50. "Count the $4.49", and it moves. "Remove the demo" deletes the ticket and takes the gate off.
+
 IN JIRA, 2 MINUTES, NO TERMINAL
 1. Open the installation link, pick your site, install.
 2. Open any Jira issue, find the Burnrate panel, click "Load sample".
@@ -125,7 +129,7 @@ IN JIRA, 2 MINUTES, NO TERMINAL
 4. Click "Clear sample". The issue is as it was. Nothing is posted on it.
 
 JIRA ITSELF REFUSES DONE (optional)
-5. Project settings, Workflows, edit, select the transition into Done, Rules, Validators, "Burnrate budget validator", Publish. Load the sample again and move the issue to Done: Jira refuses and says why. Approve, and it moves.
+5. Apps, Burnrate+, Setup, step 5: "Attach the gate to Done". Load the sample again and move the issue to Done: Jira refuses and says why. Approve, and it moves.
 
 YOUR OWN CLAUDE CODE (optional, 5 minutes)
 6. Apps, Burnrate+, Setup tab, step 1: "Generate install secret".
@@ -164,7 +168,7 @@ The files are in the owner's `devpost-gallery` folder, 3:2, under 1 MB each. Use
 2. Live Jira Cloud, production install, sample data: Jira refuses Done, and one JQL query finds the ticket.
 3. A second real session, on $0.40. Only a person can approve more, and the panel prints a receipt. Local stand-in for Jira, scripted click.
 4. That second session then finishes the job: 21 of 21 tests pass. Local stand-in for Jira.
-5. Five tools through Atlassian MCP. Four were called live over OAuth on the development install; spend-report was not. None of them approves.
+5. Six tools through Atlassian MCP. Four were called live over OAuth on the development install; spend-report and reconcile-status were not. None of them approves.
 6. Every ticket on one dashboard. Sample data, local stand-in for Jira.
 7. How late the hook alone is, measured: 3 to 13 cents over on budgets of 20 to 40 cents. The gate, built after this, checks before the request.
 8. The gate: a request that did not fit the budget waited, a scripted approval came, and that same request went on. One recorded run, local stand-in for Jira.
@@ -191,25 +195,19 @@ New project. The first commit is dated 21 December 2026, inside the submission p
 ## Forge feedback (required question; edit freely, it is your opinion)
 
 ```
-What worked: workflow validators, issue properties with JQL aliases and rovo:mcp fit together with three scopes and no server. Deploys took a couple of minutes and minor versions reached both sites without new consent.
+What worked: workflow validators, issue properties with JQL aliases and rovo:mcp fit together with four scopes and no server. Deploys took a couple of minutes and minor versions reached both sites without new consent.
 
 What cost time:
 1. External MCP tools are off by default for each install, and the app cannot read that switch. We cannot tell an admin "this is why the sign-in shows no site". A readable status would fix it.
 2. Reading a storage key that does not exist counts as a failed API request in the developer console. We had 223 "errors" that were normal reads.
-3. A validator can only be attached by hand in the workflow editor. A documented way for an app to offer it would remove our longest setup step.
+3. An app can attach its own validator through the workflow API, but the rule key and the extension ARI it needs are not in the Forge validator docs. We worked them out from a workflow edited by hand.
 4. MCP tool names carry the environment, for example request-increase_development. Allow-lists on the client side have to know that.
 5. There is no supported way to call a resolver in a test with a real user context.
 ```
 
-## AI tools used (required question)
-
-```
-Claude Code (Claude Opus, Sonnet and Haiku) wrote and reviewed code, tests, documentation, the demo mirror and the video. The video's narration is a synthetic voice (Kokoro, an open model run locally). The owner directed the work and made the product decisions. Claude Code is also the agent the product controls, and the sessions in our evidence are real Claude Code runs. [OWNER: add any other AI tool you used, then delete this bracket]
-```
-
 ## Only the owner can do these
 
-- [ ] Confirm the AI tools answer above is complete, then delete its bracket.
+- [ ] Answer the required question about tools used. The draft is in the owner's private notes, not here.
 - [ ] Eligibility boxes. Tick each only if it is true for you: of age where you live; your country is not on the exclusion list in Rules §3; not an employee, contractor or relative of the sponsor or Devpost; the work is yours, and third-party parts are used under their licences (`package.json`, and the two fonts under OFL).
 - [ ] Team: if anyone else worked on this, invite them on Devpost and make sure they accepted before the deadline. If you worked alone, leave the team as you.
 - [ ] Survey questions are about you and your experience, so they are not drafted here.

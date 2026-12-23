@@ -4,7 +4,7 @@
 
 One Forge app for Jira, one signed ledger per issue, an optional Confluence macro.
 
-Production runs v2.25.0. Spend tickets, signed spend receipts, the strict Done rule, Confirm spend, the dashboard gadget, the Automation actions, the Confluence macro, four of the JQL fields and reservation-on-by-default are in this repository and tested offline. They are **not deployed** to either install. The diagrams and lists below describe the repository; the architecture image predates tickets.
+Production runs v3.1.0, deployed from this repository on 23 December 2026. The architecture image predates tickets and provider receipts.
 
 ## Diagrams
 
@@ -33,6 +33,7 @@ flowchart LR
         RULE[Automation rule]
     end
     CONF[Confluence macro]
+    GW[Your LLM gateway or provider log] -->|Ed25519 receipt| WT
     CC --> MCP --> LED
     CC --> WT --> LED
     HK --> WT
@@ -55,6 +56,7 @@ sequenceDiagram
     participant Hook as PreToolUse hook
     participant Forge as Forge app (KVS ledger)
     participant Jira
+    participant Gateway as LLM gateway job
     Human->>Forge: set issue budget in panel (Edit Issues)
     Agent->>Forge: get-budget / reserve-budget (rovo:mcp)
     Forge-->>Agent: reserved with a one-time ticket, or refused
@@ -69,9 +71,10 @@ sequenceDiagram
     Human->>Forge: Approve +$X in panel (human only)
     Note over Hook,Forge: budget rises, hook lets work resume
     Human->>Forge: Confirm spend, if cost is missing or held
+    Gateway->>Forge: signed receipt: billed cost per issue
     Agent->>Jira: move to Done
     Jira->>Forge: workflow validator
-    Forge-->>Jira: refuse unless a valid signed receipt covers the cost
+    Forge-->>Jira: refuse unless a valid signed record covers the cost and the bill
 ```
 
 <sub>Exact-budget rule: an issue that has spent its budget is exhausted, and the verdict, the hook and the Done validator all use that one rule. The project cap is separate: it stops the hook, and Done on issues agents worked on. Done also needs a signed receipt: cost metered against a ticket, or a person's confirmation. A reservation is required by default ([the rule](SETUP.md#the-reservation-rule)); the hook is a checkpoint between tool calls, not a guarantee against cost already incurred.</sub>
@@ -94,19 +97,21 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 - `src/resolvers.js` — panel/dashboard resolvers, validator, permission checks
 - `src/done.js` — the one Done rule; validator, dry run, `reconcile-status`, Automation, gadget and JQL status all ask it
 - `src/receipt.js` — signs every ledger on write, checks it on read; the key stays in Forge secret storage
+- `src/provider.js` — checks the provider's signed receipts, and how far its log has been read · `connectors/provider-receipt.mjs` — makes them, next to your gateway
+- `src/workflow.js` — puts the gate on a Jira workflow and takes it off · `src/demo.js` — the guided demo · `src/jira-admin.js` — the Jira calls behind both
 - `src/project.js` — project caps, and the lock that keeps two issues from both taking the last of one
 - `src/property.js` — the `burnrate` issue property for JQL, written on every change, repaired hourly
 - `src/audit.js` — read-only data for the gadget and the Confluence macro · `src/automation.js` — the two Automation actions
 - `src/index.js` — Forge wiring and KVS
 - `src/transact.js` — per-issue transactions: in-process chain + cross-instance KVS lock
 - `src/unblock.js` — cheapest-unblock pricing
-- `src/ticket.js` — one-time spend tickets · `src/settings.js` — the three site settings · `src/privacy.js` — account ID reporting and erasure
+- `src/ticket.js` — one-time spend tickets · `src/settings.js` — the four site settings · `src/privacy.js` — account ID reporting and erasure
 - `scripts/reconcile.mjs` — reported cost against a downloaded provider export
 - `hooks/burnrate-gate.mjs` — prices each request before it is sent · `hooks/burnrate-hook.mjs` — the stop between tool calls · `hooks/burnrate-setup.mjs` — connects a project folder in one command
 - `skills/budget-guard/` — skill for the Rovo agent (production proof pending)
 - `static/` — Custom UI: panel, dashboard, gadget, macro and its settings, two Automation forms; landing, identity
 - `scripts/attacks.mjs` — the attack suite, through `src/index.js` · `scripts/manifest-check.mjs` — offline manifest check
-- `test/` — 385 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
+- `test/` — 429 tests + redacted captured payloads · `docs/evidence/` — live-proof captures
 
 ## Repo map
 
@@ -114,6 +119,7 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 |---|---|
 | `manifest.yml` | Forge modules, scopes, runtime |
 | `src/` | The app: ledger, ingest, resolvers, MCP |
+| `connectors/` | The job that signs what your gateway or provider billed |
 | `hooks/` | The hook, the gate and the setup command |
 | `skills/budget-guard/` | Skill for the Rovo agent |
 | `static/` | Custom UI for every surface, landing page, demo mirror |
@@ -132,7 +138,7 @@ Defined in `manifest.yml` under `rovo:mcp`. Agents see these names (the Forge MC
 | `release-budget` | UPDATE | Releases the unused part of your reservation (owner identity; humans can release any in the panel) | reservation |
 | `request-increase` | CREATE | Asks a human for more; max 3 pending per issue, identical asks deduped | request |
 | `spend-report` | GET | Totals, open reservations, recent events, requests, unreserved-spend flags | no |
-| `reconcile-status` | GET | What Done would answer and why, whether the signed record is intact, and whether Jira's copy of the figures still matches it. Not deployed | no |
+| `reconcile-status` | GET | What Done would answer and why, whether the signed record is intact, and whether Jira's copy of the figures still matches it. Shows reported beside verified cost | no |
 
 A refusal is data, not only a sentence. Every refused call carries a stable `code` and a `nextAction` beside the `reason`, for example `OVER_BUDGET` → `request_increase`, `PROJECT_CAP` → `ask_project_admin`, `TOO_MANY_PENDING` → `wait_for_human` (full list: `REFUSALS` in `src/budget.js`). Both MCP paths return it. The fallback also sends `structuredContent` and tool annotations. Annotations are hints for the client; the refusals are enforced on the server.
 
@@ -140,8 +146,8 @@ There is no approve tool. A person approves in the issue panel. The webtrigger f
 
 JQL (verified live in production 2026-12-22): `burnrateVerdict = "over"`, `burnrateSpentUsd > 2`, `burnrateRemainingUsd < 0`.
 
-New in this repository, not deployed: `burnrateStatus` (`ready`, `over-budget`, `over-project-cap`, `unreported`, `held`, `no-ticket`, `no-receipt`, `record-altered`, `cannot-check`), `burnrateSpendUsd`, `burnrateOverCap = "yes"` and `burnrateUnreported = "yes"`. Jira cannot index a boolean, so those two are text. An issue Burnrate has never written to has no property, so no value of these fields finds it. None of the four has been queried on a live site yet. The property is a copy. Anyone who can edit an issue can change it, so nothing in Burnrate decides from it.
+Since v2.27.0, answering on production on 2026-12-23: `burnrateStatus` (`ready`, `under-reported`, `over-budget`, `over-project-cap`, `unreported`, `held`, `no-ticket`, `no-receipt`, `provider-pending`, `not-in-provider-log`, `record-altered`, `cannot-check`), `burnrateSpendUsd`, `burnrateOverCap = "yes"` and `burnrateUnreported = "yes"`. Jira cannot index a boolean, so those two are text. An issue Burnrate has never written to has no property, so no value of these fields finds it. The property is a copy. Anyone who can edit an issue can change it, so nothing in Burnrate decides from it.
 
 ## Scopes
 
-`storage:app`, `read:jira-work`, `write:jira-work`. The Confluence macro needs no Confluence scope: it reads Jira as the person looking at the page. No external egress: `manifest.yml` declares no `permissions.external`.
+`storage:app`, `read:jira-work`, `write:jira-work`, and `manage:jira-configuration` for the button that puts the gate on a workflow. Jira itself decides whether the person may change it. The Confluence macro needs no Confluence scope: it reads Jira as the person looking at the page. No external egress: `manifest.yml` declares no `permissions.external`.

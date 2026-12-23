@@ -391,9 +391,9 @@ a { color: inherit; }
 
 <section class="strip" aria-labelledby="judge-title">
   <div class="wrap">
-    <h2 id="judge-title">Judging? Start with the sample: $2.37 of $2.00, 119%</h2>
-    <div><b>In your browser, no account</b><p><a href="https://burnrate-mirror.vercel.app">Play the demo</a>: the agent is stopped, Done is refused, you approve, the ticket closes. The app's own screens and rules on sample data, not live Jira.</p></div>
-    <div><b>In Jira, no terminal</b><p>As project admin, open an untouched issue, click Load sample in the Burnrate panel. Three checks run and refuse. Approve, and they pass.</p></div>
+    <h2 id="judge-title">Judging? The agent says $0.01. The provider billed $4.50.</h2>
+    <div><b>One click, no account</b><p><a href="https://burnrate-mirror.vercel.app/#demo">See Done refused</a>, count the missing $4.49, and watch the ticket close. Sample data, and the page stands in for Jira. Or <a href="https://burnrate-mirror.vercel.app">play the whole story</a>.</p></div>
+    <div><b>One click, in Jira</b><p>Apps, Burnrate+, Run the demo. It makes a sample ticket and attaches the gate, and the refusal you read is Jira's own. One more click removes both. Needs a Jira admin.</p></div>
     <div><b>With your own Claude Code</b><p>In the Setup tab, copy one command into a project folder. Your agent's cost lands on the ticket, and once that passes the budget its next tool call is denied.</p></div>
   </div>
 </section>
@@ -581,9 +581,9 @@ a { color: inherit; }
 <section class="sec on-ink" aria-labelledby="mcp-title">
   <div class="wrap pad-in">
     <div class="rv">
-      <h2 id="mcp-title"><span>Five keys for the agent.</span> <span>No approve key.</span></h2>
-      <p class="lead">These are all the tools the agent gets through Atlassian MCP. It can read, hold, release, ask and report. Approval exists only as a click in Jira, checked against that person's permissions.</p>
-      <p class="fine">Forge <span class="mono">rovo:mcp</span> module, called live over OAuth on 21 December 2026, including one reservation it refused.</p>
+      <h2 id="mcp-title"><span>Six keys for the agent.</span> <span>No approve key.</span></h2>
+      <p class="lead">These are all the tools the agent gets through Atlassian MCP. It can read, hold, release, ask, report and check. Approval exists only as a click in Jira, checked against that person's permissions.</p>
+      <p class="fine">Forge <span class="mono">rovo:mcp</span> module, the first five listed and four called live over OAuth on 21 December 2026, including one reservation it refused.</p>
     </div>
     <ul class="pad" aria-label="Agent tools">
       <li class="key rv" style="--n:0"><b>get-budget</b><span>Read the meter</span></li>
@@ -591,6 +591,7 @@ a { color: inherit; }
       <li class="key rv" style="--n:2"><b>release-budget</b><span>Give back what it did not use</span></li>
       <li class="key rv" style="--n:3"><b>request-increase</b><span>Ask a person for more</span></li>
       <li class="key rv" style="--n:4"><b>spend-report</b><span>Show where it went</span></li>
+      <li class="key rv" style="--n:5"><b>reconcile-status</b><span>Reported beside billed</span></li>
       <li class="key none"><b>approve</b><span>This key does not exist</span></li>
     </ul>
   </div>
@@ -603,16 +604,19 @@ a { color: inherit; }
       <p class="lead rv" style="--n:1">Production is what the install link gives you. Each row says which install its live check ran on.</p>
     </div>
     <ul class="rows">
+      <li><span class="st">Live, development</span><b>Jira refuses a ticket whose agent under-reported</b><p>23 December 2026: $0.01 reported, $4.50 on the signed bill, refused with both figures. Counted, it closed. Forged, changed and replayed bills were refused. The person and the amounts were scripted.</p></li>
+      <li><span class="st">Live, production</span><b>No receipt, no Done</b><p>23 December 2026, v3.1.0: a sample ticket with cost and no signed receipt was refused.</p></li>
       <li><span class="st">Live, development</span><b>The hook denies the next tool call over budget</b><p>Real Claude Code sessions, 22 December 2026. Two were denied at a budget of $0.0055, and each stop was recorded on its ticket.</p></li>
-      <li><span class="st">Live, production</span><b>Jira refuses Done over budget</b><p>22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused. An admin attaches the validator to Done once.</p></li>
+      <li><span class="st">Live, production</span><b>Jira refuses Done over budget</b><p>22 December 2026, sample data: BURN-1 at $2.37 of $2.00 was refused, and again on 23 December on v3.1.0.</p></li>
       <li><span class="st">Live, development</span><b>The budget tools answer through Atlassian MCP</b><p>Signed in over OAuth, 21 December 2026: read the budget, reserved $0.50, was refused $5.00, asked for more, released the hold.</p></li>
       <li><span class="st">Live, development</span><b>Real Claude Code cost lands on the issue</b><p>Three sessions, equal to Claude Code's own total to 8 decimals.</p></li>
       <li><span class="st">Live, production</span><b>JQL search on the budget property</b><p>22 December 2026: <span class="mono">burnrateSpentUsd &gt; 2</span> returned BURN-1 only.</p></li>
       <li><span class="st">Live, development</span><b>A whole session stopped, approved and finished</b><p>Real Claude Code, 22 December 2026: denied at $0.0061 of $0.0055, asked for more, then finished. The person who approved was scripted.</p></li>
       <li><span class="st wait">Local only</span><b>The gate: a request the ticket cannot pay for is not sent</b><p>Real Claude Code on a 14-file refactor, 22 December 2026, on a local stand-in for Jira. Seven runs on $0.20 to $0.40, none ended over. With the hook alone, four of five did.</p></li>
+      <li><span class="st wait">Pending</span><b>Bills read from a real provider account</b><p>The job reads LiteLLM, Anthropic and OpenAI cost. It is tested on the shapes in their documentation, not yet on a real account.</p></li>
       <li><span class="st wait">Pending</span><b>MCP sign-in and agent cost in production</b><p>An admin has to press Enable tools and generate the install secret on that install first.</p></li>
     </ul>
-    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 324 of 324 pass.</p>
+    <p class="more">Captures and dates: <a href="proof.html">what ran live</a>. A real agent on a 14-file refactor, on a local stand-in for Jira, and how far over its limit each run went: <a href="proof.html#billing-session">five budgets with the hook alone</a>, and <a href="proof.html#gate-session">the same work through the gate</a>. Backend tests: 429 of 429 pass.</p>
   </div>
 </section>
 
@@ -622,7 +626,7 @@ a { color: inherit; }
       <h2 id="setup-title">Connect Claude Code</h2>
       <ol class="steps">
         <li><i>1</i><div><b>Install in Jira</b><span>Jira only. Then open Burnrate, Setup, and generate the install secret.</span></div></li>
-        <li><i>2</i><div><b>Attach the validator to Done</b><span>Workflow editor, Done transition, Validators, Burnrate budget validator.</span></div></li>
+        <li><i>2</i><div><b>Attach the gate to Done</b><span>Setup, step 5: pick the project, press one button. It needs a Jira admin.</span></div></li>
         <li><i>3</i><div><b>Turn on external MCP tools</b><span>Atlassian Administration, Apps, Sites, your site, Connected apps, Burnrate+, Details, Enable tools. Off by default, once per installation.</span></div></li>
         <li><i>4</i><div><b>Run one command in your project</b><span>Setup shows it with your site's real values. It asks for the secret and says whether the next tool call would run. Then sign in with /mcp.</span></div></li>
       </ol>

@@ -114,12 +114,12 @@ const banner = svg(1280, 400, 'Burnrate+: put the agent on a meter. At the limit
   + meter(766, 222, 422, 62, { spent: 1.185, pitch: 10, tick: 5, post: C.stop }) + T(766 + 422 * LIMIT, 318, 'Limit $2.00', { mono: true, size: 14, w: 600, mid: true }), C.cab);
 
 const proof = (() => {
-  const rows = [['Real agents stopped', 'two denied at the limit, one at the 80% note, cost exact'], ['Done refused', 'Jira answered 400 over budget, 204 after approval'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Production', 'Done refused at $2.37 of $2.00, sample data']];
-  return svg(1200, 340, 'Ran live on Forge, 21 and 22 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, Done refused then allowed after a scripted approval, rovo:mcp calls over OAuth. Production install: Done refused at $2.37 of $2.00, sample data. 385 of 385 local tests pass.',
-    T(48, 66, 'Ran live on Forge, 21 and 22 December 2026', { size: 24, w: 700, wide: true })
-    + T(48, 308, 'First three rows: development install, approvals scripted. Last row: production install.', { size: 16, fill: C.muted })
+  const rows = [['Real agents stopped', 'two denied at the limit, one at the 80% note, cost exact'], ['Under-reported cost', '$0.01 said, $4.50 billed: Jira answered 400'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Production', 'Done refused: over budget, no receipt (sample)']];
+  return svg(1200, 340, 'Ran live on Forge, 21 to 23 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, an agent’s $0.01 against a signed bill of $4.50 refused by Jira with scripted amounts, rovo:mcp calls over OAuth. Production install: Done refused over budget and without a receipt, sample data. 429 of 429 local tests pass.',
+    T(48, 66, 'Ran live on Forge, 21 to 23 December 2026', { size: 24, w: 700, wide: true })
+    + T(48, 308, 'First three rows: development install, people and row two’s amounts scripted. Last row: production install.', { size: 16, fill: C.muted })
     + rows.map(([a, b], i) => `<circle cx="58" cy="${111 + i * 46}" r="7" fill="${C.go}"/>` + T(82, 117 + i * 46, a, { size: 20, w: 650 }) + T(330, 117 + i * 46, b, { size: 18, fill: C.muted })).join('')
-    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '385/385', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
+    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '429/429', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
 })();
 
 const logo = svg(32, 32, 'Burnrate+ mark', mark(0, 0, 32), null);
@@ -152,7 +152,7 @@ section { padding-block: 84px 0; } section:last-child { padding-bottom: 96px; } 
 const PW_DIR = process.env.PW_DIR || '/var/tmp/pw';
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(PW_DIR, 'browsers');
 const { chromium } = createRequire(path.join(PW_DIR, 'noop.js'))('playwright-core');
-const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
 try {
   const page = await (await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1300, height: 900 } })).newPage();
   await page.goto(pathToFileURL(at('static/identity/index.html')).href, { waitUntil: 'networkidle' });

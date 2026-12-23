@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
 import { CopyBlock, when } from '../../shared/lib.jsx';
 
-const SOURCE = 'https://raw.githubusercontent.com/mohamedwael201193/burnrate/main/connectors/provider-receipt.mjs';
+const SOURCE = 'https://burnrate-james32135s-projects.vercel.app/provider-receipt.mjs';
 
 // The public key that signs provider receipts (src/provider.js). The private half never comes here.
 export default function ProviderKey({ d, refresh }) {

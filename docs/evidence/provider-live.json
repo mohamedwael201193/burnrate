@@ -1,0 +1,545 @@
+{
+ "what": "The development install of Burnrate+ (major version 3) on burnrate.atlassian.net, driven by a script on 2026-12-23. Not the production install.",
+ "real": [
+  "Forge runtime, storage and webtriggers",
+  "Jira: the project, the workflow and its validator, the tickets, every transition and its answer",
+  "the receipt signatures"
+ ],
+ "scripted": [
+  "The person. Panel and dashboard functions were called through a temporary password-protected webtrigger that exists in no committed version, as the app instead of a signed-in person",
+  "The amounts. No model ran and no provider was asked: the receipts were signed by this script and by connectors/provider-receipt.mjs --source file"
+ ],
+ "cleanup": "The development install, the temporary project and the temporary webtrigger were removed afterwards.",
+ "log": [
+  {
+   "n": 1,
+   "at": "2026-12-23T03:13:35.461Z",
+   "what": "create temporary project",
+   "status": 201,
+   "body": {
+    "id": 10002,
+    "key": "BRLIVE"
+   }
+  },
+  {
+   "n": 2,
+   "at": "2026-12-23T03:13:39.024Z",
+   "what": "getGate",
+   "out": {
+    "ok": true,
+    "projectKey": "BRLIVE",
+    "gate": {
+     "attached": false,
+     "gated": false,
+     "workflows": [
+      "Software Simplified Workflow for Project BRLIVE"
+     ]
+    }
+   }
+  },
+  {
+   "n": 3,
+   "at": "2026-12-23T03:13:50.231Z",
+   "what": "demo: Run the demo",
+   "out": {
+    "ok": true,
+    "issueKey": "BRLIVE-1",
+    "gateAdded": true,
+    "reportedUsd": 0.01,
+    "verifiedUsd": 4.5,
+    "gapUsd": 4.49,
+    "spentUsd": 0.01,
+    "budgetUsd": 5
+   }
+  },
+  {
+   "n": 4,
+   "at": "2026-12-23T03:13:51.798Z",
+   "what": "gate after start",
+   "out": {
+    "attached": true,
+    "gated": true,
+    "workflows": [
+     "Software Simplified Workflow for Project BRLIVE"
+    ]
+   }
+  },
+  {
+   "n": 5,
+   "at": "2026-12-23T03:13:56.363Z",
+   "what": "demo: Jira asked to close it",
+   "out": {
+    "ok": true,
+    "issueKey": "BRLIVE-1",
+    "jira": {
+     "status": 400,
+     "moved": false,
+     "message": "Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-1. $4.49 was billed and never reported, so Done is BLOCKED (SAMPLE data). A person must count it. Open the Burnrate panel on BRLIVE-1 and choose Confirm spend.",
+     "to": "Done",
+     "at": "2026-12-23T03:13:55.499Z"
+    },
+    "reportedUsd": 0.01,
+    "verifiedUsd": 4.5,
+    "gapUsd": 4.49,
+    "spentUsd": 0.01,
+    "budgetUsd": 5
+   },
+   "jiraStatus": "gone"
+  },
+  {
+   "n": 6,
+   "at": "2026-12-23T03:14:11.639Z",
+   "what": "the same over Jira REST, as a site admin",
+   "out": {
+    "status": 400,
+    "body": {
+     "errorMessages": [
+      "Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-1. $4.49 was billed and never reported, so Done is BLOCKED (SAMPLE data). A person must count it. Open the Burnrate panel on BRLIVE-1 and choose Confirm spend."
+     ],
+     "errors": {}
+    }
+   }
+  },
+  {
+   "n": 7,
+   "at": "2026-12-23T03:14:13.366Z",
+   "what": "demo: count the $4.49",
+   "out": {
+    "ok": true,
+    "spentUsd": 4.5,
+    "gapUsd": 0
+   }
+  },
+  {
+   "n": 8,
+   "at": "2026-12-23T03:14:16.295Z",
+   "what": "demo: Jira asked again",
+   "out": {
+    "ok": true,
+    "issueKey": "BRLIVE-1",
+    "jira": {
+     "status": 204,
+     "moved": true,
+     "message": null,
+     "to": "Done",
+     "at": "2026-12-23T03:14:15.535Z"
+    },
+    "reportedUsd": 4.5,
+    "verifiedUsd": 4.5,
+    "gapUsd": 0,
+    "spentUsd": 4.5,
+    "budgetUsd": 5
+   },
+   "jiraStatus": "Done"
+  },
+  {
+   "n": 9,
+   "at": "2026-12-23T03:14:19.394Z",
+   "what": "demo: remove",
+   "out": {
+    "ok": true,
+    "issueKey": "BRLIVE-1",
+    "gateRemoved": true
+   },
+   "jiraStatus": "gone"
+  },
+  {
+   "n": 10,
+   "at": "2026-12-23T03:14:20.344Z",
+   "what": "gate after remove",
+   "out": {
+    "attached": false,
+    "gated": false,
+    "workflows": [
+     "Software Simplified Workflow for Project BRLIVE"
+    ]
+   }
+  },
+  {
+   "n": 11,
+   "at": "2026-12-23T03:14:53.422Z",
+   "what": "receipt before a key is set",
+   "out": {
+    "status": 503,
+    "body": {
+     "ok": false,
+     "code": "NO_PROVIDER_KEY",
+     "reason": "No provider key is set on this site. A site admin adds one in Burnrate Setup."
+    }
+   }
+  },
+  {
+   "n": 12,
+   "at": "2026-12-23T03:14:56.640Z",
+   "what": "attach the gate",
+   "out": {
+    "ok": true,
+    "attached": true,
+    "changed": true
+   }
+  },
+  {
+   "n": 13,
+   "at": "2026-12-23T03:14:57.871Z",
+   "what": "install secret made",
+   "made": true
+  },
+  {
+   "n": 14,
+   "at": "2026-12-23T03:14:58.485Z",
+   "what": "set the provider key",
+   "out": {
+    "ok": true,
+    "provider": {
+     "configured": true,
+     "keyId": "be128ae70bb0",
+     "through": null
+    }
+   }
+  },
+  {
+   "n": 15,
+   "at": "2026-12-23T03:15:04.259Z",
+   "what": "ingest: the agent reports $0.01, no ticket (held)",
+   "issue": "BRLIVE-2",
+   "out": {
+    "status": 200
+   }
+  },
+  {
+   "n": 16,
+   "at": "2026-12-23T03:15:05.689Z",
+   "what": "a person confirms the cent",
+   "out": {
+    "ok": true,
+    "spentUsd": 0.02
+   }
+  },
+  {
+   "n": 17,
+   "at": "2026-12-23T03:15:06.553Z",
+   "what": "forged receipt: another key",
+   "out": {
+    "status": 401,
+    "body": {
+     "ok": false,
+     "code": "BAD_SIGNATURE",
+     "reason": "That receipt is not signed with the key set on this site."
+    }
+   }
+  },
+  {
+   "n": 18,
+   "at": "2026-12-23T03:15:08.828Z",
+   "what": "genuine receipt, $0.01, read 10 minutes ago",
+   "out": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "through": "2026-12-23T03:05:06.553Z",
+     "changed": [
+      "BRLIVE-2"
+     ]
+    }
+   }
+  },
+  {
+   "n": 19,
+   "at": "2026-12-23T03:15:09.293Z",
+   "what": "tampered receipt: genuine signature, other amount",
+   "out": {
+    "status": 401,
+    "body": {
+     "ok": false,
+     "code": "BAD_SIGNATURE",
+     "reason": "That receipt is not signed with the key set on this site."
+    }
+   }
+  },
+  {
+   "n": 20,
+   "at": "2026-12-23T03:15:10.874Z",
+   "what": "genuine receipt, $4.50",
+   "out": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "through": "2026-12-23T03:15:08.829Z",
+     "changed": [
+      "BRLIVE-2"
+     ]
+    }
+   }
+  },
+  {
+   "n": 21,
+   "at": "2026-12-23T03:15:11.632Z",
+   "what": "replay of the older cheap receipt",
+   "out": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "code": "STALE_RECEIPT",
+     "reason": "The log has already been read up to 2026-12-23T03:15:08.829Z, so an older receipt changes nothing.",
+     "through": "2026-12-23T03:15:08.829Z"
+    }
+   }
+  },
+  {
+   "n": 22,
+   "at": "2026-12-23T03:15:13.781Z",
+   "what": "Jira: move it to Done",
+   "issue": "BRLIVE-2",
+   "out": {
+    "status": 400,
+    "message": "Burnrate: reported $0.02 vs verified provider usage $4.50 on BRLIVE-2. $4.48 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BRLIVE-2 and choose Confirm spend."
+   }
+  },
+  {
+   "n": 23,
+   "at": "2026-12-23T03:15:14.697Z",
+   "what": "reconcile_status over the MCP endpoint",
+   "out": {
+    "ok": true,
+    "issueKey": "BRLIVE-2",
+    "doneAllowed": false,
+    "code": "UNDER_REPORTED",
+    "reason": "Burnrate: reported $0.02 vs verified provider usage $4.50 on BRLIVE-2. $4.48 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BRLIVE-2 and choose Confirm spend.",
+    "nextAction": "ask_human_in_panel",
+    "receipt": {
+     "signature": "valid",
+     "basis": "confirmed",
+     "proven": true,
+     "seq": 6,
+     "at": "2026-12-23T03:15:13.219Z"
+    },
+    "spentUsd": 0.02,
+    "budgetUsd": 5,
+    "heldUsd": 0,
+    "unticketedUsd": 0,
+    "unreportedReservations": 0,
+    "provider": {
+     "required": false,
+     "state": "under-reported",
+     "reportedUsd": 0.02,
+     "verifiedUsd": 4.5,
+     "unreportedUsd": 4.48,
+     "source": "litellm",
+     "through": "2026-12-23T03:15:08.829Z"
+    },
+    "property": {
+     "state": "match",
+     "differs": []
+    }
+   }
+  },
+  {
+   "n": 24,
+   "at": "2026-12-23T03:15:16.531Z",
+   "what": "a person counts $4.49",
+   "out": {
+    "ok": true,
+    "spentUsd": 4.51,
+    "gapUsd": 0
+   }
+  },
+  {
+   "n": 25,
+   "at": "2026-12-23T03:15:18.197Z",
+   "what": "Jira: move it to Done again",
+   "issue": "BRLIVE-2",
+   "out": {
+    "status": 204,
+    "message": null
+   }
+  },
+  {
+   "n": 26,
+   "at": "2026-12-23T03:15:21.832Z",
+   "what": "person confirms $0.00 on an issue whose hooks were deleted",
+   "issue": "BRLIVE-3",
+   "out": {
+    "ok": true,
+    "spentUsd": 0
+   }
+  },
+  {
+   "n": 27,
+   "at": "2026-12-23T03:15:23.970Z",
+   "what": "genuine receipt for it, $2.20",
+   "out": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "through": "2026-12-23T03:15:21.832Z",
+     "changed": [
+      "BRLIVE-3"
+     ]
+    }
+   }
+  },
+  {
+   "n": 28,
+   "at": "2026-12-23T03:15:25.480Z",
+   "what": "Jira: move it to Done",
+   "issue": "BRLIVE-3",
+   "out": {
+    "status": 400,
+    "message": "Burnrate: reported $0.00 vs verified provider usage $2.20 on BRLIVE-3. $2.20 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BRLIVE-3 and choose Confirm spend."
+   }
+  },
+  {
+   "n": 29,
+   "at": "2026-12-23T03:15:26.667Z",
+   "what": "strict verification on",
+   "out": {
+    "ok": true,
+    "settings": {
+     "ticketsRequired": false,
+     "doneOnError": "block",
+     "doneProof": "every-issue",
+     "spendProof": "provider",
+     "explicit": true
+    }
+   }
+  },
+  {
+   "n": 30,
+   "at": "2026-12-23T03:15:29.039Z",
+   "what": "agent reports after the last receipt",
+   "issue": "BRLIVE-4",
+   "out": {
+    "status": 200
+   }
+  },
+  {
+   "n": 31,
+   "at": "2026-12-23T03:15:34.062Z",
+   "what": "Jira: move it to Done",
+   "issue": "BRLIVE-4",
+   "out": {
+    "status": 400,
+    "message": "The provider's log has been read up to 2026-12-23 03:15 UTC, and an agent was active on BRLIVE-4 after that. Done opens when a newer signed receipt arrives."
+   }
+  },
+  {
+   "n": 32,
+   "at": "2026-12-23T03:15:35.847Z",
+   "what": "newer receipt covers it",
+   "out": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "through": "2026-12-23T03:15:34.063Z",
+     "changed": [
+      "BRLIVE-4"
+     ]
+    }
+   }
+  },
+  {
+   "n": 33,
+   "at": "2026-12-23T03:15:37.560Z",
+   "what": "Jira: move it to Done again",
+   "issue": "BRLIVE-4",
+   "out": {
+    "status": 204,
+    "message": null
+   }
+  },
+  {
+   "n": 34,
+   "at": "2026-12-23T03:15:53.074Z",
+   "what": "correction to #15 and #16: tickets were optional on this install, so the first cent was counted, not held; with the confirmed cent, $0.02 was on the ledger"
+  },
+  {
+   "n": 35,
+   "at": "2026-12-23T03:15:54.422Z",
+   "what": "new key, made by the connector command",
+   "out": {
+    "ok": true,
+    "provider": {
+     "configured": true,
+     "keyId": "593f92568971",
+     "through": null
+    }
+   }
+  },
+  {
+   "n": 36,
+   "at": "2026-12-23T03:16:00.250Z",
+   "what": "ingest: the agent reports $0.01",
+   "issue": "BRLIVE-5",
+   "out": {
+    "status": 200
+   }
+  },
+  {
+   "n": 37,
+   "at": "2026-12-23T03:16:01.349Z",
+   "what": "a person accepts it as reported",
+   "out": {
+    "ok": true,
+    "spentUsd": 0.01
+   }
+  },
+  {
+   "n": 38,
+   "at": "2026-12-23T03:16:03.917Z",
+   "what": "connector command: send --source file",
+   "out": "200 accepted, read up to 2026-12-23T03:16:01.349Z, changed: BRLIVE-5"
+  },
+  {
+   "n": 39,
+   "at": "2026-12-23T03:16:05.511Z",
+   "what": "Jira: move it to Done",
+   "issue": "BRLIVE-5",
+   "out": {
+    "status": 400,
+    "message": "Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-5. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BRLIVE-5 and choose Confirm spend."
+   }
+  },
+  {
+   "n": 40,
+   "at": "2026-12-23T03:16:06.823Z",
+   "what": "a person counts $4.49",
+   "out": {
+    "ok": true,
+    "spentUsd": 4.5,
+    "gapUsd": 0
+   }
+  },
+  {
+   "n": 41,
+   "at": "2026-12-23T03:16:08.378Z",
+   "what": "Jira: move it to Done again",
+   "issue": "BRLIVE-5",
+   "out": {
+    "status": 204,
+    "message": null
+   }
+  },
+  {
+   "n": 42,
+   "at": "2026-12-23T03:16:09.175Z",
+   "what": "before uninstall: transitions with the Burnrate gate",
+   "gates": [
+    "Done"
+   ],
+   "status": 200
+  },
+  {
+   "n": 43,
+   "at": "2026-12-23T03:17:34.135Z",
+   "what": "after forge uninstall: transitions with the Burnrate gate",
+   "gates": [],
+   "status": 200
+  },
+  {
+   "n": 44,
+   "at": "2026-12-23T03:17:51.755Z",
+   "what": "delete the temporary project",
+   "status": 204
+  }
+ ]
+}
