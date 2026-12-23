@@ -16,6 +16,12 @@ try {
     const page = await browser.newPage({ viewport: { width, height } });
     const shot = async (k) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `landing-${width}-${k}.png`) }); };
     await page.goto(url);
+    // A status label once took the chart's absolute position and covered the first screen: each one stays in its own row.
+    const strays = await page.evaluate(() => [...document.querySelectorAll('.rows .st')].filter((e) => {
+      const [a, b] = [e.getBoundingClientRect(), e.closest('li').getBoundingClientRect()];
+      return a.top < b.top - 1 || a.bottom > b.bottom + 1;
+    }).map((e) => e.textContent));
+    assert.deepEqual(strays, [], `status labels outside their row at ${width}`);
     // Every in-page link on the page, opened as a link from elsewhere would open it.
     const anchors = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="#"]')].map((a) => a.hash))].filter((h) => h !== '#top'));
     assert.ok(anchors.length >= 4);

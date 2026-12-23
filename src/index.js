@@ -10,12 +10,13 @@ import { auditFns, gadgetFns } from './audit.js';
 import { askForBudget, checkTicketBudget } from './automation.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, budgetAdmin, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
-import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
+import { SECRET_HASHES, secretHashKeyOf, secretKeyOf } from './secret.js';
 import { createReader } from './storage.js';
 import { runPrivacyCycle } from './privacy.js';
 import { demoFns, removeGates } from './demo.js';
 import { createJiraAdmin } from './jira-admin.js';
 import { createGate, validatorKey } from './workflow.js';
+import { glanceOf } from './glance.js';
 import { SETTINGS_KEY, normalizeSettings } from './settings.js';
 import { PROVIDER_COVERAGE, PROVIDER_KEY, coverageOf } from './provider.js';
 
@@ -103,8 +104,21 @@ async function queryLedgers(prefix, max = Infinity) {
   return out;
 }
 // Wired into the MCP deps below as well as the resolver deps: reserve_budget enforces the project cap and get_budget
-// reports it, on the secret-authenticated MCP path too, not only in the panel.
+// reports it, on the backup MCP path too, not only in the panel.
 const listLedgers = (max = 1000) => queryLedgers('ledger:', max);
+// Small records under a key prefix: [[rest of the key, value]].
+async function rowsUnder(prefix) {
+  const out = [];
+  let cursor;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    for (const r of page.results) if (r.value) out.push([String(r.key).slice(prefix.length), r.value]);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+}
 const kvsLock = (lockKeyOf) => createKvsLock({ // atomic create-if-absent with logical expiry (no KVS ttl: ghost keys)
   get: read,
   set: (k, v, o) => kvs.set(k, v, o),
@@ -210,21 +224,10 @@ const resolverDeps = {
     await kvs.set(projectCapKey(projectKey), { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null });
   },
   async listProjectCaps() {
-    const out = {};
-    let cursor;
-    do {
-      let q = kvs.query().where('key', WhereConditions.beginsWith('project-cap:')).limit(100);
-      if (cursor) q = q.cursor(cursor);
-      const page = await q.getMany();
-      for (const r of page.results) if (r.value) out[String(r.key).slice('project-cap:'.length)] = r.value;
-      cursor = page.nextCursor;
-    } while (cursor);
-    return out;
+    return Object.fromEntries(await rowsUnder('project-cap:'));
   },
   connect: { webTriggerUrl: (k) => webTrigger.getUrl(k), appId: () => getAppContext().appAri.appId },
 };
-// Per-install secret: plaintext only in KVS secret storage (encrypted at
-// rest), hash record in plain KVS. See src/secret.js.
 resolverDeps.jira.canSiteAdmin = async () => (await permissionsOf(route`/rest/api/3/mypermissions?permissions=ADMINISTER`)).ADMINISTER?.havePermission === true;
 // Newest browsable issues first, as the calling user: sample-seed targets
 // (a judge who just created an issue seeds that one, not an old ticket).
@@ -240,14 +243,19 @@ resolverDeps.jira.listRecentIssues = async (limit = 10) => {
   const data = await res.json();
   return (data.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary }));
 };
+// One agent secret per project: plaintext only in encrypted secret storage, hash in plain KVS. See src/secret.js.
 const secretStore = {
-  getRecord: () => read(INSTALL_SECRET_HASH_KEY),
-  getSecretValue: async () => (await kvs.getSecret(INSTALL_SECRET_KEY)) ?? null,
-  async put(secret, record) {
-    await kvs.setSecret(INSTALL_SECRET_KEY, secret);
-    await kvs.set(INSTALL_SECRET_HASH_KEY, record);
+  list: async () => (await rowsUnder(SECRET_HASHES)).map(([projectKey, record]) => ({ projectKey, record })),
+  get: (projectKey) => read(secretHashKeyOf(projectKey)),
+  reveal: async (projectKey) => (await kvs.getSecret(secretKeyOf(projectKey))) ?? null,
+  async put(projectKey, secret, record) {
+    await kvs.setSecret(secretKeyOf(projectKey), secret);
+    await kvs.set(secretHashKeyOf(projectKey), record);
   },
-  envConfigured: () => Boolean(process.env.BURNRATE_SECRET),
+  async remove(projectKey) {
+    await kvs.delete(secretHashKeyOf(projectKey)); // first: this is what the webtriggers check
+    await kvs.deleteSecret(secretKeyOf(projectKey));
+  },
 };
 resolverDeps.secretStore = secretStore;
 
@@ -277,23 +285,15 @@ export async function beforeUninstall() {
   console.log('Burnrate before uninstall', JSON.stringify(out)); // counts only
 }
 
-// Shared secret: the in-app per-install secret (Setup tab, hash in KVS) and/or
-// the legacy BURNRATE_SECRET Forge variable. Either is accepted; neither
-// configured fails closed (503 with the Setup instruction).
-const secret = async () => {
-  let record = null;
-  try { record = await read(INSTALL_SECRET_HASH_KEY); } catch { record = null; }
-  return {
-    hashes: record?.hash ? [record.hash] : [],
-    secrets: process.env.BURNRATE_SECRET ? [process.env.BURNRATE_SECRET] : [],
-  };
-};
+// What a presented agent secret is checked against: the hash stored for the project it names. No hash: refused.
+const secret = async (projectKey) => (await secretStore.get(projectKey))?.hash ?? null;
 
 // --- Webtrigger 1: Claude Code OTel exporter POSTs OTLP http/json here.
 export const ingest = (request) => handleIngest(request, deps, secret);
 
 // --- Webtrigger 2: MCP Streamable-HTTP (stateless JSON-RPC) for `claude mcp add --transport http`.
-// No Jira user here: this path is authorised by the shared secret only (per-issue Jira permissions cannot apply).
+// No Jira user here, so no permissions to check: the secret opens one project and nothing outside it (src/secret.js), and the
+// replies carry no account IDs.
 export const mcp = (request) => handleMcpRequest(request, deps, secret);
 
 // --- rovo:mcp actions (Rovo/Atlassian MCP path; same tool logic).
@@ -321,10 +321,10 @@ export async function privacyCycle() {
     transact: deps.transact,
     async records() {
       const caps = Object.entries(await resolverDeps.listProjectCaps()).map(([k, value]) => ({ key: projectCapKey(k), value }));
-      const secretRecord = await read(INSTALL_SECRET_HASH_KEY);
+      const secrets = (await secretStore.list()).map(({ projectKey, record }) => ({ key: secretHashKeyOf(projectKey), value: record }));
       const settings = await read(SETTINGS_KEY);
       const providerKey = await read(PROVIDER_KEY);
-      return [...caps, ...(providerKey ? [{ key: PROVIDER_KEY, value: providerKey }] : []), ...(secretRecord ? [{ key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : []), ...(settings ? [{ key: SETTINGS_KEY, value: settings }] : [])];
+      return [...caps, ...(providerKey ? [{ key: PROVIDER_KEY, value: providerKey }] : []), ...secrets, ...(settings ? [{ key: SETTINGS_KEY, value: settings }] : [])];
     },
     saveRecord: (k, value) => kvs.set(k, value),
     report: (accounts) => privacy.reportPersonalData(accounts),
@@ -343,6 +343,9 @@ export async function propertySync() {
 const resolver = new Resolver();
 for (const [name, fn] of Object.entries({ ...resolverFns, ...demoFns })) resolver.define(name, (req) => fn(req, resolverDeps));
 export const panelResolver = resolver.getDefinitions();
+
+// The badge beside "Burnrate" in the issue's right-hand column, before anybody opens anything (src/glance.js).
+export const issueGlance = (payload) => glanceOf(payload, deps);
 
 // The dashboard gadget and the Confluence macro each get their own resolver with one read-only function (src/audit.js).
 const readOnly = (fns) => {

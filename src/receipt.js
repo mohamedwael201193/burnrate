@@ -1,8 +1,8 @@
 // Spend receipts. Every ledger the app writes is signed inside Forge, and every ledger it reads is checked.
 //
-// The signature is an HMAC-SHA256 over the money in the record: budget, spend, what is held or without a ticket, each
-// reservation, each decision, and what stands behind the figure. The key is made on first use, lives only in Forge's
-// encrypted secret storage, and no resolver, MCP tool or webtrigger returns it.
+// The signature is an HMAC-SHA256 over the whole record: every amount, who reserved, asked, approved and confirmed, every
+// event, the sample mark, the ids already counted. Nothing is listed by hand, so a field added later is signed too. The key is
+// made on first use, lives only in Forge's encrypted secret storage, and no resolver, MCP tool or webtrigger returns it.
 //
 // What it is for: a copy of the figures (the Jira issue property, which anyone who can edit an issue can write) can be
 // told from the record, and a record changed by anything but this app is refused at Done until a person confirms it.
@@ -11,18 +11,33 @@ import crypto from 'node:crypto';
 import { normalizeLedger } from './budget.js';
 
 export const RECEIPT_KEY = 'receipt-key';
-const VERSION = 2; // 1: before the provider's figure was part of the record. Still checked, no longer written.
+// 1 and 2 signed a list of amounts and left out names, events and the sample mark. Still checked, so a record signed before the
+// update stays valid, and signed in full the next time it is written.
+const VERSION = 3;
 const bit = (v) => (v ? 1 : 0);
 const none = (v) => v ?? null;
 
-// Explicit fields in a fixed order: storage may reorder an object's keys. No account id, so erasing one changes nothing.
-const signedText = (l, r) => JSON.stringify([
+// Storage may reorder an object's keys, so they are sorted. null and missing stay different: a reservation with
+// `reportedAt: null` waits for its cost, one without the field does not.
+const canonical = (v) => {
+  if (Array.isArray(v)) return v.map((x) => canonical(x ?? null));
+  if (v && typeof v === 'object') return { of: Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => [k, canonical(v[k])]) };
+  if (typeof v === 'string') return v.toWellFormed(); // half an emoji, cut off by a length limit, may not come back as it went in
+  return v;
+};
+const fullText = (l, r) => {
+  const { receipt, sealCheck, ...record } = l;
+  return JSON.stringify([r.v, r.seq, r.at, canonical(record)]);
+};
+// Versions 1 and 2: explicit fields in a fixed order.
+const listedText = (l, r) => JSON.stringify([
   r.v, l.issueKey, r.seq, r.at, none(l.proofBasis), bit(l.budgetSet), l.budgetUsd, l.spentUsd, none(l.unticketedUsd), none(l.sampleSpendUsd),
   (l.held || []).map((h) => [none(h.session), h.code, h.usd]),
   (l.reservations || []).map((x) => [x.id, x.amountUsd, none(x.usedUsd), x.remainingUsd, x.status, none(x.ticketHash), none(x.session), none(x.reportedAt), none(x.confirmedAt)]),
   (l.increaseRequests || []).map((x) => [x.id, x.amountUsd, x.status, none(x.approvedUsd)]),
   ...(r.v === 1 ? [] : [l.verified ? [l.verified.usd, l.verified.through, none(l.verified.keyId), bit(l.verified.sample)] : null, l.offLogUsd || 0]),
 ]);
+const signedText = (l, r) => (r.v === VERSION ? fullText(l, r) : listedText(l, r));
 const sign = (l, r, key) => crypto.createHmac('sha256', key).update(signedText(l, r)).digest('hex');
 const digest = (text) => crypto.createHash('sha256').update(text).digest();
 const HEX = /^[0-9a-f]{64}$/;
@@ -34,7 +49,7 @@ export function checkReceipt(raw, issueKey, key) {
   // Only a signed save writes proofBasis, so a basis without a receipt was not written by this app.
   if (!r) return raw.proofBasis ? 'altered' : 'none';
   if (r.v === 1 && (raw.verified || raw.offLogUsd)) return 'altered'; // a version 1 record cannot vouch for these
-  if (![1, VERSION].includes(r.v) || !Number.isInteger(r.seq) || typeof r.sig !== 'string' || !HEX.test(r.sig)) return 'altered';
+  if (![1, 2, VERSION].includes(r.v) || !Number.isInteger(r.seq) || typeof r.sig !== 'string' || !HEX.test(r.sig)) return 'altered';
   const want = sign({ ...raw, issueKey }, r, key);
   return crypto.timingSafeEqual(digest(want), digest(r.sig)) ? 'valid' : 'altered';
 }

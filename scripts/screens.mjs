@@ -174,17 +174,17 @@ async function main() {
   try {
     seed(dir);
     await waitForHarness(child, logs);
-    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage'] });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
 
     const dash = (tab) => async (page) => { await page.getByRole('tab', { name: tab, exact: true }).click(); };
-    for (const view of Object.keys(VIEWS)) {
+    await Promise.all(Object.keys(VIEWS).map(async (view) => {
       await shoot(browser, { name: 'dashboard-overview', view, route: '/dashboard/', action: dash('Overview') });
       await shoot(browser, { name: 'dashboard-issues', view, route: '/dashboard/', action: dash('Issues') });
       await shoot(browser, { name: 'dashboard-activity', view, route: '/dashboard/', action: dash('Activity') });
       await shoot(browser, { name: 'dashboard-setup', view, route: '/dashboard/', action: dash('Setup') });
       await shoot(browser, { name: 'panel-over', view, route: '/panel/?issue=BURN-1', firstScreen: [/^Approve \+/] });
       await shoot(browser, { name: 'panel-within', view, route: '/panel/?issue=BURN-3' });
-    }
+    }));
 
     // Landing page: no harness, opened from file:// so it proves it renders without a server.
     for (const view of Object.keys(VIEWS)) {

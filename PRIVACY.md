@@ -2,7 +2,7 @@
 
 Applies to the Burnrate+ app for Jira, its landing page and its demo mirror. Last updated 2026-12-23.
 
-Production runs v3.1.0. Items marked "new" came with v2.27.0 or v3 on 23 December 2026.
+Production runs v4.0.0. Items marked "new" came with v2.27.0 or later, up to 23 December 2026.
 
 ## In short
 
@@ -18,16 +18,16 @@ Burnrate+ keeps an AI budget per Jira issue. It runs on Atlassian Forge and stor
 | New: a shortened hash of the session ID a ticket is bound to, and of cost held for that session | Forge storage | So cost counts against the right reservation |
 | New: hashes of spend tickets and of idempotency keys, and cost held for want of a ticket | Forge storage | To check a ticket, to make a retry safe, and so a person can confirm the cost |
 | New: when spend is confirmed, the confirmer's **account ID**, the amount, the time and their note | Forge storage | The receipt for that decision |
-| New: the site settings record, with the account ID of who changed it and when (on a new install, who generated the first secret) | Forge storage | To apply the site's rules |
+| New: the site settings record, with the account ID of who changed it and when (on a new install, who made the first secret) | Forge storage | To apply the site's rules |
 | The reason an agent or person typed for a budget request or a rejection | Forge storage, and in a Jira comment on that issue for a request | So a person can decide |
-| **Atlassian account ID** of whoever set a budget, reserved, asked, approved, rejected, set a project cap, seeded the sample or generated the secret (new: or confirmed spend, or changed a site setting) | Forge storage | Receipts, and the rule that nobody approves their own request |
+| **Atlassian account ID** of whoever set a budget, reserved, asked, approved, rejected, set a project cap, seeded the sample or made an agent secret (new: or confirmed spend, or changed a site setting) | Forge storage | Receipts, and the rule that nobody approves their own request |
 | New: the provider's signed cost and request count for the issue, the time its log was read up to, and the public key that checks it, with the account ID of who set the key | Forge storage | To compare reported cost with billed cost. The private key never reaches the app |
 | New: the IDs of projects whose workflow carries the gate | Forge storage | To take the gate off before an uninstall |
-| The install secret | Forge secret storage, encrypted; a hash beside it | To check the agent's requests |
-| New: a signing key, made by the app | Forge secret storage, encrypted | To notice a record changed by anything but the app. The signature covers no account ID |
+| The agent secret of each project | Forge secret storage, encrypted; a hash beside it | To check the agent's requests, and that they stay in that project |
+| New: a signing key, made by the app | Forge secret storage, encrypted | To notice a record changed by anything but the app. The signature is made over the whole record, account IDs included, and is not readable back |
 | Budget totals and verdict for the issue | The `burnrate` property on the Jira issue | So JQL can search them. No account ID is in it |
 
-New: the dashboard gadget and the Confluence macro store nothing more. They show budgets, spend and decisions for issues the reader can see in Jira, with no account ID and no typed reason.
+New: the dashboard gadget, the badge on an issue and the Confluence macro store nothing more. They show budgets, spend and decisions for issues the reader can see in Jira, with no account ID and no typed reason.
 
 An account ID is the only personal data the app keeps on purpose. It stores no names, email addresses or avatars.
 
@@ -43,7 +43,7 @@ The optional gate runs on your own machine, between Claude Code and the Anthropi
 
 Once a week, on each site, the app reports the account IDs it holds to Atlassian through the [privacy API](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/). When Atlassian answers that an account is closed, its ID is replaced by `closed-account` everywhere in the app's storage. The amounts and dates stay. The code is in [`src/privacy.js`](src/privacy.js).
 
-**Status, 22 December 2026:** this shipped today and its first run on a live site has not been confirmed. Atlassian may also ask for one more permission before it accepts the reports. Until this note is removed, ask for an erasure through [SUPPORT.md](SUPPORT.md) instead of relying on the weekly run.
+**Status, 23 December 2026:** run by hand on live Forge (the development install, v4), the report was accepted by Atlassian ([record](docs/evidence/V4-LIVE.md)). The weekly schedule has not been seen firing by itself yet. If you need an erasure at once, ask through [SUPPORT.md](SUPPORT.md).
 
 ## Where data is, and for how long
 
@@ -59,6 +59,7 @@ Once a week, on each site, the app reports the account IDs it holds to Atlassian
 | `storage:app` | Everything in the first table |
 | `read:jira-work` | Checking, as the person clicking, which issues they may see or edit |
 | `write:jira-work` | The `burnrate` issue property, the app's comments, and the guided demo's own ticket |
+| `report:personal-data` | The weekly account-ID report described above |
 | `manage:jira-configuration` | Putting the Done gate on a workflow and taking it off, when a Jira admin presses the button or the app is uninstalled |
 
 ## Landing page and demo mirror

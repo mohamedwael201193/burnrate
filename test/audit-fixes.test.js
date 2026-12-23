@@ -106,8 +106,8 @@ test('F-07: a deduped identical request posts no second Jira comment', async () 
     jira: { comment: async (k, t) => comments.push([k, t]) },
   };
   const args = { issueKey: 'BURN-1', amountUsd: 2, reason: 'tests' };
-  await callTool('request_increase', args, deps, 'agent');
-  const second = JSON.parse((await callTool('request_increase', args, deps, 'agent')).content[0].text);
+  await callTool('request_increase', args, deps, 'agent', { projectKey: 'BURN' });
+  const second = JSON.parse((await callTool('request_increase', args, deps, 'agent', { projectKey: 'BURN' })).content[0].text);
   assert.equal(second.deduped, true);
   assert.equal(comments.length, 1);
 });
@@ -172,8 +172,10 @@ test('F-05: a fresh issue is unconfigured — $0, reserve refused, hook denies, 
   const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' }, env, fetchImpl: reply });
   assert.equal(d.action, 'deny');
   assert.match(d.reason, /no AI budget set/);
-  // No spend and no budget: Done needs no budget, only a person's word that no agent spent anything.
-  assert.match((await validate({ issue: { key: 'BURN-9' } }, { load: async () => l, save: async () => {} })).errorMessage, /no spend receipt for BURN-9/);
+  // No spend and no budget: work only people did, so Done is open. A site that asks on every issue wants a person's word.
+  assert.equal((await validate({ issue: { key: 'BURN-9' } }, { load: async () => l, save: async () => {} })).result, true);
+  const everyIssue = async () => ({ doneOnError: 'block', doneProof: 'every-issue' });
+  assert.match((await validate({ issue: { key: 'BURN-9' } }, { load: async () => l, save: async () => {}, getSettings: everyIssue })).errorMessage, /no spend receipt for BURN-9/);
   const confirmed = proven(emptyLedger('BURN-9'));
   assert.equal((await validate({ issue: { key: 'BURN-9' } }, { load: async () => confirmed, save: async () => {} })).result, true);
   // Spend landing on an unconfigured issue is recorded (never dropped) and

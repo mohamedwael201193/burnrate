@@ -6,13 +6,14 @@
 // is removed from it, so receipts still add up.
 import { CLOSED_ACCOUNT, SAMPLE_AGENT, SAMPLE_SCRIPT, isGenericIdentity } from './budget.js';
 
-const ID_FIELDS = new Set(['who', 'by', 'approvedBy', 'rejectedBy', 'confirmedBy', 'updatedBy']);
-const isAccount = (v) => typeof v === 'string' && !isGenericIdentity(v) && v !== SAMPLE_AGENT && v !== SAMPLE_SCRIPT;
+export const ID_FIELDS = new Set(['who', 'by', 'approvedBy', 'rejectedBy', 'confirmedBy', 'updatedBy']);
+export const isAccount = (v) => typeof v === 'string' && !isGenericIdentity(v) && v !== SAMPLE_AGENT && v !== SAMPLE_SCRIPT;
 
 // Every account ID in a stored record, with the oldest time it was written: {id -> ISO time}.
 export function accountsIn(record, found = new Map(), at = null) {
   if (!record || typeof record !== 'object') return found;
-  const own = record.at || record.updatedAt || record.createdAt || at;
+  // Text only: on an array, record.at is JavaScript's own function, and one entry without a date would spoil the whole report.
+  const own = [record.at, record.updatedAt, record.createdAt].find((x) => typeof x === 'string' && x) || at;
   for (const [k, v] of Object.entries(record)) {
     if (ID_FIELDS.has(k) && isAccount(v)) { if (own && (!found.has(v) || own < found.get(v))) found.set(v, own); else if (!found.has(v)) found.set(v, null); }
     else if (v && typeof v === 'object') accountsIn(v, found, own);

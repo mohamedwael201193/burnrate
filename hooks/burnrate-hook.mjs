@@ -41,7 +41,7 @@
 //
 // Environment (set before starting Claude Code, or in .claude/settings.json "env"):
 //   BURNRATE_MCP_URL       fallback MCP webtrigger URL (the mcp-endpoint URL from the Setup tab)
-//   BURNRATE_SECRET        the shared secret (same value as the Forge BURNRATE_SECRET variable)
+//   BURNRATE_SECRET        the agent secret of that issue's project, from the Setup tab. It opens no other project
 //   BURNRATE_ISSUE         the Jira issue this session works on, e.g. BURN-1
 //   BURNRATE_STOP_URL      optional. Where an over-budget denial is recorded so the
 //                          panel/dashboard can show "Agent stopped before <tool>".

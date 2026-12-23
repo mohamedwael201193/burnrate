@@ -66,12 +66,12 @@ The sample you can load shows $2.37 spent of $2.00 with +$1.00 requested. Three 
 
 ## How we built it
 
-One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work, manage:jira-configuration (for the button that puts the gate on a workflow). Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 429 tests, and an attack suite of 39 attempts. Production runs v3.1.0, with spend tickets, signed spend records, provider receipts, a Done check that refuses unless the cost is accounted for, a one-click demo, a dashboard gadget, two Automation actions, an optional Confluence macro and a sixth MCP tool.
+One Forge app for Jira, no servers of our own and no outbound requests. An issue panel, a dashboard page, a workflow validator, an issue property with JQL aliases, two webtriggers, and the rovo:mcp module. Scopes: storage:app, read:jira-work, write:jira-work, report:personal-data (the weekly account-ID report Atlassian asks for), manage:jira-configuration (for the button that puts the gate on a workflow). Every rule lives in one pure file, so the hook, Jira's Done check, the MCP tools and the screens judge an issue's budget the same way. 464 tests, and an attack suite of 51 attempts. Production runs v4.0.0, with one agent secret per project, spend tickets, signed spend records, provider receipts, a Done check that refuses unless the cost of AI work is accounted for, confirmations that need a project admin who is not the agent's own account, a one-click demo, a dashboard gadget, two Automation actions, a status badge on each issue, a workflow condition, an optional Confluence macro and a sixth MCP tool.
 
 ## What ran live
 
-On 23 December 2026, development install: an agent's $0.01 against a signed bill of $4.50, and Jira answered 400 with both figures. Counted, it answered 204. The amounts and the person were scripted.
-On the production install: Jira refused Done at $2.37 of $2.00 (sample data) and on a ticket with no spend receipt, and JQL found the over-budget issue.
+On 23 December 2026, development install: an agent's $0.01 against a signed bill of $4.50, and Jira answered 400 with both figures. Counted, it answered 204. The amounts and the person were scripted. The same day, on v4: a secret used on another project was refused, an agent's own account could not confirm its cost as $0, and a record changed behind the app was refused at Done.
+On the production install, on earlier versions: Jira refused Done at $2.37 of $2.00 (sample data) and on a ticket with no spend receipt, and JQL found the over-budget issue.
 On the development install, 21 and 22 December 2026: the MCP tools over OAuth, and three real Claude Code sessions on tiny budgets. One wound down when told it was at 80%, two were denied at the limit. Two were approved and finished their work, and the ledger equalled Claude Code's own total to 8 decimals. The person who approved in those runs was scripted.
 On a local stand-in for Jira, in the video: a real agent on a 14-file refactor with a $0.40 budget, asked for one file per step, reserved, was told to wrap up at 80%, asked for more, was refused Done, was approved with a scripted click, and finished with all 21 tests passing. On a $0.35 budget its next command was denied. These sessions used our backup endpoint, not Atlassian MCP.
 Not yet on production: a Claude Code MCP sign-in and an agent's own cost.
@@ -83,7 +83,7 @@ Real runs found flaws no test had. Our hook also blocked the lookup Claude Code 
 
 ## Limits
 
-The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; the provider's signed receipt checks it, but cannot see a private API key, and has not been run on a real provider account yet. The gate has run on a local stand-in for Jira, not yet against a live site. We have not measured savings and claim none.
+The gate and the hook run on the developer's machine. Start Claude Code without them and only the Done check is left. By default that check leaves tickets alone where nobody planned or reported AI work; a stricter setting covers every ticket. Web search results or a cache entry that expires early can still pass the gate. Spend is measured on that machine and sent with a secret; the provider's signed receipt checks it, but cannot see a private API key, and has not been run on a real provider account yet. The gate has run on a local stand-in for Jira, not yet against a live site. We have not measured savings and claim none.
 
 ## What's next
 
@@ -94,7 +94,7 @@ The same whole session on the production install, more agents than Claude Code, 
 
 ```
 Built on Atlassian Forge (app ID bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c, runtime nodejs24.x) for Jira.
-Modules in manifest.yml: jira:issuePanel, jira:globalPage, jira:workflowValidator, jira:entityProperty, webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
+Modules in manifest.yml: jira:issuePanel, jira:issueContext, jira:globalPage, jira:dashboardGadget, jira:workflowValidator, jira:workflowCondition, jira:entityProperty, macro (Confluence, optional), webtrigger (two), scheduledTrigger, rovo:mcp, rovo:agent, rovo:skill, action and function. Ledger state is in Forge storage. No external permissions are declared, so the app makes no outbound requests. It answers the agents you connect.
 Atlassian MCP: the deployed rovo:mcp module exposes six tools through https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c. An admin turns them on once per install. Verified live over OAuth on the development install on 21 December 2026 (five listed, four called; reconcile-status came later); on 22 December our own script made OAuth calls on an endpoint that points to the production install (the reply does not name the environment); a Claude Code sign-in there is not confirmed.
 The Claude Code hook and the secret-protected webtrigger endpoint support the product. The bonus claim rests on rovo:mcp only.
 ```
@@ -132,7 +132,7 @@ JIRA ITSELF REFUSES DONE (optional)
 5. Apps, Burnrate+, Setup, step 5: "Attach the gate to Done". Load the sample again and move the issue to Done: Jira refuses and says why. Approve, and it moves.
 
 YOUR OWN CLAUDE CODE (optional, 5 minutes)
-6. Apps, Burnrate+, Setup tab, step 1: "Generate install secret".
+6. Apps, Burnrate+, Setup tab, step 1: pick the project and press "Make a secret". It opens that project only.
 7. Step 2: type an issue key, copy the command, run it in a project folder. It asks for the secret and says whether the next tool call would run or be denied.
 8. Set a budget of $0.05 in that issue's panel, then: source .claude/burnrate.env && claude. Its cost lands on the issue. Once that passes the budget, its next tool call is denied. A small job on a cheap model can stay under $0.05: lower the budget in the panel to see the stop.
 
@@ -195,7 +195,7 @@ New project. The first commit is dated 21 December 2026, inside the submission p
 ## Forge feedback (required question; edit freely, it is your opinion)
 
 ```
-What worked: workflow validators, issue properties with JQL aliases and rovo:mcp fit together with four scopes and no server. Deploys took a couple of minutes and minor versions reached both sites without new consent.
+What worked: workflow validators, issue properties with JQL aliases and rovo:mcp fit together with five scopes and no server. Deploys took a couple of minutes and minor versions reached both sites without new consent.
 
 What cost time:
 1. External MCP tools are off by default for each install, and the app cannot read that switch. We cannot tell an admin "this is why the sign-in shows no site". A readable status would fix it.

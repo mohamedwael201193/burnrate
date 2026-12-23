@@ -12,11 +12,11 @@ import { createTransact, LockTimeoutError } from '../src/transact.js';
 import { createMirror } from '../static/mirror/src/backend.js';
 import { resign, sealedStore } from './helpers/sealed.js';
 
-const SECRET = 'gate-secret';
+const SECRET = 'br1.BURN.done-gate----------------------------------';
 const AGENT = 'acct-agent';
 const HUMAN = 'acct-human';
 const copy = (x) => JSON.parse(JSON.stringify(x));
-const UNREPORTED = 'An agent reserved budget here, but no cost was reported. A person must confirm. Open the Burnrate panel on BURN-1 and choose Confirm spend.';
+const UNREPORTED = 'An agent reserved budget here, but no cost was reported. A person must confirm. A project admin opens the Burnrate panel on BURN-1 and chooses Confirm spend.';
 const BLOCKED = 'Burnrate could not check the AI budget of BURN-1, so Done is refused. Try again in a moment. If it keeps happening, a Jira site admin can see Burnrate Setup.';
 
 // fail: {load, lock, save, cap, settings} are switched on by a test to force that error.
@@ -59,7 +59,7 @@ async function ingest(deps, session, cost, { issue = 'BURN-1', ticket } = {}) {
 }
 const dry = (deps, k = 'BURN-1') => trySampleRefusal(panel({ issueKey: k, kind: 'done' }, HUMAN, k), deps);
 
-test('project cap: two issues that each pass but together pass the cap are both refused; an untouched one closes once a person says so', async () => {
+test('project cap: two issues that each pass but together pass the cap are both refused; an untouched one closes, or on a strict site once a person says so', async () => {
   const deps = mk({ cap: 5 });
   await ingest(deps, 'a', 3);
   assert.equal((await confirm(deps)).ok, true);
@@ -71,6 +71,8 @@ test('project cap: two issues that each pass but together pass the cap are both 
     assert.equal(out.errorMessage, `Burnrate: project BURN has spent $6.00 of its $5.00 AI cap, so ${k} cannot move on. A project admin must raise the cap in the Burnrate dashboard.`);
     assert.equal((await dry(deps, k)).code, 'PROJECT_CAP');
   }
+  assert.deepEqual(await done(deps, 'BURN-3'), { result: true });
+  deps.state.settings = { tickets: 'optional', doneProof: 'every-issue' };
   assert.match((await done(deps, 'BURN-3')).errorMessage, NO_RECEIPT);
   assert.equal((await confirm(deps, { amountUsd: 0 }, HUMAN, 'BURN-3')).ok, true);
   assert.deepEqual(await done(deps, 'BURN-3'), { result: true });
@@ -100,6 +102,7 @@ test('a released or expired reservation with no cost still refuses; cost with no
   const expired = mk();
   await reserveT(expired);
   ledger(expired).reservations[0].at = '2000-01-01T00:00:00.000Z';
+  await resign(expired.db, 'BURN-1');
   assert.equal((await done(expired)).errorMessage, UNREPORTED);
   assert.equal(ledger(expired).reservations[0].status, 'expired');
   await ingest(released, 's', 0.1);
@@ -145,9 +148,20 @@ test('confirm: the amount is added, the reservation settled, Done passes and the
   assert.ok(!JSON.stringify(summary(l)).includes(HUMAN), 'the summary (issue property) names no account');
 });
 
-test('confirm: zero is allowed; the agent\'s own account is recorded as such, not blocked', async () => {
+test('confirm: zero is allowed; the agent\'s own account and a mere editor are refused, unless single-user mode is on', async () => {
   const deps = mk();
   await reserveT(deps);
+  const before = JSON.stringify(ledger(deps));
+  assert.match((await confirm(deps, { amountUsd: 0 }, AGENT)).reason, /under your account, so another project admin must confirm/);
+  assert.match((await getLedger(panel({}, AGENT), deps)).confirmBlock, /under your account/);
+  assert.equal((await getLedger(panel({}, HUMAN), deps)).confirmBlock, null);
+  deps.jira.canAdmin = async () => false;
+  assert.match((await confirm(deps)).reason, /needs a project admin/);
+  assert.match((await getLedger(panel({}, HUMAN), deps)).confirmBlock, /needs a project admin/);
+  deps.state.settings = { tickets: 'optional', selfConfirm: 'allow' };
+  assert.match((await confirm(deps, { amountUsd: 0 }, AGENT)).reason, /needs a project admin/, 'single-user mode is for admins only');
+  assert.equal(JSON.stringify(ledger(deps)), before);
+  deps.jira.canAdmin = async () => true;
   const out = await confirm(deps, { amountUsd: 0 }, AGENT);
   assert.deepEqual([out.ok, out.spentUsd, out.costReported, out.lastConfirmation.sameAccount], [true, 0, true, true]);
   assert.equal(ledger(deps).events.at(-1).sameAccount, true);
@@ -208,7 +222,7 @@ test('held money refuses Done; confirming clears it and a later ticket does not 
   const deps = mk();
   deps.state.settings = { tickets: 'required' };
   await ingest(deps, 'lost', 1.5);
-  const message = 'An agent reported $1.50 here without a valid ticket. A person must confirm. Open the Burnrate panel on BURN-1 and choose Confirm spend.';
+  const message = 'An agent reported $1.50 here without a valid ticket. A person must confirm. A project admin opens the Burnrate panel on BURN-1 and chooses Confirm spend.';
   assert.deepEqual(await done(deps), { result: false, errorMessage: message });
   assert.equal(doneDecision(ledger(deps)).code, 'HELD_SPEND');
   const out = await confirm(deps, { amountUsd: 1.5 });
@@ -307,9 +321,9 @@ test('changing site settings needs a site admin', async () => {
 test('the dry run says what Jira is told, for every rule, and writes nothing', async () => {
   const cases = {
     pass: async () => { const d = mk(); await confirm(d); return d; },
-    'no receipt': async () => mk(),
+    'no receipt': async () => { const d = mk(); d.state.settings = { tickets: 'optional', doneProof: 'every-issue' }; return d; },
     unticketed: async () => { const d = mk(); await ingest(d, 'a', 1); return d; },
-    'agent-work only': async () => { const d = mk(); d.state.settings = { tickets: 'optional', doneProof: 'agent-work' }; return d; },
+    untouched: async () => { const d = mk(); d.db.clear(); return d; },
     over: async () => { const d = mk({ budget: 1 }); await ingest(d, 'a', 2); return d; },
     cap: async () => { const d = mk({ cap: 1 }); await ingest(d, 'a', 2); return d; },
     unreported: async () => { const d = mk(); await reserveT(d); return d; },

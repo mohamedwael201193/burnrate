@@ -1,6 +1,6 @@
 // The attack suite (npm run attacks) as tests: every attack is blocked, honest work is not, and taking any one
 // protection out of the server code lets a named attack through, so a pass means something.
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ const run = (broken) => new Promise((resolve) => {
 // protection -> [what is taken out, attacks that must then get past]
 const BREAKS = {
   'a receipt is required at Done': [[['src/done.js', "else if (!(proof.proven && l.sealCheck === 'valid')) {", 'else if (false) {']],
-    ['Never call Burnrate at all, then move to Done', 'The same on an issue Burnrate has never seen']],
+    ['Never call Burnrate at all, then move to Done', 'The same on an issue Burnrate has never seen, on a site that asks for a receipt on every issue']],
   'unreported reservations refuse Done': [[['src/done.js', 'const unreported = unreportedReservations(l).length > 0;', 'const unreported = false;'], ['src/done.js', "else if (!(proof.proven && l.sealCheck === 'valid')) {", 'else if (false) {']],
     ['Reserve, delete the hooks, work, report nothing']],
   'cost with no ticket needs a person': [[['src/done.js', 'else if (proof.unticketedUsd > 0) [', 'else if (false) ['], ['src/done.js', "else if (!(proof.proven && l.sealCheck === 'valid')) {", 'else if (false) {']],
@@ -52,16 +52,32 @@ const BREAKS = {
   'strict sites ask about cost the provider does not show': [[['src/done.js', 'else if (offLog(l) > 0) [', 'else if (false) [']],
     ["Strict site: report cost the provider's log does not show"]],
   'provider receipts are signed': [[['src/provider.js', "return crypto.verify(null, Buffer.from(receipt), key, Buffer.from(signature, 'base64url'));", 'return true;']],
-    ['Sign a cheap provider receipt with another key, with the install secret attached', 'Lower the amount inside a genuine receipt']],
+    ['Sign a cheap provider receipt with another key, with the agent secret attached', 'Lower the amount inside a genuine receipt']],
   'an older provider receipt changes nothing': [[['src/provider.js', 'if (have && Date.parse(r.through) <= Date.parse(have)) return', 'if (false) return']],
     ["Send yesterday's cheap receipt again after today's"]],
   'part of a receipt is not the whole': [[['src/provider.js', 'if (!r.more) await deps.provider.setCoverage(', 'await deps.provider.setCoverage('], ['src/provider.js', 'return r.error || r.more ? base', 'return r.error ? base']],
     ['Strict site: pass off part of a receipt as the whole log']],
-  'the provider figure is part of the signed record': [[['src/receipt.js', '...(r.v === 1 ? [] : [', '...(true ? [] : [']],
+  'the provider figure is part of the signed record': [[['src/receipt.js', 'const { receipt, sealCheck, ...record } = l;', 'const { receipt, sealCheck, verified, ...record } = l;']],
     ["Lower the provider's figure in the stored record itself"]],
+  'names, history and the sample mark are part of the signed record': [[['src/receipt.js', 'const { receipt, sealCheck, ...record } = l;', 'const { receipt, sealCheck, events, sampleSeed, reservations, ...record } = l;']],
+    ["Rewrite who reserved in the stored record, so the agent's own account may confirm", 'Erase the history in the stored record', 'Mark a real record as sample data']],
+  'the backup MCP endpoint stays inside its project': [[['src/mcp.js', 'if (!atlassian && projectKeyOf(issueKey) !== opts.projectKey) {', 'if (false) {']],
+    ["Read another project's budget and spend with this project's secret", "Reserve, release and ask for money on another project's issue"]],
+  'reports, stops and tickets stay inside their project': [[['src/ingest.js', '(projectKeyOf(issueKey) === projectKey ? null', '(true ? null']],
+    ["Report cost, record a stop and redeem a ticket on another project's issue", "Hide another project's issue behind one of its own in a cost report"]],
+  'a secret is checked against its project\'s hash': [[['src/ingest.js', 'return projectKey && secretMatches(String(given), hash) ?', 'return projectKey ?']],
+    ['Rewrite the project inside the secret, or use a secret from before projects']],
+  'only a project admin confirms': [[['src/budget.js', "if (isAdmin !== true) return `Confirming", 'if (false) return `Confirming']],
+    ['Confirm $0.00 from an account that may only edit the issue']],
+  'an agent\'s own account does not confirm': [[['src/budget.js', "if (selfConfirm !== 'allow' && agentRanAs(l, who)) return", 'if (false) return']],
+    ['Confirm its own cost at $0.00 from an account that is a project admin']],
+  'signing an altered record again takes the same person': [[['src/budget.js', "if (isAdmin !== true) return `Confirming", 'if (false) return `Confirming'], ['src/budget.js', "if (selfConfirm !== 'allow' && agentRanAs(l, who)) return", 'if (false) return']],
+    ['Edit the stored record, then have it signed again by confirming $0.00']],
   'only a site admin sets the provider key': [[['src/resolvers.js', "if (!(await isSiteAdmin(deps))) return { ok: false, reason: 'Only a site admin can change the provider key.' };", '']],
     ['Set its own signing key, or turn strict verification off']],
 };
+// Each runs the whole suite in its own process, so a few run side by side.
+describe('mutations', { concurrency: 4 }, () => {
 for (const [name, [edits, expected]] of Object.entries(BREAKS)) {
   test(`the suite notices when this is taken out: ${name}`, async () => {
     const { code, stdout, stderr } = await run(edits);
@@ -69,6 +85,7 @@ for (const [name, [edits, expected]] of Object.entries(BREAKS)) {
     for (const attack of expected) assert.ok(stdout.includes(`GOT PAST ${attack}\n`), `not noticed: ${attack}\n${stdout}\n${stderr}`);
   });
 }
+});
 
 test('as a command it exits 0 and says how many were blocked', async () => {
   const { code, stdout } = await run([]);

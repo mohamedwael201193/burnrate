@@ -11,6 +11,7 @@ import { callTool } from '../src/mcp.js';
 import { handleIngest } from '../src/ingest.js';
 import { decide, isAllowlistedTool } from '../hooks/burnrate-hook.mjs';
 import { seedSample } from '../scripts/seed-sample.mjs';
+import { agentSecret } from './helpers/sealed.js';
 
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 // Shared fake KVS with FAIL_IF_EXISTS lock semantics; two transact() instances over it
@@ -61,7 +62,7 @@ test('cross-instance: ingest spend racing a panel approve keeps both updates', a
   }] };
   const ctx = { context: { accountId: 'human-1', extension: { issue: { key: 'BURN-1' } } } };
   const [ing, app] = await Promise.all([
-    handleIngest({ method: 'POST', headers: { 'x-burnrate-secret': ['s'] }, body: JSON.stringify(payload) }, { ...deps, transact: kvs.mk() }, 's'),
+    handleIngest({ method: 'POST', headers: { 'x-burnrate-secret': [agentSecret()] }, body: JSON.stringify(payload) }, { ...deps, transact: kvs.mk() }, agentSecret()),
     approve({ payload: { id: 'inc-1' }, ...ctx }, deps),
   ]);
   assert.equal(ing.statusCode, 200);
@@ -211,7 +212,7 @@ test('manifest: Jira required, Confluence optional, rovo:mcp tools match action 
   assert.deepEqual(automation, ['check-ticket-budget', 'ask-for-budget']);
   assert.deepEqual([...tools, ...automation].sort(), actions.sort());
   assert.deepEqual([...y.matchAll(/^ {4}- ([\w:.-]+)$/gm)].map((m) => m[1]),
-    ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration']);
+    ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration', 'report:personal-data']);
   assert.match(y, /rovo:\n {4}tag: burnrate/);
 });
 
@@ -313,16 +314,16 @@ test('dashboard queue: approveForIssue partial + rejectForIssue, Edit gate first
 
 test('request_increase posts one Jira comment when wired; comment failure is fail-soft', async () => {
   const deps = queueDeps();
-  const out = JSON.parse((await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 2, reason: 'tests' }, deps, 'agent')).content[0].text);
+  const out = JSON.parse((await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 2, reason: 'tests' }, deps, 'agent', { projectKey: 'BURN' })).content[0].text);
   assert.equal(out.ok, true);
   assert.equal(deps.comments.length, 1);
   assert.match(deps.comments[0][1], /requested a \$2\.00/);
   const boom = queueDeps({ comment: async () => { throw new Error('jira down'); } });
-  const out2 = JSON.parse((await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 2 }, boom, 'agent')).content[0].text);
+  const out2 = JSON.parse((await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 2 }, boom, 'agent', { projectKey: 'BURN' })).content[0].text);
   assert.equal(out2.ok, true);
   // Refused request (over per-request cap) posts nothing.
   const deps3 = queueDeps();
-  await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 99999 }, deps3, 'agent');
+  await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 99999 }, deps3, 'agent', { projectKey: 'BURN' });
   assert.equal(deps3.comments.length, 0);
 });
 

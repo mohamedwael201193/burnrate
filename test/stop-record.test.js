@@ -8,7 +8,7 @@ import { handleMcpRequest, handleStop, STOP_PATH } from '../src/ingest.js';
 import { approve, getDashboard, getLedger, seedSampleData, trySampleRefusal } from '../src/resolvers.js';
 import { decide, stopUrl } from '../hooks/burnrate-hook.mjs';
 
-const SECRET = 'test-secret';
+const SECRET = 'br1.BURN.stop---------------------------------------';
 const clone = (x) => JSON.parse(JSON.stringify(x));
 function mkDeps() {
   const db = new Map();

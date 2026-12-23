@@ -2,7 +2,7 @@
 
 [Setup](SETUP.md) · [Trust](TRUST.md) · [Architecture](ARCHITECTURE.md) · [Evidence](EVIDENCE.md) · [README](../README.md)
 
-The screens were captured before spend tickets and Confirm spend, so they do not show them. Production runs v3.1.0, which has them, and the provider check and guided demo as well.
+The screens are from v4, the version production runs. They show the sample scenario, not every feature.
 
 ## The problem
 
@@ -12,7 +12,7 @@ One labelled **sample** scenario runs through every screen and doc: **$2.00 budg
 
 ## Tour of the product
 
-Screens captured 2026-12-22 from the local harness running production code with the labelled sample scenario (1280 px desktop, 390 px mobile) — not live Jira; the live site is [burnrate.atlassian.net](https://burnrate.atlassian.net) and the landing is [live here](https://burnrate-james32135s-projects.vercel.app).
+Screens captured 2026-12-23 from the local harness running production code with the labelled sample scenario (1280 px desktop, 390 px mobile) — not live Jira; the live site is [burnrate.atlassian.net](https://burnrate.atlassian.net) and the landing is [live here](https://burnrate-james32135s-projects.vercel.app).
 
 ### 1 · Landing — the agent on a meter
 
@@ -59,4 +59,4 @@ Five beats: reserve → spend lands → hook stops → agent asks → human appr
 
 ## Roadmap
 
-On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample, spend tickets, signed records, provider receipts and strict verification, Confirm spend, the guided demo, the dashboard gadget, the Automation actions, the Confluence macro. Next: the connector on a real provider account, a whole session on the production install, a savings study.
+On the installed app: per-issue budgets, MCP reserve and ask, the cost ledger, the hook stop, the Done check, cheapest unblock, project cap, sample, spend tickets, signed records, provider receipts and strict verification, Confirm spend, the guided demo, the dashboard gadget, the issue badge, the workflow condition, the Automation actions, the Confluence macro. Next: the connector on a real provider account, a whole session on the production install, a savings study.

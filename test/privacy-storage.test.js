@@ -112,5 +112,15 @@ test('manifest: own icon inside the bundle, weekly privacy cycle, no wider permi
   assert.match(m, /icon: resource:dashboard-ui;icon\.svg/);
   assert.match(read('static/shared/public/icon.svg'), /fill="#FFCB1F"/);
   assert.match(m, /key: privacy-cycle\s+function: privacyCycle\s+interval: week/);
-  assert.deepEqual(m.match(/ {2}scopes:\n((?: {4}- .+\n)+)/)[1].trim().split(/\n\s*/), ['- storage:app', '- read:jira-work', '- write:jira-work', '- manage:jira-configuration']);
+  assert.deepEqual(m.match(/ {2}scopes:\n((?: {4}- .+\n)+)/)[1].trim().split(/\n\s*/), ['- storage:app', '- read:jira-work', '- write:jira-work', '- manage:jira-configuration', '- report:personal-data']);
+});
+
+test('privacy: an entry without a date of its own is still reported with a real one', async () => {
+  let sent;
+  await runPrivacyCycle({
+    ledgers: async () => [{ issueKey: 'BURN-1', events: [{ by: 'acct-undated' }, { by: 'acct-dated', at: '2026-12-01T00:00:00.000Z' }] }],
+    records: async () => [], lastRun: async () => null, saveRun: async () => {},
+    report: async (accounts) => { sent = JSON.parse(JSON.stringify(accounts)); return []; }, // as it travels: a function would vanish
+  }, '2026-12-23T00:00:00.000Z');
+  assert.deepEqual(sent, [{ accountId: 'acct-undated', updatedAt: '2026-12-23T00:00:00.000Z' }, { accountId: 'acct-dated', updatedAt: '2026-12-01T00:00:00.000Z' }]);
 });

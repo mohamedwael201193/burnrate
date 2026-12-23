@@ -42,7 +42,7 @@ import { keyRecord } from '../src/provider.js';
 import { newKey, signReceipt } from '../connectors/provider-receipt.mjs';
 
 const ISSUE = 'BURN-1';
-const SECRET = 'judge-local-secret'; // local only; never a real install secret
+const SECRET = 'br1.BURN.judge-path-only----------------------------'; // local only; never a real agent secret
 const HUMAN = 'acct-human-approver';
 const AGENT = 'acct-agent';
 
@@ -88,7 +88,7 @@ export async function runJudge({ log = console.log } = {}) {
     },
     listLedgers: async () => Promise.all([...store.keys()].map(load)),
     getProjectCap: async (projectKey) => (projectKey === CAP_PROJECT ? { capUsd: 3 } : null),
-    getSettings: async () => ({ ticketsRequired, doneOnError: 'block', doneProof: 'every-issue', explicit: ticketsRequired }),
+    getSettings: async () => ({ ticketsRequired, doneOnError: 'block', doneProof: 'agent-touched', selfConfirm: 'refuse', explicit: ticketsRequired }),
     claimOverComment,
     jira: {
       bulkFetch: async (keys) => keys.map((key) => ({ key, summary: `Judge issue ${key}`, status: 'In Progress' })),
@@ -280,6 +280,9 @@ export async function runJudge({ log = console.log } = {}) {
     };
     const forged = await post(handleMcpRequest, '/burnrate/ticket', { issueKey: NEXT, ticket: `brt.${NEXT}.${held.reservationId}.${'A'.repeat(43)}`, sessionId: 'another-session' });
     refused('forged ticket', forged.status === 403 && forged.code === 'TICKET_FORGED', `${forged.code}: ${forged.reason}`);
+    const elsewhere = await post(handleMcpRequest, '', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_budget', arguments: { issueKey: `${CAP_PROJECT}-1` } } });
+    const { code: scope, reason: why } = JSON.parse(elsewhere.result.content[0].text);
+    refused('BURN secret used on another project', scope === 'PROJECT_NOT_ALLOWED', `${scope}: ${why}`);
     const value = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v } : { stringValue: v } });
     const injected = await post(handleIngest, '', { resourceLogs: [{ resource: { attributes: [value('burnrate.issue', NEXT)] }, scopeLogs: [{ logRecords: [{ body: { stringValue: 'claude_code.api_request' },
       attributes: [value('session.id', 'secret-holder'), value('request_id', 'judge-req-2'), value('cost_usd', 0.25)] }] }] }] });
@@ -289,9 +292,14 @@ export async function runJudge({ log = console.log } = {}) {
 
     const blocked = await validate({ issue: { key: NEXT } }, deps);
     refused('Done with unreported work', blocked.result === false, blocked.errorMessage);
-    // No local hook at all: nothing was installed, reserved or reported on this issue.
+    // No local hook at all: a person set a budget for an agent, and nothing was installed, reserved or reported.
+    await setBudget(panelCtx(HUMAN, { budgetUsd: 1 }, 'BURN-3'), deps);
     const silent = await validate({ issue: { key: 'BURN-3' } }, deps);
     refused('Done with no hook and no report', silent.result === false && /no spend receipt/.test(silent.errorMessage), silent.errorMessage);
+    const byHand = await validate({ issue: { key: 'BURN-5' } }, deps);
+    step('Done on work no agent touched', byHand.result === true, 'BURN-5 has no budget, reservation, cost or stop, so people close it with no extra step');
+    const own = await confirmSpend(panelCtx(AGENT, { amountUsd: 0 }, NEXT), deps);
+    refused('agent account confirms its own cost', own.ok === false && /under your account/.test(own.reason), own.reason);
     const settled = await confirmSpend(panelCtx(HUMAN, { amountUsd: 0, note: 'judge path: nothing ran' }, NEXT), deps);
     const unblocked = await validate({ issue: { key: NEXT } }, deps);
     step('Done after a person confirms', settled.ok === true && unblocked.result === true,

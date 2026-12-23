@@ -5,16 +5,23 @@
 //   node provider-receipt.mjs new-key --key burnrate-provider.pem
 //       writes a private key and prints the brk_... line a site admin pastes into Burnrate Setup
 //   node provider-receipt.mjs send --key burnrate-provider.pem --url <mcp webtrigger URL> --source litellm --since 2026-12-01
-//       [--map keys.json] [--dry-run]
+//       [--map keys.json] [--shared-key <alias or id> --projects BURN,OPS [--tag issue_key]] [--dry-run]
 //
 // --source   reads                                                     needs                        how late the log is
 //   litellm    GET /spend/logs/v2 on your LiteLLM proxy                  LITELLM_URL, LITELLM_KEY     about two minutes
 //   anthropic  GET /v1/organizations/analytics/cost, by API key         ANTHROPIC_ADMIN_KEY          usually up to 4 hours
 //   openai     GET /v1/organization/costs, by API key                   OPENAI_ADMIN_KEY             up to a day
-//   file       --file rows.json: {"through": time, "rows": [{"key": "...", "usd": 1.2, "requests": 3}]}
+//   file       --file rows.json: {"through": time, "rows": [{"key": "...", "usd": 1.2, "requests": 3, "tags": {"issue_key": "BURN-1"}}]}
 //
-// Which issue a cost belongs to comes from the API key that paid: a LiteLLM key alias that is an issue key ("BURN-12"), or
-// --map {"<api key id or alias>": "BURN-12"}. The agent picks neither. Cost on any other key is sent as "unmapped", so it shows.
+// Which issue a cost belongs to:
+//   a key per issue   the API key that paid: a LiteLLM key alias that is an issue key ("BURN-12"), or
+//                     --map {"<api key id or alias>": "BURN-12"}. The agent picks neither, so this proves the split.
+//   one shared key    --shared-key <alias> --projects BURN, or in the map {"<alias>": {"tag": "issue_key", "projects": ["BURN"]}}.
+//                     Each request names its issue: LiteLLM keeps it from the header x-litellm-spend-logs-metadata
+//                     {"issue_key": "BURN-12"}, which hooks/burnrate-gate.mjs sets, or from x-litellm-tags issue_key:BURN-12.
+//                     The total is the gateway's, but the split is what the agent's machine said. Only the projects you list
+//                     are believed. Anthropic and OpenAI report cost per API key only, so this needs litellm or file rows.
+// Cost that belongs to no issue by these rules is sent as "unmapped", so it shows.
 // Keep --since fixed: totals are "so far", counted from that day.
 //
 // No dependencies. Node 20 or later.
@@ -38,14 +45,39 @@ export function signReceipt(receipt, pem) {
   return { receipt: text, signature: crypto.sign(null, Buffer.from(text), crypto.createPrivateKey(pem)).toString('base64url') };
 }
 
-// rows: [{key, usd, requests}] -> receipts of at most 25 issues. All but the last say `more`, so half a set never counts as all.
-export function buildReceipts({ source, through, rows, map = {} }) {
+const DEFAULT_TAG = 'issue_key';
+// A shared key's rule, checked before anything is read: a rule that names no project would believe any tag.
+const sharedRule = (key, rule) => {
+  const { tag = DEFAULT_TAG, projects } = rule;
+  if (typeof tag !== 'string' || !tag || !Array.isArray(projects) || !projects.length || !projects.every((p) => /^[A-Z][A-Z0-9_]+$/.test(p))) throw new Error(`the shared key ${key} needs the project keys it may name, for example "projects": ["BURN"]`);
+  return { tag, projects };
+};
+// The issue one row belongs to, or null.
+function issueOf({ key, tags }, map) {
+  const rule = Object.hasOwn(map, key ?? '') ? map[key] : key;
+  const named = rule && typeof rule === 'object' ? tags?.[rule.tag] : rule;
+  if (typeof named !== 'string' || !ISSUE.test(named)) return null;
+  return typeof rule === 'object' && !rule.projects.includes(named.slice(0, named.lastIndexOf('-'))) ? null : named;
+}
+// LiteLLM keeps a request's own labels in two places. The metadata header wins; a tag is "name:value".
+export function litellmTags(row) {
+  let list = row.request_tags;
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = []; } }
+  const tags = (Array.isArray(list) ? list : []).filter((t) => typeof t === 'string' && t.includes(':')).map((t) => [t.slice(0, t.indexOf(':')).trim(), t.slice(t.indexOf(':') + 1).trim()]);
+  const meta = row.metadata?.spend_logs_metadata;
+  return { ...Object.fromEntries(tags), ...(meta && typeof meta === 'object' ? meta : {}) };
+}
+
+// rows: [{key, usd, requests, tags}] -> receipts of at most 25 issues. All but the last say `more`, so half a set never counts as all.
+export function buildReceipts({ source, through, rows, map: given = {} }) {
+  const map = Object.fromEntries(Object.entries(given).map(([k, r]) => [k, r && typeof r === 'object' ? sharedRule(k, r) : r]));
   const by = new Map();
   let unmapped = 0;
-  for (const { key, usd, requests = 0 } of rows) {
+  for (const row of rows) {
+    const { key, usd, requests = 0 } = row;
     if (!Number.isFinite(usd)) throw new Error(`a row for key ${key} has no amount`);
-    const issueKey = Object.hasOwn(map, key ?? '') ? map[key] : key;
-    if (typeof issueKey !== 'string' || !ISSUE.test(issueKey)) { unmapped += usd; continue; }
+    const issueKey = issueOf(row, map);
+    if (!issueKey) { unmapped += usd; continue; }
     const t = by.get(issueKey) || { usd: 0, requests: 0 };
     by.set(issueKey, { usd: t.usd + usd, requests: t.requests + requests });
   }
@@ -79,7 +111,7 @@ export const SOURCES = {
         const { data } = await getJson(fetchImpl, `${base}/spend/logs/v2?${q}`, headers);
         if (!Array.isArray(data)) throw new Error('LiteLLM answered without a data list');
         if (!data.length) break;
-        for (const r of data) rows.push({ key: r.metadata?.user_api_key_alias ?? null, usd: Number(r.spend), requests: 1 });
+        for (const r of data) rows.push({ key: r.metadata?.user_api_key_alias ?? null, usd: Number(r.spend), requests: 1, tags: litellmTags(r) });
       }
     }
     return { through: new Date(now - 2 * 60000).toISOString(), rows }; // the proxy writes its log in batches
@@ -138,7 +170,7 @@ export async function send(receipts, { url, pem, fetchImpl = fetch }) {
 }
 
 async function main() {
-  const { positionals: [command], values: v } = parseArgs({ allowPositionals: true, options: { key: { type: 'string' }, url: { type: 'string' }, source: { type: 'string' }, since: { type: 'string' }, map: { type: 'string' }, file: { type: 'string' }, 'dry-run': { type: 'boolean' } } });
+  const { positionals: [command], values: v } = parseArgs({ allowPositionals: true, options: { key: { type: 'string' }, url: { type: 'string' }, source: { type: 'string' }, since: { type: 'string' }, map: { type: 'string' }, 'shared-key': { type: 'string' }, projects: { type: 'string' }, tag: { type: 'string' }, file: { type: 'string' }, 'dry-run': { type: 'boolean' } } });
   if (command === 'new-key' && v.key) {
     const made = newKey();
     fs.writeFileSync(v.key, made.pem, { mode: 0o600, flag: 'wx' }); // never over an existing key
@@ -148,16 +180,20 @@ async function main() {
   const source = Object.hasOwn(SOURCES, v.source || '') ? SOURCES[v.source] : null;
   const since = Date.parse(`${v.since}T00:00:00Z`);
   if (command !== 'send' || !source || !v.key || (!v.url && !v['dry-run']) || (v.source === 'file' ? !v.file : !Number.isFinite(since))) {
-    console.error('usage: provider-receipt.mjs new-key --key <file>\n       provider-receipt.mjs send --key <file> --url <mcp webtrigger URL> --source litellm|anthropic|openai --since YYYY-MM-DD [--map keys.json] [--dry-run]\n       provider-receipt.mjs send --key <file> --url <mcp webtrigger URL> --source file --file rows.json');
+    console.error('usage: provider-receipt.mjs new-key --key <file>\n       provider-receipt.mjs send --key <file> --url <mcp webtrigger URL> --source litellm|anthropic|openai --since YYYY-MM-DD [--map keys.json] [--shared-key <alias> --projects BURN,OPS] [--dry-run]\n       provider-receipt.mjs send --key <file> --url <mcp webtrigger URL> --source file --file rows.json');
     return 2;
   }
   const map = v.map ? JSON.parse(fs.readFileSync(v.map, 'utf8')) : {};
+  if (v['shared-key']) {
+    if (v.source === 'anthropic' || v.source === 'openai') throw new Error(`${v.source} reports cost per API key only, so one shared key cannot be split. Give each issue its own key, or put a gateway in front`);
+    map[v['shared-key']] = sharedRule(v['shared-key'], { tag: v.tag, projects: String(v.projects || '').split(',').map((p) => p.trim()).filter(Boolean) });
+  }
   const log = await source({ env: process.env, since, now: Date.now(), file: v.file, fetchImpl: fetch });
   const receipts = buildReceipts({ source: v.source, ...log, map });
   if (v['dry-run']) { console.log(JSON.stringify(receipts, null, 2)); return 0; }
   const answers = await send(receipts, { url: v.url, pem: fs.readFileSync(v.key, 'utf8') });
   for (const a of answers) console.log(`${a.status} ${a.ok ? `accepted, read up to ${a.through}, changed: ${a.changed?.join(', ') || 'nothing'}` : `${a.code}: ${a.reason}`}`);
-  if (receipts[0].unmappedUsd > 0) console.log(`$${receipts[0].unmappedUsd.toFixed(2)} is on API keys no issue is mapped to.`);
+  if (receipts[0].unmappedUsd > 0) console.log(`$${receipts[0].unmappedUsd.toFixed(2)} belongs to no issue: its API key is not mapped, or a shared key's request named no issue in the projects listed.`);
   return answers.every((a) => a.ok) ? 0 : 1;
 }
 

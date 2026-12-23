@@ -6,9 +6,10 @@
 //
 // The Burnrate Setup tab in Jira prints the first line with your site's values. What it does, all inside this folder:
 //   1. hooks/burnrate-hook.mjs       the PreToolUse hook, and hooks/burnrate-gate.mjs, which prices each model request before it
-//                                    is sent. Each is kept if it is there, downloaded if it is not.
+//                                    is sent. Each is kept if it is there, downloaded if it is not. A download is used only if its
+//                                    SHA-256 is the one written in this file; anything else and nothing is changed.
 //   2. .claude/settings.local.json   the hook entries, merged into what the file already has.
-//   3. .claude/burnrate.env          cost reporting, the budget address and the install secret. Kept out of git.
+//   3. .claude/burnrate.env          cost reporting, the budget address and the project's agent secret. Kept out of git.
 //   4. claude mcp add                the budget tools, if the claude command is installed.
 // Then start Claude Code from a shell that has read that file:  source .claude/burnrate.env && node hooks/burnrate-gate.mjs claude
 // Plain claude works too. Then only the hook checks the budget, before each tool call, so the last answers can go over it.
@@ -18,6 +19,7 @@
 // The hook binds that reservation to the session when the reserve call returns. A person can turn the rule off with
 // BURNRATE_REQUIRE_RESERVATION=off in .claude/burnrate.env, unless a site admin requires spend tickets.
 // The secret is asked for on screen and never printed. It is sent only to the two URLs given here.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -27,11 +29,18 @@ export const HOOK_URL = 'https://burnrate-james32135s-projects.vercel.app/burnra
 export const GATE_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-gate.mjs';
 const HOOK = 'hooks/burnrate-hook.mjs';
 const GATE = 'hooks/burnrate-gate.mjs';
+// SHA-256 of the two files this version installs, written by scripts/pins.mjs and checked by test/pins.test.js.
+export const PINS = {
+  [HOOK]: '94350f47741e05c389c530067c8c74e345ba0a023e78596ce9683c6cda79d4e0',
+  [GATE]: '8186026b44e584614e8c84cef98f1d2d2d0a8414d8dda1f7ac58697358bab8fe',
+};
+export const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const SETTINGS = '.claude/settings.local.json';
 const ENV_FILE = '.claude/burnrate.env';
 const START = `source ${ENV_FILE} && node ${GATE} claude`;
 const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/hooks/burnrate-hook.mjs"';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const SECRET = /^br1\.([A-Z][A-Z0-9_]+)\.[\w-]{43}$/; // src/secret.js: it names the one project it opens
 const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/;
 const RESERVE_MATCHER = '^mcp__.*__reserve[-_]budget.*$'; // anchored: Claude Code reads a matcher as an unanchored regex
 const REDEEMS = 'export async function redeem('; // a hook without it cannot redeem tickets
@@ -115,8 +124,8 @@ export async function check({ dir, env, fetchImpl = fetch }) {
 function askSecret() {
   return new Promise((resolve, reject) => {
     const { stdin, stdout } = process;
-    if (!stdin.isTTY) { reject(new Error('Set BURNRATE_SECRET, or run this in a terminal so it can ask for the install secret')); return; }
-    stdout.write('Install secret (Burnrate Setup, step 1; not shown while you paste): ');
+    if (!stdin.isTTY) { reject(new Error('Set BURNRATE_SECRET, or run this in a terminal so it can ask for the agent secret')); return; }
+    stdout.write('Agent secret of the project (Burnrate Setup, step 1; not shown while you paste): ');
     stdin.setRawMode(true);
     stdin.setEncoding('utf8');
     let got = '';
@@ -165,20 +174,26 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
     return report({ ...env, ...saved });
   }
 
-  const same = saved.BURNRATE_MCP_URL === args.mcp;
+  const project = args.issue.slice(0, args.issue.lastIndexOf('-'));
+  const same = saved.BURNRATE_MCP_URL === args.mcp && SECRET.exec(saved.BURNRATE_SECRET || '')?.[1] === project;
   const secret = String(env.BURNRATE_SECRET || (same && saved.BURNRATE_SECRET) || await ask()).trim();
-  if (!secret || /[\s<>]/.test(secret)) throw new Error('That is not an install secret. Nothing was changed');
+  const opens = SECRET.exec(secret)?.[1];
+  if (!opens) throw new Error('That is not an agent secret. It starts with br1. and the project key; make one in the Burnrate Setup tab. Nothing was changed');
+  if (opens !== project) throw new Error(`That secret is for ${opens}, and ${args.issue} is in ${project}. Nothing was changed`);
 
   const texts = {};
-  for (const [name, url, sign, what] of [[HOOK, HOOK_URL, REDEEMS, 'hook'], [GATE, GATE_URL, 'export function createGate(', 'gate']]) {
+  for (const [name, url, what] of [[HOOK, HOOK_URL, 'hook'], [GATE, GATE_URL, 'gate']]) {
     if (fs.existsSync(path.join(dir, name))) continue;
     texts[name] = await download(url, fetchImpl);
-    if (!texts[name].includes(sign)) throw new Error(`Could not download the ${what} from ${url}. Nothing was changed. Run the same line again`);
+    if (!texts[name]) throw new Error(`Could not download the ${what} from ${url}. Nothing was changed. Run the same line again`);
+    if (sha256(texts[name]) !== PINS[name]) throw new Error(`The ${what} at ${url} is not the file this setup was made for (its SHA-256 differs), so it was not installed. Nothing was changed. Copy the setup line from the Burnrate Setup tab again`);
   }
   for (const name of [HOOK, GATE]) {
     if (!texts[name]) {
-      const old = name === HOOK && !fs.readFileSync(path.join(dir, name), 'utf8').includes(REDEEMS);
-      say(old ? `OLD    ${name} is from an earlier version and cannot redeem tickets: delete it and run this line again` : `kept   ${name}`);
+      const text = fs.readFileSync(path.join(dir, name), 'utf8');
+      say(name === HOOK && !text.includes(REDEEMS) ? `OLD    ${name} is from an earlier version and cannot redeem tickets: delete it and run this line again`
+        : sha256(text) === PINS[name] ? `kept   ${name}`
+          : `KEPT   ${name}, but it is not the file this setup installs: an earlier version, or changed here. To replace it, delete it and run this line again`);
       continue;
     }
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
@@ -187,7 +202,8 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   }
 
   const actor = args.actor || saved.BURNRATE_ACTOR;
-  const values = { ...envFor({ ...args, secret }), [POLICY]: POLICY in saved ? saved[POLICY] : 'atlassian', ...(actor ? { BURNRATE_ACTOR: actor } : {}) };
+  const own = Object.fromEntries(Object.entries(saved).filter(([k]) => k.startsWith('BURNRATE_'))); // what a person added stays, prices for example
+  const values = { ...own, ...envFor({ ...args, secret }), [POLICY]: POLICY in saved ? saved[POLICY] : 'atlassian', ...(actor ? { BURNRATE_ACTOR: actor } : {}) };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(mergeSettings(settings), null, 2)}\n`);
   fs.writeFileSync(envFile, toShell(values), { mode: 0o600 });

@@ -5,14 +5,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { MIN_ANSWER, Prefixes, authorise, costOf, createGate, missing, priceOf, promptCeiling } from '../hooks/burnrate-gate.mjs';
+import { MIN_ANSWER, Prefixes, authorise, costOf, createGate, missing, plainModel, priceOf, promptCeiling, readPrices, PRICES } from '../hooks/burnrate-gate.mjs';
 import { decide } from '../hooks/burnrate-hook.mjs';
 import { emptyLedger, setBudget, approveIncrease, reserve } from '../src/budget.js';
 import { mintTicket, redeemTicket } from '../src/ticket.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 
 const OPUS = priceOf('claude-opus-5-5');
-const SECRET = 'gate-test-secret';
+const SECRET = 'br1.BURN.gate---------------------------------------';
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m || ''} ${a} is not ${b}`);
 
 test('gate price: the API usage block gives the same dollars as Claude Code\'s own report', () => {
@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 // A gate in front of a scripted API, with the production ingest and MCP handlers behind it.
-async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api, tickets = false } = {}) {
+async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api, tickets = false, clock } = {}) {
   let ledger = emptyLedger('BURN-1');
   setBudget(ledger, budgetUsd, 'a person');
   const deps = { getSettings: async () => ({ ticketsRequired: tickets }), load: async () => structuredClone(ledger), save: async (x) => { ledger = x; }, transact: async (k, f) => { const x = structuredClone(ledger); const r = await f(x); ledger = x; return r && 'value' in r ? r.value : r; } };
@@ -88,17 +88,17 @@ async function rig({ budgetUsd = 0.2, output = 1000, env = {}, api, tickets = fa
     if (u.startsWith('https://proxy.invalid/')) return new Response('forbidden', { status: 403 });
     if (u.includes('/count_tokens')) { seen.count += 1; return Response.json({ input_tokens: 1000 }); }
     const body = JSON.parse(init.body);
-    seen.sent.push(body); seen.auth = init.headers.authorization;
+    seen.sent.push(body); seen.auth = init.headers.authorization; seen.labels = init.headers['x-litellm-spend-logs-metadata'];
     if (api) return api(body, seen.sent.length);
     const n = Math.min(output, body.max_tokens);
     const events = [{ type: 'message_start', message: { usage: { input_tokens: 1000, output_tokens: 1 } } }, { type: 'message_delta', usage: { output_tokens: n } }, { type: 'message_stop' }];
     return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream', 'request-id': `req_${seen.sent.length}` } });
   };
-  const gate = createGate({ env: { BURNRATE_ISSUE: 'BURN-1', BURNRATE_SECRET: SECRET, BURNRATE_MCP_URL: 'https://budget.invalid/mcp', OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://budget.invalid/ingest', BURNRATE_GATE_WAIT: '0', ...env }, fetchImpl, pollMs: 10 });
+  const gate = createGate({ env: { BURNRATE_ISSUE: 'BURN-1', BURNRATE_SECRET: SECRET, BURNRATE_MCP_URL: 'https://budget.invalid/mcp', OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://budget.invalid/ingest', BURNRATE_GATE_WAIT: '0', ...env }, fetchImpl, pollMs: 10, ...(clock ? { clock } : {}) });
   servers.add(gate.server);
   await new Promise((r) => { gate.server.listen(0, '127.0.0.1', r); });
   const port = gate.server.address().port;
-  const ask = (extra = {}) => fetch(`http://127.0.0.1:${port}/v1/messages?beta=true`, { method: 'POST', headers: { authorization: 'Bearer theirs', 'x-claude-code-session-id': 's1' }, body: JSON.stringify({ model: 'claude-opus-5-5', max_tokens: 128000, stream: true, messages: [{ role: 'user', content: 'x' }], ...extra }) }).then(async (r) => ({ status: r.status, text: await r.text() }));
+  const ask = (extra = {}, headers = {}) => fetch(`http://127.0.0.1:${port}/v1/messages?beta=true`, { method: 'POST', headers: { authorization: 'Bearer theirs', 'x-claude-code-session-id': 's1', ...headers }, body: JSON.stringify({ model: 'claude-opus-5-5', max_tokens: 128000, stream: true, messages: [{ role: 'user', content: 'x' }], ...extra }) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   return { gate, port, ask, seen, ledger: () => ledger, change: (f) => serial(async () => f(ledger)), close: () => new Promise((r) => { gate.server.close(r); gate.server.closeAllConnections(); }) };
 }
 
@@ -251,4 +251,64 @@ test('gate: a 403 that is not the ledger holding the cost is retried and stays h
   for (let i = 0; i < 600 && !/not-booked/.test(fs.readFileSync(file, 'utf8')); i += 1) await new Promise((r) => { setTimeout(r, 20); });
   assert.match(fs.readFileSync(file, 'utf8'), /"kind":"not-booked"/);
   assert.ok(!g.gate.idle());
+});
+
+test('gate prices: the many spellings of one model, versions nobody listed, and models nobody knows', () => {
+  for (const [spelled, plain] of [
+    ['us.anthropic.claude-opus-4-5-20251101-v1:0', 'claude-opus-4-5'], ['bedrock/global.anthropic.claude-sonnet-4-20250514-v1:0', 'claude-sonnet-4'],
+    ['vertex_ai/claude-opus-4-1@20250805', 'claude-opus-4-1'], ['anthropic/claude-sonnet-4.5', 'claude-sonnet-4-5'], ['Claude-Opus-5-6[1m]', 'claude-opus-5-6'], ['claude-haiku-4-5-latest', 'claude-haiku-4-5'],
+  ]) { assert.equal(plainModel(spelled), plain); assert.deepEqual(priceOf(spelled), PRICES[plain], spelled); }
+  const dearest = (k) => Math.max(...Object.values(PRICES).map((p) => p[k]));
+  for (const m of ['claude-opus-9', 'claude-newfamily-1', 'claude-3-5-sonnet-20241022', 'claude-haiku-5-5-turbo']) assert.deepEqual(priceOf(m), { in: dearest('in'), out: dearest('out'), read: dearest('read'), guess: true }, m);
+  for (const m of ['gpt-6', 'my-claude-opus-5-6', 'claude', 'claudette-1', '', undefined, null, '__proto__', 'constructor']) assert.equal(priceOf(m), null, String(m));
+});
+
+test('gate prices: a table of your own wins, longest match first, and a mistake in it stops the gate', () => {
+  const mine = readPrices('{"my-proxy/*":{"in":1,"out":2},"my-proxy/big-*":{"in":3,"out":4,"read":0.5},"claude-opus-5-6":{"in":9,"out":9,"read":9}}');
+  assert.deepEqual([priceOf('my-proxy/x', mine), priceOf('my-proxy/big-1', mine).in, priceOf('us.anthropic.claude-opus-5-6', mine).in, priceOf('gpt-6', mine)], [{ in: 1, out: 2, read: 1 }, 3, 9, null]);
+  assert.equal(priceOf('gpt-6', readPrices('{"*":{"in":20,"out":100}}')).out, 100);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'br-prices-')), 'prices.json');
+  fs.writeFileSync(file, '{"gpt-6":{"in":2,"out":8}}');
+  assert.equal(priceOf('gpt-6', readPrices(file)).out, 8);
+  assert.deepEqual(readPrices(''), {});
+  for (const bad of ['{', '[]', '{"a":{"in":1}}', '{"a":{"in":-1,"out":1}}', '{"a":{"in":"1","out":1}}', '{"a":null}', '/no/such/prices.json']) {
+    assert.throws(() => createGate({ env: { BURNRATE_PRICES: bad } }), /BURNRATE_PRICES|prices\.json/, bad);
+  }
+});
+
+test('gate: a Claude version it has no price for is held at the ceiling, and never booked at a guess', async () => {
+  let now = Date.now();
+  const g = await rig({ budgetUsd: 0.4, output: 2000, clock: () => now });
+  assert.equal((await g.ask({ model: 'claude-opus-9' })).status, 200);
+  assert.equal(g.ledger().spentUsd, 0, 'no guess on the issue');
+  assert.ok(!g.gate.idle(), 'but the money is held here: 1,000 tokens in and 2,000 out at the dearest price, $0.165');
+  const report = (usd) => g.change((l) => { l.spentUsd = usd; }); // Claude Code's own report reaches the issue
+  await g.ask({ max_tokens: 1 });
+  assert.ok(!g.gate.idle(), 'cost this gate booked itself does not free it');
+  await report(g.ledger().spentUsd + 0.05);
+  await g.ask({ max_tokens: 1 });
+  assert.ok(!g.gate.idle(), 'nor does a report that may be about an earlier request');
+  now += 16000;
+  await g.ask({ max_tokens: 1 });
+  assert.ok(g.gate.idle(), 'the real cost is there and it has had time to be this one');
+});
+
+test('gate: held guesses that no report ever settles stop the next request and say why', async () => {
+  const g = await rig({ budgetUsd: 0.4, output: 3500, clock: (() => { let t = Date.now(); return () => { t += 2000; return t; }; })() });
+  assert.equal((await g.ask({ model: 'claude-opus-9' })).status, 200);
+  const next = await g.ask({ model: 'claude-opus-9' });
+  assert.equal(next.status, 402);
+  assert.match(next.text, /earlier requests has not reached BURN-1 .*cost reporting is on/);
+  assert.equal(g.seen.sent.length, 1);
+});
+
+test('gate behind a gateway: each request names the issue, over whatever the client put there; the Anthropic API gets nothing extra', async () => {
+  const g = await rig({ budgetUsd: 1, env: { BURNRATE_UPSTREAM: 'https://litellm.example' } });
+  await g.ask({}, { 'x-litellm-spend-logs-metadata': '{"issue_key":"BURN-99","team":"a"}' });
+  assert.deepEqual(JSON.parse(g.seen.labels), { issue_key: 'BURN-1', team: 'a' });
+  await g.ask({}, { 'x-litellm-spend-logs-metadata': 'not json' });
+  assert.deepEqual(JSON.parse(g.seen.labels), { issue_key: 'BURN-1' });
+  const direct = await rig({ budgetUsd: 1 });
+  await direct.ask();
+  assert.equal(direct.seen.labels, undefined);
 });

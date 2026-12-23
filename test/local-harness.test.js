@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { agentSecret } from './helpers/sealed.js';
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 
@@ -14,11 +15,11 @@ test('one reserve call through /atlassian makes one reservation, with a ticket; 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'burnrate-harness-'));
   const port = await freePort();
   const p = spawn(process.execPath, [fileURLToPath(new URL('../scripts/local-harness.mjs', import.meta.url)), '--port', String(port)], {
-    env: { ...process.env, HARNESS_DIR: dir, HARNESS_SECRET: 'test-secret', HARNESS_TICKETS: 'required' }, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, HARNESS_DIR: dir, HARNESS_SECRET: agentSecret(), HARNESS_TICKETS: 'required' }, stdio: ['ignore', 'pipe', 'inherit'],
   });
   t.after(() => { p.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   await new Promise((resolve, reject) => { p.stdout.once('data', resolve); p.once('exit', () => reject(new Error('harness exited'))); });
-  const post = async (url, body, secret = 'test-secret') => {
+  const post = async (url, body, secret = agentSecret()) => {
     const r = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'POST', headers: { 'x-burnrate-secret': secret, connection: 'close' }, body: JSON.stringify(body) });
     return { status: r.status, body: await r.json() };
   };

@@ -7,7 +7,7 @@ import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
 import { Caps } from './Insights.jsx';
 import { SampleControls } from './Sample.jsx';
-import { GateControls } from './Gate.jsx';
+import { GateControls, useProjects } from './Gate.jsx';
 import ProviderKey from './Provider.jsx';
 
 const TABS = [['Overview', 'overview'], ['Issues', 'issues'], ['Activity', 'activity'], ['Setup', 'setup']];
@@ -124,12 +124,12 @@ function Setup({ d, refresh }) {
       <header className="page-head">
         <h1>Put this site on the meter</h1>
         <p>
-          Five steps. An admin does three things once: generate the install secret (step 1), press Enable tools in Atlassian
+          Five steps. An admin does three things once: make an agent secret for the project (step 1), press Enable tools in Atlassian
           Administration (step 2), attach the gate to Done (step 5). To see Jira refuse a ticket first, run the demo on Overview.
         </p>
       </header>
       <ol className="path">
-        <Step n="1" title="Install secret" done={Boolean(d.secret?.configured)}>
+        <Step n="1" title="Agent secret" done={Boolean(d.secret?.configured)}>
           <SecretControls d={d} refresh={refresh} />
         </Step>
         <Step n="2" title="Connect Claude Code + hook">
@@ -153,7 +153,8 @@ function Setup({ d, refresh }) {
   );
 }
 
-// The site settings (src/settings.js). A site admin changes them; the backend refuses everyone else.
+// The site settings (src/settings.js). The first choice of each rule is what the app does with no setting made, except spend
+// tickets: a new install requires them, and one from before tickets keeps them optional until an admin decides. A site admin changes them; the backend refuses everyone else.
 const RULES = [
   {
     key: 'tickets', title: 'Spend tickets', value: (s) => (s.ticketsRequired ? 'required' : 'optional'),
@@ -172,8 +173,15 @@ const RULES = [
   {
     key: 'doneProof', title: 'Which issues need a spend receipt at Done', value: (s) => s.doneProof,
     choices: [
-      ['every-issue', 'Every issue', 'An agent that left no trace is still caught. On work no agent touched, a person confirms 0 once.'],
-      ['agent-work', 'Only where an agent worked', 'Issues with no reservation, cost or stop close freely. An agent that never contacted Burnrate goes unnoticed.'],
+      ['agent-touched', 'Where AI work was planned or done', 'A budget, a reservation, a request, reported or billed cost, or a stop makes an issue need one. Work only people did closes freely. On an issue with none of these, an agent that never contacted Burnrate goes unnoticed.'],
+      ['every-issue', 'Every issue', 'Strict: an agent that left no trace is still caught. On work no agent touched, a project admin confirms 0 once.'],
+    ],
+  },
+  {
+    key: 'selfConfirm', title: 'Who may confirm what an agent spent', value: (s) => s.selfConfirm || 'refuse',
+    choices: [
+      ['refuse', 'Another project admin', 'A project admin confirms, but not the account the agent worked under. A site needs two admins for this.'],
+      ['allow', 'Single-user mode', 'A project admin may also confirm the cost of an agent that worked under their own account. The record says so each time.'],
     ],
   },
   {
@@ -229,63 +237,58 @@ function SiteRules({ d, refresh }) {
   );
 }
 
-// Per-install secret, generated in-app. Plaintext lives only in KVS secret
-// storage (encrypted at rest); webtriggers check its hash. Reveal/rotate are
-// site-admin only — the backend refuses everyone else, verbatim below.
+// One agent secret per Jira project (src/secret.js). Only a site admin can make, reveal, replace or remove one; the backend
+// refuses everyone else.
 function SecretControls({ d, refresh }) {
-  const [status, setStatus] = useState(d.secret || null);
-  const [value, setValue] = useState(null);
+  const { projects } = useProjects(true);
+  const [status, setStatus] = useState(d.secret || {});
+  const [picked, setPicked] = useState(null);
+  const [value, setValue] = useState(null); // {projectKey, secret} while shown
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
-  const run = async (name, fn) => {
+  const made = status.projects || [];
+  const keys = [...new Set([...made.map((p) => p.projectKey), ...(projects || []).map((p) => p.key)])];
+  const projectKey = picked || keys[0] || '';
+  const row = made.find((p) => p.projectKey === projectKey);
+  const run = async (name) => {
     setBusy(name);
     setMsg(null);
+    setValue(null);
     try {
-      const out = await fn();
+      const out = await invoke(name, { projectKey });
       if (out?.ok === false) throw new Error(out.reason || 'The backend refused that.');
-      if (out?.secret) setValue(out.secret);
-      if (out?.note) setMsg(out.note);
-      const fresh = await invoke('getSecretStatus').catch(() => null);
-      if (fresh?.ok) setStatus(fresh);
+      if (out?.secret) setValue(out);
+      setMsg(out?.note || null);
+      setStatus(out);
       await refresh?.();
     } catch (e) {
       setMsg(String(e?.message || e));
     }
     setBusy(null);
   };
-  const st = status || {};
+  if (!status.isAdmin) {
+    return <p className="muted">{status.configured ? 'This site has agent secrets. ' : 'No agent secret yet, so no cost can be reported. '}A site admin makes one per project here.</p>;
+  }
   return (
     <div className="stackish">
       <p className="muted">
-        {st.inAppConfigured
-          ? `An in-app secret is configured${st.rotatedAt ? ` (rotated ${when(st.rotatedAt)})` : ''}. Reveal it to paste into Claude Code, or rotate to revoke the old value everywhere.`
-          : st.envConfigured
-            ? 'A legacy BURNRATE_SECRET Forge variable is set and accepted. Generate an in-app secret to manage it here instead; rotating the in-app secret does not revoke the variable — delete the variable to fully rotate.'
-            : 'No secret yet, so telemetry and the fallback MCP endpoint fail closed. Generate one here — no Forge variable or terminal needed.'}
-        {st.envConfigured && st.inAppConfigured ? ' The legacy BURNRATE_SECRET variable is also still accepted; delete it to fully rotate.' : ''}
-        {!st.isAdmin && ' Reveal and rotate need a site admin.'}
+        An agent&apos;s machine sends this secret with its cost reports. It opens one project and nothing outside it.
+        {made.length > 0 && <> Made for {made.map((p) => p.projectKey).join(', ')}.</>}
       </p>
-      <p className="keys">
-        {!st.inAppConfigured && (
-          <button type="button" className="btn primary" disabled={!!busy} onClick={() => run('generate', () => invoke('rotateInstallSecret'))}>
-            {busy === 'generate' ? 'Generating' : 'Generate install secret'}
-          </button>
-        )}
-        {st.inAppConfigured && !value && (
-          <button type="button" className="btn" disabled={!!busy} onClick={() => run('reveal', () => invoke('revealInstallSecret'))}>
-            {busy === 'reveal' ? 'Revealing' : 'Reveal secret'}
-          </button>
-        )}
-        {st.inAppConfigured && (
-          <button type="button" className="btn" disabled={!!busy} onClick={() => run('rotate', () => invoke('rotateInstallSecret'))}>
-            {busy === 'rotate' ? 'Rotating' : 'Rotate secret'}
-          </button>
-        )}
-        {value && (
-          <button type="button" className="btn" onClick={() => setValue(null)}>Hide secret</button>
-        )}
-      </p>
-      {value && <CopyBlock title="Install secret (admin only — keep out of git)" text={value} label="Burnrate install secret" />}
+      <div className="keys">
+        <label className="pick"><span className="sr">Project the secret is for</span>
+          {keys.length ? (
+            <select value={projectKey} disabled={!!busy} onChange={(e) => { setPicked(e.target.value); setValue(null); setMsg(null); }}>{keys.map((k) => <option key={k} value={k}>{k}</option>)}</select>
+          ) : <input value={projectKey} disabled={!!busy} placeholder="Project key" spellCheck="false" autoComplete="off" onChange={(e) => setPicked(e.target.value.trim().toUpperCase())} />}
+        </label>
+        {!row && <button type="button" className="btn primary" disabled={!!busy || !projectKey} onClick={() => run('rotateInstallSecret')}>{busy ? 'Making it' : `Make a secret${projectKey ? ` for ${projectKey}` : ''}`}</button>}
+        {row && !value && <button type="button" className="btn" disabled={!!busy} onClick={() => run('revealInstallSecret')}>Reveal</button>}
+        {value && <button type="button" className="btn" onClick={() => setValue(null)}>Hide</button>}
+        {row && <button type="button" className="btn" disabled={!!busy} onClick={() => run('rotateInstallSecret')}>Replace</button>}
+        {row && <button type="button" className="btn" disabled={!!busy} onClick={() => run('removeInstallSecret')}>Remove</button>}
+      </div>
+      {row && <p className="muted small">{row.rotatedAt ? `Replaced ${when(row.rotatedAt)}.` : `Made ${when(row.createdAt)}.`} Replacing or removing it stops every machine that uses the old one.</p>}
+      {value && <CopyBlock title={`Agent secret for ${value.projectKey}. Keep it out of git`} text={value.secret} label="Burnrate agent secret" />}
       {msg && <p role="status">{msg}</p>}
     </div>
   );

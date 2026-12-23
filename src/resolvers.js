@@ -18,17 +18,18 @@
 //   connect: { webTriggerUrl(moduleKey) -> Promise<string>, appId() -> string|undefined }
 //   jira.canSiteAdmin?() -> boolean          caller has the global ADMINISTER permission (secret reveal/rotate)
 //   jira.listRecentIssues?(limit) -> [{key}] issues the caller can browse, newest first (sample seed targets)
-//   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
-//   getSettings?() -> {ticketsRequired, doneOnError, doneProof, explicit}   site settings (src/settings.js); throws when unreadable
-//   setSettings?(record)                                          stores {tickets, doneOnError, doneProof, updatedAt, updatedBy}
+//   secretStore?: { list() -> [{projectKey, record}], get(projectKey) -> record | null, reveal(projectKey) -> secret | null,
+//                   put(projectKey, secret, record), remove(projectKey) }      one agent secret per project (src/secret.js)
+//   getSettings?() -> {ticketsRequired, doneOnError, doneProof, spendProof, selfConfirm, explicit}   src/settings.js; throws when unreadable
+//   setSettings?(record)                                          stores the settings with updatedAt and updatedBy
 //   withProjectLock?(projectKey, issueKey, fn), listProjectLedgers?(projectKey)   src/project.js
 //   syncProject?(projectKey)                     republish the JQL properties of a project (src/property.js)
 // }
 import { callTool, ISSUE_KEY_RE, READONLY } from './mcp.js';
 import { inProject, loadProjectCapInfo } from './project.js';
 import { cannotCheckMessage, checkDone, coverageGap, doneDecision, doneRulesOf, providerFor, receiptWaived } from './done.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase, gapUsd, offLog } from './budget.js';
-import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF, SPEND_PROOF } from './settings.js';
+import { confirmRefusal, waitsFor, summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase, gapUsd, offLog } from './budget.js';
+import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF, SPEND_PROOF, SELF_CONFIRM } from './settings.js';
 import { isPublicKey, keyRecord } from './provider.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
@@ -162,12 +163,18 @@ export async function getLedger({ context }, deps) {
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
   const { project } = await loadProjectCapInfo(deps, issueKey, l); // fail-soft here: panel still shows the issue budget
-  const s = withRules(summary(l, project), l, ...await rulesFor(deps));
+  const [rules, provider] = await rulesFor(deps);
+  const s = withRules(summary(l, project), l, rules, provider);
   // Whether the caller is the one who confirmed is worked out here, so the summary itself names no account.
   const by = (l.confirmations || []).at(-1)?.by;
   const lastConfirmation = s.lastConfirmation && { ...s.lastConfirmation, byYou: Boolean(by) && by === accountIdOf(context) };
-  return { ...s, lastConfirmation, events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: (l.increaseRequests || []).slice(-20) };
+  // While something waits for a person: whether that can be this person, so the panel never offers a button that is refused.
+  const confirmBlock = waitsFor(s) && waitsFor(s) !== 'provider'
+    ? confirmRefusal(l, accountIdOf(context), { isAdmin: await isBudgetAdmin(deps, issueKey), selfConfirm: rules.selfConfirm }) : null;
+  return { ...s, confirmBlock, lastConfirmation, events: (l.events || []).slice(-PANEL_EVENTS), increaseRequests: (l.increaseRequests || []).slice(-20) };
 }
+
+const isBudgetAdmin = async (deps, issueKey) => (typeof deps.jira?.canAdmin === 'function' ? may(deps, 'canAdmin', issueKey) : false);
 
 export async function setBudget({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
@@ -175,7 +182,7 @@ export async function setBudget({ payload, context }, deps) {
   const actor = verifiedActor(context);
   if (!actor) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
-  const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  const admin = await isBudgetAdmin(deps, issueKey);
   return inProject(deps, issueKey, () => changeBudget(deps, issueKey, payload, actor, admin));
 }
 async function changeBudget(deps, issueKey, payload, actor, admin) {
@@ -206,7 +213,7 @@ async function changeBudget(deps, issueKey, payload, actor, admin) {
 // Human-only: the approver is the Jira user clicking in the panel/dashboard. Not reachable from MCP/webtrigger.
 // approveIncrease also refuses self-approval (requester == approver). payload.amountUsd = partial grant.
 async function doApprove(deps, issueKey, payload, approver) {
-  const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  const admin = await isBudgetAdmin(deps, issueKey);
   const out = await inProject(deps, issueKey, async () => {
     const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
     if (capError) return { ok: false, reason: 'Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry.' };
@@ -301,7 +308,8 @@ export async function releaseReservation({ payload, context }, deps) {
   return mutate(deps, issueKey, (l) => release(l, payload?.reservationId, who(context), { privileged: true }));
 }
 
-// Human-only: a person says what unreported work cost. Panel only; not reachable from MCP, rovo:mcp or a webtrigger.
+// Human-only: a project admin whose own agent did not do the work says what it cost (confirmRefusal in budget.js). Panel and
+// dashboard only; not reachable from MCP, rovo:mcp or a webtrigger.
 export async function confirmSpend({ payload, context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
@@ -311,8 +319,9 @@ export async function confirmSpend({ payload, context }, deps) {
   return doConfirm(deps, issueKey, payload, actor);
 }
 async function doConfirm(deps, issueKey, payload, actor) {
-  const { spendProof } = await doneRulesOf(deps);
-  return mutate(deps, issueKey, (l) => applyConfirm(l, { amountUsd: payload?.amountUsd, note: payload?.note }, actor, { strict: spendProof === 'provider' }));
+  const { spendProof, selfConfirm } = await doneRulesOf(deps);
+  const isAdmin = await isBudgetAdmin(deps, issueKey);
+  return mutate(deps, issueKey, (l) => applyConfirm(l, { amountUsd: payload?.amountUsd, note: payload?.note }, actor, { strict: spendProof === 'provider', isAdmin, selfConfirm }));
 }
 // The same from the dashboard, where the payload names the issue. Checked like approveForIssue.
 export async function confirmForIssue({ payload, context }, deps) {
@@ -328,8 +337,8 @@ export async function confirmForIssue({ payload, context }, deps) {
 async function settingsFor(deps) {
   if (typeof deps.getSettings !== 'function') return {};
   try {
-    const { ticketsRequired, doneOnError, doneProof, spendProof, explicit } = await deps.getSettings();
-    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, spendProof: spendProof || 'reported', explicit: explicit === true } };
+    const { ticketsRequired, doneOnError, doneProof, spendProof, selfConfirm, explicit } = await deps.getSettings();
+    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, spendProof: spendProof || 'reported', selfConfirm: selfConfirm || 'refuse', explicit: explicit === true } };
   } catch { return { settings: null }; }
 }
 
@@ -434,46 +443,49 @@ export async function getCsvExport(req, deps) {
 }
 
 
-// --- Per-install secret (Setup tab) ------------------------------------------
-// Generated in-app, plaintext only in KVS secret storage (encrypted at rest),
-// hash record in plain KVS for the webtriggers. Reveal/rotate are site-admin
-// only (global ADMINISTER, checked as the calling user, fail closed) and need
-// a verified principal. Status never carries the value.
+// --- Agent secrets (Setup tab), one per Jira project ---------------------------
+// Made in the app. The plaintext lives only in encrypted secret storage, its hash in plain storage for the webtriggers.
+// Making, revealing and removing need a site admin (global ADMINISTER, asked as the calling user, fail closed) and a
+// verified account. Status never carries the value.
 async function isSiteAdmin(deps) {
   if (typeof deps.jira?.canSiteAdmin !== 'function') return false;
   try { return (await deps.jira.canSiteAdmin()) === true; } catch { return false; }
 }
+// Which projects have a secret is itself a project list, so only a site admin gets it; anyone else learns whether there is any.
 async function secretStatusFor(deps, context) {
-  const store = deps.secretStore;
-  const envConfigured = typeof store?.envConfigured === 'function' ? Boolean(store.envConfigured()) : Boolean(store?.envConfigured);
-  let record = null;
-  let revealable = false;
-  if (store && typeof store.getRecord === 'function') {
-    try { record = await store.getRecord(); } catch { record = null; }
-    // Not decrypted on every dashboard load: reveal verifies the hash then.
-    revealable = Boolean(record?.hash) && typeof store.getSecretValue === 'function';
-  }
-  return { ...secretStatus(record, { envConfigured, revealable }), isAdmin: context ? await isSiteAdmin(deps) : false, available: Boolean(store) };
+  let rows = [];
+  try { rows = (await deps.secretStore?.list()) || []; } catch { /* shown as none */ }
+  const isAdmin = context ? await isSiteAdmin(deps) : false;
+  return { configured: rows.length > 0, isAdmin, available: Boolean(deps.secretStore), projects: isAdmin ? rows.map((r) => secretStatus(r.projectKey, r.record)) : [] };
 }
 export async function getSecretStatus({ context }, deps) {
   return { ok: true, ...(await secretStatusFor(deps, context)) };
 }
-const SECRET_ADMIN_DENIED = { ok: false, reason: 'Only a site admin can reveal or rotate the install secret. Ask a Jira site admin to open Burnrate Setup.' };
-export async function revealInstallSecret({ context }, deps) {
+const SECRET_ADMIN_DENIED = { ok: false, reason: 'Only a site admin can make, reveal or remove an agent secret. Ask a Jira site admin to open Burnrate Setup.' };
+const NO_SECRET_STORE = { ok: false, reason: 'Secret storage is not available on this installation.' };
+const NEEDS_PROJECT = { ok: false, reason: 'Choose the Jira project the secret is for.' };
+const secretGuard = async (payload, context, deps) => {
   if (!verifiedActor(context)) return NO_ACTOR;
   if (!(await isSiteAdmin(deps))) return SECRET_ADMIN_DENIED;
-  const store = deps.secretStore;
-  if (!store) return { ok: false, reason: 'Install-secret storage is not available on this installation.' };
+  if (!deps.secretStore) return NO_SECRET_STORE;
+  return typeof payload?.projectKey === 'string' && PROJECT_KEY_RE.test(payload.projectKey) ? null : NEEDS_PROJECT;
+};
+export async function revealInstallSecret({ payload, context }, deps) {
+  const stop = await secretGuard(payload, context, deps);
+  if (stop) return stop;
+  const { projectKey } = payload;
   let record = null;
   let value = null;
-  try { record = await store.getRecord(); value = await store.getSecretValue(); } catch { /* reported below */ }
-  if (!record?.hash) {
-    return { ok: false, reason: 'No in-app secret has been generated yet. Generate one here, then paste it into Claude Code. (A BURNRATE_SECRET Forge variable, if set, cannot be revealed from the app.)' };
-  }
-  if (!value || hashSecret(value) !== record.hash) {
-    return { ok: false, reason: 'The stored secret could not be read back (hash mismatch), so it was not shown. Rotate to generate a fresh one.' };
-  }
-  return { ok: true, secret: value, ...(await secretStatusFor(deps, context)) };
+  try { record = await deps.secretStore.get(projectKey); value = await deps.secretStore.reveal(projectKey); } catch { /* reported below */ }
+  if (!record?.hash) return { ok: false, reason: `No secret has been made for ${projectKey} yet.` };
+  if (!value || hashSecret(value) !== record.hash) return { ok: false, reason: 'The stored secret could not be read back, so it was not shown. Make a new one.' };
+  return { ok: true, secret: value, projectKey, ...(await secretStatusFor(deps, context)) };
+}
+export async function removeInstallSecret({ payload, context }, deps) {
+  const stop = await secretGuard(payload, context, deps);
+  if (stop) return stop;
+  try { await deps.secretStore.remove(payload.projectKey); } catch (e) { return { ok: false, reason: `Could not remove the secret: ${String(e?.message || e)}` }; }
+  return { ok: true, note: `Removed. Nothing can report cost for ${payload.projectKey} until a new secret is made.`, ...(await secretStatusFor(deps, context)) };
 }
 // --- Site settings -----------------------------------------------------------
 const SETTINGS_ADMIN_DENIED = { ok: false, reason: 'Only a site admin can see or change Burnrate site settings.' };
@@ -492,9 +504,9 @@ export async function setSiteSettings({ payload, context }, deps) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return NO_SETTINGS;
   const given = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   const keys = Object.keys(given).filter((k) => given[k] !== undefined);
-  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF, spendProof: SPEND_PROOF };
+  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF, spendProof: SPEND_PROOF, selfConfirm: SELF_CONFIRM };
   if (!keys.length || !keys.every((k) => Object.hasOwn(allowed, k) && allowed[k].includes(given[k]))) {
-    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}), doneOnError (${DONE_ON_ERROR.join(' or ')}), doneProof (${DONE_PROOF.join(' or ')}) and/or spendProof (${SPEND_PROOF.join(' or ')}), nothing else` };
+    return { ok: false, reason: `send ${Object.entries(allowed).map(([k, v]) => `${k} (${v.join(' or ')})`).join(', ')}, nothing else` };
   }
   try {
     if (given.spendProof === 'provider' && !(await deps.provider?.getKey())?.publicKey) return { ok: false, reason: 'Add the provider key first. Without one no receipt can be checked, and nothing could move to Done.' };
@@ -505,6 +517,7 @@ export async function setSiteSettings({ payload, context }, deps) {
       doneOnError: given.doneOnError ?? current.doneOnError,
       doneProof: given.doneProof ?? current.doneProof,
       spendProof: given.spendProof ?? current.spendProof,
+      selfConfirm: given.selfConfirm ?? current.selfConfirm,
       updatedAt: new Date().toISOString(), updatedBy: actor,
     });
   } catch (e) { return { ok: false, reason: `Could not store the settings: ${String(e?.message || e)}` }; }
@@ -535,38 +548,35 @@ async function providerInfo(deps) {
   try { return await deps.getProviderCoverage(); } catch { return null; }
 }
 
-// A new install starts strict. New means: no in-app secret before, none from a Forge variable, and no settings record.
-// Anything unreadable is not proof of that, so nothing is written then.
+// A new install requires spend tickets. New means: no agent secret before and no settings record. Anything unreadable is not
+// proof of that, so nothing is written then.
 async function startStrict(deps, actor) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return;
   try {
     if ((await deps.getSettings()).explicit) return;
-    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'every-issue', spendProof: 'reported', updatedAt: new Date().toISOString(), updatedBy: actor });
+    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', updatedAt: new Date().toISOString(), updatedBy: actor });
   } catch (e) { console.log('Burnrate could not set the new-install settings', String(e)); }
 }
 
-// Generate (first time) or rotate: the old in-app secret stops working the
-// moment the new hash lands. The new value is returned once to the admin UI.
-export async function rotateInstallSecret({ context }, deps) {
+// Make a project's secret, or replace it: the old one stops working the moment the new hash lands. The value is returned once.
+export async function rotateInstallSecret({ payload, context }, deps) {
+  const stop = await secretGuard(payload, context, deps);
+  if (stop) return stop;
   const actor = verifiedActor(context);
-  if (!actor) return NO_ACTOR;
-  if (!(await isSiteAdmin(deps))) return SECRET_ADMIN_DENIED;
+  const { projectKey } = payload;
   const store = deps.secretStore;
-  if (!store || typeof store.put !== 'function') return { ok: false, reason: 'Install-secret storage is not available on this installation.' };
   let previous = null;
-  let readable = true;
-  try { previous = await store.getRecord(); } catch { previous = null; readable = false; }
-  const secret = generateInstallSecret();
-  const record = secretRecord(secret, actor, new Date().toISOString(), previous?.hash ? previous : null);
-  try { await store.put(secret, record); }
+  let first = false;
+  try { previous = await store.get(projectKey); first = !(await store.list()).length; } catch { /* not known to be new */ }
+  const secret = generateInstallSecret(projectKey);
+  try { await store.put(projectKey, secret, secretRecord(secret, actor, new Date().toISOString(), previous?.hash ? previous : null)); }
   catch (e) { return { ok: false, reason: `Could not store the new secret: ${String(e?.message || e)}` }; }
-  const envConfigured = typeof store.envConfigured === 'function' ? Boolean(store.envConfigured()) : Boolean(store.envConfigured);
-  if (readable && !previous?.hash && !envConfigured) await startStrict(deps, actor);
+  if (first) await startStrict(deps, actor);
   return {
-    ok: true, secret, rotated: Boolean(previous?.hash),
+    ok: true, secret, projectKey, rotated: Boolean(previous?.hash),
     note: previous?.hash
-      ? 'Rotated: the previous in-app secret no longer works. Update Claude Code (telemetry header, fallback MCP header, hook env) with the new value.'
-      : 'Generated. Paste it into Claude Code (telemetry header, fallback MCP header, hook env) — Setup shows exactly where.',
+      ? `Replaced: the previous secret for ${projectKey} no longer works. Run the setup line again where agents work.`
+      : `Made. It works for issues in ${projectKey} and nothing else. The setup line below asks for it.`,
     ...(await secretStatusFor(deps, context)),
   };
 }
@@ -675,7 +685,7 @@ export async function trySampleRefusal({ payload, context }, deps) {
   // The same tool an agent calls, project cap included; save is a no-op on the copy.
   const res = await callTool('reserve_budget', { issueKey, amountUsd: TRY_RESERVE_USD }, {
     load: async () => copy, save: async () => {}, listLedgers: deps.listLedgers, getProjectCap: deps.getProjectCap,
-  }, 'sample-agent');
+  }, 'sample-agent', { projectKey: projectKeyOf(issueKey) });
   const out = JSON.parse(res.content[0].text);
   return {
     ok: true, kind, issueKey, dryRun: true, refused: out.ok !== true, attemptedUsd: TRY_RESERVE_USD,
@@ -684,7 +694,7 @@ export async function trySampleRefusal({ payload, context }, deps) {
   };
 }
 
-export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, confirmSpend, confirmForIssue, setProviderKey, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
+export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, confirmSpend, confirmForIssue, setProviderKey, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, removeInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
 
 // --- Workflow validator: the Done rule (src/done.js), plus the record that it ran.
 // Refused, in this order: over budget; project over its AI cap and an agent worked here; the stored record does not match

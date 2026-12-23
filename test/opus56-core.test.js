@@ -1,5 +1,5 @@
 // OPUS56 final-plan core: principal identity + solo-admin approval, in-app
-// per-install secret, suffixed hook allowlist, one-click sample seed/clear
+// agent secrets per project, suffixed hook allowlist, one-click sample seed/clear
 // with two tryable refusals, Setup hook steps (UI source check).
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { emptyLedger, requestIncrease, approveIncrease, summary } from '../src/budget.js';
 import {
   accountIdOf, runAction, approve, setBudget, getSecretStatus, revealInstallSecret,
-  rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getDashboard,
+  rotateInstallSecret, removeInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getDashboard,
 } from '../src/resolvers.js';
 import { checkSecret, handleMcpRequest, handleIngest } from '../src/ingest.js';
 import { hashSecret } from '../src/secret.js';
@@ -15,7 +15,7 @@ import { isAllowlistedTool } from '../hooks/burnrate-hook.mjs';
 
 function mkDeps({ siteAdmin = true, projectAdmin = true, recent = ['BURN-1', 'BURN-2', 'BURN-3'] } = {}) {
   const db = new Map();
-  const secretBox = { value: null, record: null };
+  const secretBox = {}; // projectKey -> { value, record }
   const deps = {
     db, secretBox,
     load: async (k) => JSON.parse(JSON.stringify(db.get(k) || emptyLedger(k))),
@@ -32,10 +32,11 @@ function mkDeps({ siteAdmin = true, projectAdmin = true, recent = ['BURN-1', 'BU
     },
     connect: { webTriggerUrl: async (k) => `https://x/${k}`, appId: () => 'app-1' },
     secretStore: {
-      getRecord: async () => secretBox.record,
-      getSecretValue: async () => secretBox.value,
-      put: async (secret, record) => { secretBox.value = secret; secretBox.record = record; },
-      envConfigured: () => false,
+      list: async () => Object.entries(secretBox).map(([projectKey, { record }]) => ({ projectKey, record })),
+      get: async (k) => secretBox[k]?.record ?? null,
+      reveal: async (k) => secretBox[k]?.value ?? null,
+      put: async (k, value, record) => { secretBox[k] = { value, record }; },
+      remove: async (k) => { delete secretBox[k]; },
     },
   };
   return deps;
@@ -93,55 +94,47 @@ test('solo-judge approval: editor self-approval refused, admin self-approval lab
   assert.deepEqual([other.ok, other.selfApproved], [true, false]);
 });
 
-test('install secret: generate in-app, hashed record, admin reveal/rotate, webtrigger accepts', async () => {
+test('agent secret: one per project, made in the app, stored as a hash; admins reveal, replace and remove; the webtriggers follow', async () => {
   const deps = mkDeps();
-  const before = await getSecretStatus(principalCtx(null), deps);
-  assert.deepEqual([before.configured, before.source, before.isAdmin], [false, 'none', true]);
-  assert.equal((await revealInstallSecret(principalCtx(null), deps)).ok, false); // nothing to reveal yet
+  const as = (projectKey, who = 'acct-judge') => ({ payload: { projectKey }, context: { principal: { accountId: who } } });
+  const before = await getSecretStatus(as(), deps);
+  assert.deepEqual([before.configured, before.isAdmin, before.projects], [false, true, []]);
+  assert.equal((await revealInstallSecret(as('BURN'), deps)).ok, false); // nothing to reveal yet
+  for (const bad of [undefined, 'burn', 'A B', '../x', 7]) assert.match((await rotateInstallSecret(as(bad), deps)).reason, /Choose the Jira project/);
 
-  const gen = await rotateInstallSecret(principalCtx(null), deps);
-  assert.equal(gen.ok, true);
-  assert.equal(gen.rotated, false);
-  assert.match(gen.secret, /^br_/);
-  // Record holds only the hash; plaintext is the separate secret-store half.
-  assert.equal(deps.secretBox.record.hash, hashSecret(gen.secret));
-  assert.ok(!JSON.stringify(deps.secretBox.record).includes(gen.secret));
-  const status = await getSecretStatus(principalCtx(null), deps);
-  assert.deepEqual([status.configured, status.source, status.revealable], [true, 'in-app', true]);
+  const gen = await rotateInstallSecret(as('BURN'), deps);
+  const pay = await rotateInstallSecret(as('PAY'), deps);
+  assert.deepEqual([gen.ok, gen.rotated], [true, false]);
+  assert.match(gen.secret, /^br1\.BURN\.[\w-]{43}$/);
+  assert.equal(deps.secretBox.BURN.record.hash, hashSecret(gen.secret));
+  assert.ok(!JSON.stringify(deps.secretBox.BURN.record).includes(gen.secret));
+  const status = await getSecretStatus(as(), deps);
+  assert.deepEqual(status.projects.map((p) => p.projectKey), ['BURN', 'PAY']);
   assert.ok(!JSON.stringify(status).includes(gen.secret)); // status never leaks it
+  assert.equal((await revealInstallSecret(as('BURN'), deps)).secret, gen.secret);
 
-  const revealed = await revealInstallSecret(principalCtx(null), deps);
-  assert.equal(revealed.secret, gen.secret);
+  // The webtriggers check the hash of the project the secret names (as src/index.js does).
+  const hashOf = async (projectKey) => deps.secretBox[projectKey]?.record.hash ?? null;
+  const req = (secret) => ({ method: 'POST', headers: { 'x-burnrate-secret': [secret] }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+  const answers = async (secret) => (await handleMcpRequest(req(secret), deps, hashOf)).statusCode;
+  assert.deepEqual(await checkSecret(req(gen.secret), hashOf), { ok: true, projectKey: 'BURN' });
+  assert.equal((await handleIngest({ ...req(gen.secret), body: '{}' }, deps, hashOf)).statusCode, 200);
+  for (const wrong of ['br_wrong', gen.secret.replace('BURN', 'PAY'), gen.secret.replace('BURN', 'NONE'), `${gen.secret}x`, pay.secret.replace('PAY', 'BURN')]) assert.equal(await answers(wrong), 401, wrong);
 
-  // Webtriggers accept it via the stored hash (async config like index.js).
-  const cfg = async () => ({ hashes: [deps.secretBox.record.hash], secrets: [] });
-  const mcpBody = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  const req = (secret) => ({ method: 'POST', headers: { 'x-burnrate-secret': [secret] }, body: mcpBody });
-  assert.equal((await handleMcpRequest(req(gen.secret), deps, cfg)).statusCode, 200);
-  assert.equal((await handleMcpRequest(req('br_wrong'), deps, cfg)).statusCode, 401);
-  assert.equal((await handleIngest({ method: 'POST', headers: { 'x-burnrate-secret': [gen.secret] }, body: '{}' }, deps, cfg)).statusCode, 200);
-  assert.equal((await checkSecret(req(gen.secret), { hashes: [hashSecret(gen.secret)] })).ok, true);
-  assert.equal((await checkSecret(req(gen.secret), async () => ({ hashes: [], secrets: [] }))).status, 503);
+  // Replaced: the old value dies at once. Removed: nothing opens the project. The other project is not touched.
+  const rot = await rotateInstallSecret(as('BURN'), deps);
+  assert.deepEqual([rot.ok, rot.rotated, rot.secret === gen.secret], [true, true, false]);
+  assert.deepEqual([await answers(gen.secret), await answers(rot.secret), await answers(pay.secret)], [401, 200, 200]);
+  assert.equal((await removeInstallSecret(as('BURN'), deps)).ok, true);
+  assert.deepEqual([await answers(rot.secret), await answers(pay.secret)], [401, 200]);
 
-  // Rotate: old value dies immediately, new one works and reveals.
-  const rot = await rotateInstallSecret(principalCtx(null), deps);
-  assert.deepEqual([rot.ok, rot.rotated], [true, true]);
-  assert.notEqual(rot.secret, gen.secret);
-  assert.equal((await handleMcpRequest(req(gen.secret), deps, cfg)).statusCode, 401);
-  assert.equal((await handleMcpRequest(req(rot.secret), deps, cfg)).statusCode, 200);
-  assert.equal((await revealInstallSecret(principalCtx(null), deps)).secret, rot.secret);
-
-  // Non-admin: reveal/rotate refused, status still readable without the value.
-  const deps2 = mkDeps({ siteAdmin: false });
-  deps2.secretBox.value = deps.secretBox.value;
-  deps2.secretBox.record = deps.secretBox.record;
-  assert.equal((await revealInstallSecret(principalCtx(null, 'acct-editor'), deps2)).ok, false);
-  assert.equal((await rotateInstallSecret(principalCtx(null, 'acct-editor'), deps2)).ok, false);
-  const st2 = await getSecretStatus(principalCtx(null, 'acct-editor'), deps2);
-  assert.deepEqual([st2.configured, st2.isAdmin], [true, false]);
-  assert.ok(!JSON.stringify(st2).includes(rot.secret));
-  // No verified principal at all: refused even for an admin-shaped deps.
-  assert.equal((await rotateInstallSecret({ context: {} }, deps)).ok, false);
+  // No site admin, or no verified person: refused, and told nothing about which projects have one.
+  deps.jira.canSiteAdmin = async () => false;
+  for (const fn of [revealInstallSecret, rotateInstallSecret, removeInstallSecret]) assert.equal((await fn(as('PAY', 'acct-editor'), deps)).ok, false);
+  const seen = await getSecretStatus(as(undefined, 'acct-editor'), deps);
+  assert.deepEqual([seen.configured, seen.isAdmin, seen.projects], [true, false, []]);
+  deps.jira.canSiteAdmin = async () => true;
+  assert.equal((await rotateInstallSecret({ payload: { projectKey: 'PAY' }, context: {} }, deps)).ok, false);
 });
 
 test('hook allowlist: _development/_production suffixed names pass, other suffixes do not', () => {
@@ -238,9 +231,7 @@ test('Setup includes hook install steps and secret/sample controls (UI source)',
   assert.match(lib, /BURNRATE_FAIL_CLOSED/);
   assert.match(lib, /_development/);
   const app = fs.readFileSync(new URL('../static/dashboard/src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /Generate install secret/);
-  assert.match(app, /Reveal secret/);
-  assert.match(app, /Rotate secret/);
+  for (const name of ['rotateInstallSecret', 'revealInstallSecret', 'removeInstallSecret']) assert.ok(app.includes(`run('${name}')`), name);
   assert.match(app, /SampleControls/);
   const sample = fs.readFileSync(new URL('../static/dashboard/src/Sample.jsx', import.meta.url), 'utf8');
   assert.match(sample, /Seed sample data/);

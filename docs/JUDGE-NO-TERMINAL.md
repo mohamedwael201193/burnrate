@@ -2,7 +2,7 @@
 
 Everything here is done in the browser, on a Jira site with Burnrate+ installed. No secret, no command line.
 
-**Which version you have.** The install link gives production v3.1.0, which is what this page describes.
+**Which version you have.** The install link gives production v4.0.0, which is what this page describes.
 
 **The shortest way.** Jira's top bar, **Apps**, **Burnrate+**, then **Run the demo**: three clicks. The app makes a SAMPLE ticket, attaches the Done gate and asks Jira to close it. You read Jira's own refusal: the agent reported $0.01, the provider billed $4.50. Press **Count the $4.49 and move it again**, and Jira lets it through. **Remove the demo** deletes the ticket and takes the gate off. It needs a Jira admin, because it changes a workflow. We ran these steps on live Jira by script; nobody has clicked them there yet ([capture](evidence/PROVIDER-LIVE.md)).
 
@@ -46,7 +46,7 @@ The Rovo agent has **not** been run live. The actions behind it and the panel ar
 | 4 | Send "Ask a person for $1.00 more on KEY-1", and confirm | 2 | 8 | A request is filed. The agent says to approve it in the panel |
 | 5 | Back on the work item, click **Approve +$1.00** (reload if the card has not appeared yet) | 1 | 9 | Budget $2.00. Self-approved is written on the receipt if you asked and approved |
 | 6 | Ask the agent "What is left of the AI budget on KEY-1?" | 1 | 10 | $2.00 budget, nothing spent reported: unknown, not zero |
-| 7 | In the panel's **Confirm spend** card, type 0 and click **Confirm spend** | 2 | 12 | Nothing was reported here, so with the validator attached Done waits for a person to say so |
+| 7 | In the panel's **Confirm spend** card, type 0 and click **Confirm spend** | 2 | 12 | Nothing was reported here, so with the validator attached Done waits for a project admin to say so. If you asked through the agent under your own account, first turn on **single-user mode** in Setup, **Rules for this site** (Jira admin) |
 | 8 | Move the work item to Done *(Jira)* | 2 | 14 | Jira lets it through |
 
 **If a chat reservation was accepted** (for example "Reserve $0.50"), no cost is ever reported for it. Do step 7 after it, with what the chat cost if you know. Releasing the hold frees the money but does not remove this wait.
@@ -68,4 +68,4 @@ You must be a project admin to approve your own request. Otherwise a second pers
 | C1 Set budget | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | yes, development: [capture](evidence/HOOK-DENY-LIVE.md) |
 | C2 to C4, C6 Rovo agent | `T: manifest: every agent action, its function, its export, its inputs and the skill exist` | **no**. The same budget tools, without the agent, ran on development over Atlassian MCP: [capture](evidence/ROVO-OAUTH-LIVE.md) |
 | C5 Approve a chat request | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | no |
-| Confirm spend | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | server function on development, scripted person: [capture](evidence/PROVIDER-LIVE.md) |
+| Confirm spend | `T: own budget: check, reserve, refused over budget, ask, only a person approves, check again, Done waits for confirm` | server function on development, scripted person: [capture](evidence/V4-LIVE.md) |

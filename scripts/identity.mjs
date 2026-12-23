@@ -115,11 +115,11 @@ const banner = svg(1280, 400, 'Burnrate+: put the agent on a meter. At the limit
 
 const proof = (() => {
   const rows = [['Real agents stopped', 'two denied at the limit, one at the 80% note, cost exact'], ['Under-reported cost', '$0.01 said, $4.50 billed: Jira answered 400'], ['rovo:mcp over OAuth', 'read, reserve, one refused reserve, ask, release'], ['Production', 'Done refused: over budget, no receipt (sample)']];
-  return svg(1200, 340, 'Ran live on Forge, 21 to 23 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, an agent’s $0.01 against a signed bill of $4.50 refused by Jira with scripted amounts, rovo:mcp calls over OAuth. Production install: Done refused over budget and without a receipt, sample data. 429 of 429 local tests pass.',
+  return svg(1200, 340, 'Ran live on Forge, 21 to 23 December 2026. Development install: three real Claude Code sessions, two denied at the limit and one stopped at the 80 percent note, an agent’s $0.01 against a signed bill of $4.50 refused by Jira with scripted amounts, rovo:mcp calls over OAuth. Production install: Done refused over budget and without a receipt, sample data. 464 of 464 local tests pass.',
     T(48, 66, 'Ran live on Forge, 21 to 23 December 2026', { size: 24, w: 700, wide: true })
     + T(48, 308, 'First three rows: development install, people and row two’s amounts scripted. Last row: production install.', { size: 16, fill: C.muted })
     + rows.map(([a, b], i) => `<circle cx="58" cy="${111 + i * 46}" r="7" fill="${C.go}"/>` + T(82, 117 + i * 46, a, { size: 20, w: 650 }) + T(330, 117 + i * 46, b, { size: 18, fill: C.muted })).join('')
-    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '429/429', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
+    + R(864, 60, 288, 226, C.lo, 22) + R(864, 52, 288, 226, C.cab, 22) + T(1008, 176, '464/464', { size: 56, w: 700, fill: C.ink, mid: true, wide: true }) + T(1008, 216, 'tests pass on your machine', { size: 17, w: 600, fill: '#35321F', mid: true }) + T(1008, 243, 'npm test', { mono: true, size: 16, w: 600, fill: C.ink, mid: true }));
 })();
 
 const logo = svg(32, 32, 'Burnrate+ mark', mark(0, 0, 32), null);

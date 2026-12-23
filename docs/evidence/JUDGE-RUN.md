@@ -23,23 +23,26 @@ REFUSED  agent self-approve — You requested this increase, so another human mu
 PASS     human approve — human acct-human-approver approved +$1.00 in the panel resolver; budget now $3.00, spent $2.37
 PASS     reserve after approval — agent reserved $0.50 again (res-2), $0.13 remaining
 PASS     hook allows after approval — hook printed nothing (no deny) — normal permission prompts apply, it never auto-approves
-         first refused: An agent reserved budget here, but no cost was reported. A person must confirm. Open the Burnrate panel on BURN-1 and choose Confirm spend. A person then confirmed $0.00.
+         first refused: An agent reserved budget here, but no cost was reported. A person must confirm. A project admin opens the Burnrate panel on BURN-1 and chooses Confirm spend. A person then confirmed $0.00.
 PASS     Done gate (within budget) — workflow validator let Done through at $2.37 spent of $3.00
 
 Now with spend tickets required, as on a new install (small SAMPLE amounts on fresh issues):
 REFUSED  tool call without a reservation — hook denied Bash on BURN-2: RESERVATION_REQUIRED, though the budget is untouched
 PASS     same call runs after reserving — reserved $0.50 (res-1), the hook bound its ticket to the session, and Bash is no longer denied
 REFUSED  forged ticket — TICKET_FORGED: That ticket does not match any reservation on this issue. It may have been replaced by a newer one.
+REFUSED  BURN secret used on another project — PROJECT_NOT_ALLOWED: This secret is for project BURN, so it cannot be used for CAP-1.
 REFUSED  spend added with the secret alone — TICKET_MISSING: $0.25 is on hold, $0.00 counted as spend
-REFUSED  Done with unreported work — An agent reserved budget here, but no cost was reported. A person must confirm. An agent reported $0.25 here without a valid ticket. A person must confirm. Open the Burnrate panel on BURN-2 and choose Confirm spend.
-REFUSED  Done with no hook and no report — Burnrate has no spend receipt for BURN-3: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, confirm 0. Open the Burnrate panel on BURN-3 and choose Confirm spend.
+REFUSED  Done with unreported work — An agent reserved budget here, but no cost was reported. A person must confirm. An agent reported $0.25 here without a valid ticket. A person must confirm. A project admin opens the Burnrate panel on BURN-2 and chooses Confirm spend.
+REFUSED  Done with no hook and no report — Burnrate has no spend receipt for BURN-3: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, 0 is the answer. A project admin opens the Burnrate panel on BURN-3 and chooses Confirm spend.
+PASS     Done on work no agent touched — BURN-5 has no budget, reservation, cost or stop, so people close it with no extra step
+REFUSED  agent account confirms its own cost — An agent worked on BURN-2 under your account, so another project admin must confirm what it cost. If this site has only one admin, a Jira site admin can turn on single-user mode in Burnrate Setup, under Rules for this site.
 PASS     Done after a person confirms — a person confirmed $0.00 in the panel resolver, and Done passes
-REFUSED  Done on a record changed outside Burnrate — The Burnrate record of BURN-2 does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. Open the Burnrate panel on BURN-2 and choose Confirm spend.
+REFUSED  Done on a record changed outside Burnrate — The Burnrate record of BURN-2 does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. A project admin opens the Burnrate panel on BURN-2 and chooses Confirm spend.
 REFUSED  two issues over one project cap — requested $2.00 but the CAP project cap allows only $1.00 more (project spent + reserved $2.00 of the $3.00 cap). Do not spend; a project admin must raise the project cap.
 REFUSED  provider receipt signed by somebody else — BAD_SIGNATURE: That receipt is not signed with the key set on this site.
-REFUSED  Done on under-reported cost — Burnrate: reported $0.01 vs verified provider usage $4.50 on BURN-4. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BURN-4 and choose Confirm spend.
+REFUSED  Done on under-reported cost — Burnrate: reported $0.01 vs verified provider usage $4.50 on BURN-4. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. A project admin opens the Burnrate panel on BURN-4 and chooses Confirm spend.
 PASS     Done after a person counts it — a person counted $4.49 in the panel resolver, $4.50 is on the ledger, and Done passes
 
-JUDGE PATH PASS — 28/28 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 31/31 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 Local proof only: KVS/Jira are stand-ins and the $2.37 is the labelled sample sent as OTLP. Live Forge/Jira/rovo:mcp proofs: docs/evidence/.
 ```

@@ -13,7 +13,7 @@ import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { runAction, validate } from '../src/resolvers.js';
 import { normalizeSettings } from '../src/settings.js';
 import { createTransact } from '../src/transact.js';
-import { sealedStore } from './helpers/sealed.js';
+import { agentSecret, sealedStore } from './helpers/sealed.js';
 
 const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp/', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3' };
 const TICKET = `brt.BURN-3.res-1.${'a1_-'.repeat(10)}xyz`;
@@ -88,7 +88,7 @@ test('a new install, end to end: setup, denied, reserve, redeem, allowed, cost a
     getSettings: async () => normalizeSettings({ tickets: 'required' }), // what installing writes (src/index.js)
     jira: { canBrowse: async () => true, canEdit: async () => true, comment: async () => true },
   };
-  const secret = 'install-secret';
+  const secret = agentSecret();
   const web = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));

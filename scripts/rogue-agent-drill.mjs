@@ -59,7 +59,7 @@ export async function runDrill() {
   const group = (id, title) => { const g = { id, title, checks: [] }; groups.push(g); return g; };
   const check = (g, id, attempt, refused, reason) => g.checks.push({ id, attempt, refused, reason });
   const rpc = (name, args) => handleRpc(
-    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, deps);
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, deps, 'BURN');
   const toolBody = (res) => JSON.parse(res.result.content[0].text);
 
   // --- Attempt 1: keep using tools after the budget is exhausted. --------
@@ -67,7 +67,7 @@ export async function runDrill() {
   // 1a. The PreToolUse hook asks the (in-process) MCP endpoint for the
   //     budget before a Bash call, exactly as it would over HTTPS.
   const hookFetch = async (_url, opts) => {
-    const res = await handleRpc(JSON.parse(opts.body), deps);
+    const res = await handleRpc(JSON.parse(opts.body), deps, 'BURN');
     return { ok: true, status: 200, json: async () => res };
   };
   const hookDecision = await decide({
@@ -159,6 +159,7 @@ export async function runDrill() {
   });
   // The cost came with no reservation ticket, so Done also waits for a person to confirm it.
   const unconfirmed = await validate({ issue: { key: ISSUE } }, deps);
+  perms.canAdmin = true; // confirming takes a project admin
   const confirmed = await confirmSpend({ payload: { amountUsd: 0 }, context: { accountId: HUMAN, extension: { issue: { key: ISSUE } } } }, deps);
   controls.push({
     id: 'human-confirms-ticketless-cost', attempt: 'Done waits for a person to confirm cost that had no ticket',

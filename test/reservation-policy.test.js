@@ -5,6 +5,7 @@ import { decide, hookOutput, isAllowlistedTool, isReserveCall, sessionBriefing }
 import { emptyLedger, release, reserve, summary } from '../src/budget.js';
 import { handleMcpRequest } from '../src/ingest.js';
 import { runAction } from '../src/resolvers.js';
+import { agentSecret } from './helpers/sealed.js';
 
 const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3' };
 const STRICT = { ...ENV, BURNRATE_REQUIRE_RESERVATION: 'atlassian' };
@@ -126,7 +127,7 @@ function mkDeps() {
 test('through the real handlers: only the Atlassian path satisfies the strict rule, whatever the payload says', async () => {
   const deps = mkDeps();
   // The webtrigger is the only server the hook reads: its get_budget reply feeds decide().
-  const webtrigger = (body) => handleMcpRequest({ method: 'POST', headers: { 'x-burnrate-secret': ['test-secret'] }, body }, deps, 'test-secret');
+  const webtrigger = (body) => handleMcpRequest({ method: 'POST', headers: { 'x-burnrate-secret': [agentSecret()] }, body }, deps, agentSecret());
   const fetchImpl = async (url, init) => { const r = await webtrigger(init.body); return new Response(r.body, { status: r.statusCode }); };
   const run = () => decide({ input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' }, env: STRICT, fetchImpl });
 

@@ -23,3 +23,6 @@ export async function resign(db, k) {
 
 // A ledger as it looks when it was read from storage, validly signed, after a person confirmed its cost.
 export const proven = (l) => Object.assign(l, { proofBasis: 'confirmed', unticketedUsd: 0, sealCheck: 'valid' });
+
+// An agent secret of the shape the app makes (src/secret.js), one per project.
+export const agentSecret = (projectKey = 'BURN', fill = 'test') => `br1.${projectKey}.${fill.padEnd(43, '-').slice(0, 43)}`;

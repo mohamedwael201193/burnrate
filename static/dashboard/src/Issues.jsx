@@ -77,7 +77,7 @@ function Detail({ x, d, refresh, pin }) {
         <p className="muted small">{gateText(x)} {gateLastText(x)}</p>
       </Display>
       <StopBanner x={x} usd={usd} when={when} />
-      {needsPerson(x) && <p className="strip"><span><b>Needs confirmation.</b> Open the Burnrate panel on {x.issueKey} and choose Confirm spend.</span></p>}
+      {needsPerson(x) && <p className="strip"><span><b>Needs confirmation.</b> A project admin opens the Burnrate panel on {x.issueKey} and chooses Confirm spend.</span></p>}
       {rejected && <p role="status">{rejected}</p>}
       {printed ? (
         <section className="card printing"><Printer key={printed.approved?.id || printed.updatedAt} {...receipt(printed)} onDismiss={() => setPrinted(null)} /></section>

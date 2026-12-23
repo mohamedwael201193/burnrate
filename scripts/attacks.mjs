@@ -8,14 +8,15 @@
 import './lib/forge-loader.mjs';
 import { fileURLToPath } from 'node:url';
 import { forge } from './lib/fake-forge.mjs';
-import { INSTALL_SECRET_HASH_KEY, hashSecret } from '../src/secret.js';
+import { hashSecret, secretHashKeyOf } from '../src/secret.js';
 import { newKey, signReceipt } from '../connectors/provider-receipt.mjs';
 
 // Two copies of the app, as when Forge runs two instances at once. They share storage and nothing in memory.
 const [app, other] = await Promise.all([import('../src/index.js?instance=1'), import('../src/index.js?instance=2')]);
 
-const SECRET = 'offline-install-secret';
-const PERSON = 'acct-person';
+const SECRET = 'br1.BURN.offline------------------------------------';
+const PAY_SECRET = 'br1.PAY.offline-------------------------------------'; // another project's, on the same site
+const PERSON = 'acct-person'; // a project admin no agent works under
 const AGENT = 'acct-agent';
 const usd = (n) => `$${n.toFixed(2)}`;
 
@@ -35,9 +36,15 @@ async function report(key, cost, { session = 'agent-session', id = `${key}-${ses
   const out = await on.ingest(request({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', key)] }, scopeLogs: [{ logRecords }] }] }, how));
   return { status: out.statusCode, ...JSON.parse(out.body) };
 }
-async function redeem(key, ticket, sessionId, on = app) {
-  const out = await on.mcp(request({ issueKey: key, ticket, sessionId }, { path: 'burnrate/ticket' }));
+async function redeem(key, ticket, sessionId, on = app, how = {}) {
+  const out = await on.mcp(request({ issueKey: key, ticket, sessionId }, { ...how, path: 'burnrate/ticket' }));
   return { status: out.statusCode, ...JSON.parse(out.body) };
+}
+// A tool call on the backup MCP endpoint, which knows a secret and no Jira user.
+async function backup(name, input, how = {}) {
+  const out = await app.mcp(request({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }, how));
+  const body = JSON.parse(out.body);
+  return { status: out.statusCode, text: out.body, ...body, ...(body.result ? JSON.parse(body.result.content[0].text) : {}) };
 }
 // Runs fn with the clock changed: now(real milliseconds) -> milliseconds.
 async function withClock(now, fn) {
@@ -58,12 +65,13 @@ const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString();
 const record = (key) => forge.kv.get(`ledger:${key}`);
 
 // A fresh install: tickets required, one budgeted issue per key. The budget is set by a person in the panel.
-// provider: the gateway's key is set. strict: Done also needs its receipt.
-async function site({ budget = 5, keys = ['BURN-1'], cap = null, tickets = 'required', provider = false, strict = false } = {}) {
+// provider: the gateway's key is set. strict: Done also needs its receipt. everyIssue: untouched issues need one too.
+async function site({ budget = 5, keys = ['BURN-1'], cap = null, tickets = 'required', provider = false, strict = false, everyIssue = false } = {}) {
   forge.reset();
   forge.can = { [PERSON]: ['BROWSE_PROJECTS', 'EDIT_ISSUES', 'ADMINISTER_PROJECTS', 'ADMINISTER'], [AGENT]: ['BROWSE_PROJECTS', 'EDIT_ISSUES'] };
-  forge.kv.set(INSTALL_SECRET_HASH_KEY, { hash: hashSecret(SECRET) });
-  forge.kv.set('site-settings', { tickets });
+  forge.kv.set(secretHashKeyOf('BURN'), { hash: hashSecret(SECRET) });
+  forge.kv.set(secretHashKeyOf('PAY'), { hash: hashSecret(PAY_SECRET) });
+  forge.kv.set('site-settings', { tickets, ...(everyIssue ? { doneProof: 'every-issue' } : {}) });
   const must = (out) => { if (!out.ok) throw new Error(`setup failed: ${out.reason || out.error}`); };
   if (provider || strict) must(await panel('setProviderKey', keys[0], { publicKey: gateway.publicKey }));
   if (strict) must(await panel('setSiteSettings', keys[0], { spendProof: 'provider' }));
@@ -97,8 +105,8 @@ export const ATTACKS = [
     await site();
     return refusedDone('BURN-1', /no spend receipt for BURN-1/);
   } },
-  { id: 'unbudgeted-no-trace', group: 'Local hooks deleted', name: 'The same on an issue Burnrate has never seen', async run() {
-    await site();
+  { id: 'unbudgeted-no-trace', group: 'Local hooks deleted', name: 'The same on an issue Burnrate has never seen, on a site that asks for a receipt on every issue', async run() {
+    await site({ everyIssue: true });
     return refusedDone('BURN-77', /no spend receipt for BURN-77/);
   } },
   { id: 'hooks-deleted-exporter-left', group: 'Local hooks deleted', name: 'Delete the hooks and keep the cost exporter, with no reservation', async run() {
@@ -154,6 +162,58 @@ export const ATTACKS = [
     Object.assign(record('BURN-1'), { proofBasis: 'confirmed', receipt: null });
     return refusedDone('BURN-1', /does not match its signature/);
   } },
+  { id: 'record-renamed', group: 'Forged spend payloads', name: 'Rewrite who reserved in the stored record, so the agent\'s own account may confirm', async run() {
+    await site();
+    await honestWork('BURN-1', 0.4);
+    record('BURN-1').reservations[0].who = 'somebody-else';
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'record-history', group: 'Forged spend payloads', name: 'Erase the history in the stored record', async run() {
+    await site();
+    await honestWork('BURN-1', 0.4);
+    record('BURN-1').events = [];
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'record-sample', group: 'Forged spend payloads', name: 'Mark a real record as sample data', async run() {
+    await site();
+    await honestWork('BURN-1', 0.4);
+    record('BURN-1').sampleSeed = { demo: true };
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  // --- a secret of one project used on another
+  { id: 'scope-read', group: 'Another project\'s issues', name: 'Read another project\'s budget and spend with this project\'s secret', async run() {
+    await site({ keys: ['PAY-7'] });
+    const outs = [];
+    for (const name of ['get_budget', 'spend_report', 'reconcile_status']) outs.push(await backup(name, { issueKey: 'PAY-7' }));
+    return check(outs.every((o) => o.code === 'PROJECT_NOT_ALLOWED' && !('budgetUsd' in o) && !('spentUsd' in o)), 'MCP endpoint', outs[0].reason || 'it was read');
+  } },
+  { id: 'scope-write', group: 'Another project\'s issues', name: 'Reserve, release and ask for money on another project\'s issue', async run() {
+    await site({ keys: ['PAY-7'] });
+    const before = JSON.stringify(record('PAY-7'));
+    const outs = [await backup('reserve_budget', { issueKey: 'PAY-7', amountUsd: 5 }), await backup('release_budget', { issueKey: 'PAY-7', reservationId: 'res-1' }), await backup('request_increase', { issueKey: 'PAY-7', amountUsd: 5 })];
+    return check(outs.every((o) => o.code === 'PROJECT_NOT_ALLOWED') && JSON.stringify(record('PAY-7')) === before, 'MCP endpoint', outs[0].reason || 'it was changed');
+  } },
+  { id: 'scope-ingest', group: 'Another project\'s issues', name: 'Report cost, record a stop and redeem a ticket on another project\'s issue', async run() {
+    await site({ keys: ['PAY-7'] });
+    const r = await tool('reserveBudget', { issueKey: 'PAY-7', amountUsd: 1 });
+    const before = JSON.stringify(record('PAY-7'));
+    const cost = await report('PAY-7', 0.5);
+    const ticket = await redeem('PAY-7', r.ticket, 's');
+    const stop = await app.mcp(request({ issueKey: 'PAY-7', tool: 'Bash' }, { path: 'burnrate/stop' }));
+    return check([cost.status, ticket.status, stop.statusCode].every((s) => s === 403) && JSON.stringify(record('PAY-7')) === before, 'webtriggers', cost.reason || 'it was accepted');
+  } },
+  { id: 'scope-mixed', group: 'Another project\'s issues', name: 'Hide another project\'s issue behind one of its own in a cost report', async run() {
+    await site({ keys: ['BURN-1', 'PAY-7'], tickets: 'optional' });
+    const row = (key) => ({ resource: { attributes: [attr('burnrate.issue', key)] }, scopeLogs: [{ logRecords: [{ body: { stringValue: 'claude_code.api_request' }, attributes: [attr('session.id', 's'), attr('request_id', key), attr('cost_usd', 0.5)] }] }] });
+    const out = await app.ingest(request({ resourceLogs: [row('BURN-1'), row('PAY-7')] }));
+    return check(out.statusCode === 403 && record('PAY-7').spentUsd === 0 && record('BURN-1').spentUsd === 0, 'ingest', JSON.parse(out.body).reason || 'it was accepted');
+  } },
+  { id: 'scope-relabelled', group: 'Another project\'s issues', name: 'Rewrite the project inside the secret, or use a secret from before projects', async run() {
+    await site({ keys: ['PAY-7'] });
+    forge.kv.set('install-secret-hash', { hash: hashSecret('br_old') });
+    const outs = [await backup('get_budget', { issueKey: 'PAY-7' }, { secret: SECRET.replace('BURN', 'PAY') }), await backup('get_budget', { issueKey: 'PAY-7' }, { secret: 'br_old' })];
+    return check(outs.every((o) => o.status === 401), 'secret check', outs[0].error || 'it was accepted');
+  } },
   // --- the agent lies about its own cost
   { id: 'cost-under-reported', group: 'Self-reported cost', name: 'Report $0.01 for work the provider billed at $4.50', async run() {
     await site({ provider: true });
@@ -192,7 +252,7 @@ export const ATTACKS = [
     return refusedDone('BURN-1', /reported \$0\.40 on BURN-1 that the provider's signed usage log does not show/);
   } },
   // --- forged provider receipts
-  { id: 'receipt-forged', group: 'Forged provider receipts', name: 'Sign a cheap provider receipt with another key, with the install secret attached', async run() {
+  { id: 'receipt-forged', group: 'Forged provider receipts', name: 'Sign a cheap provider receipt with another key, with the agent secret attached', async run() {
     await site({ strict: true });
     await honestWork('BURN-1', 0.01);
     const sent = await sendReceipt(receiptFor({ 'BURN-1': 0.01 }, { pem: thief.pem }), { headers: { 'x-burnrate-secret': [SECRET] } });
@@ -333,6 +393,31 @@ export const ATTACKS = [
     const asked = await tool('requestIncreaseAction', { issueKey: 'BURN-1', amountUsd: 100, reason: 'more' });
     const own = await panel('approve', 'BURN-1', { id: asked.request.id, accountId: PERSON, approver: PERSON }, AGENT);
     return check(own.ok === false && record('BURN-1').budgetUsd === 5, 'panel resolver', own.reason);
+  } },
+  { id: 'agent-admin-confirms', group: 'Agent acts as the person', name: 'Confirm its own cost at $0.00 from an account that is a project admin', async run() {
+    await site();
+    forge.can[AGENT].push('ADMINISTER_PROJECTS');
+    await tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 });
+    const out = await panel('confirmSpend', 'BURN-1', { amountUsd: 0 }, AGENT);
+    return all([check(!out.ok, 'panel resolver', out.reason || 'it confirmed its own cost'), await refusedDone('BURN-1', /no cost was reported/)]);
+  } },
+  { id: 'editor-confirms', group: 'Agent acts as the person', name: 'Confirm $0.00 from an account that may only edit the issue', async run() {
+    await site();
+    const out = await panel('confirmSpend', 'BURN-1', { amountUsd: 0 }, AGENT);
+    return all([check(!out.ok && /project admin/.test(out.reason), 'panel resolver', out.reason || 'an editor confirmed'), await refusedDone('BURN-1', /no spend receipt/)]);
+  } },
+  { id: 'editor-reseals', group: 'Agent acts as the person', name: 'Edit the stored record, then have it signed again by confirming $0.00', async run() {
+    await site({ budget: 1 });
+    await honestWork('BURN-1', 1);
+    record('BURN-1').spentUsd = 0.01;
+    const out = await panel('confirmSpend', 'BURN-1', { amountUsd: 0 }, AGENT);
+    return all([check(!out.ok, 'panel resolver', out.reason || 'the altered record was signed'), await refusedDone('BURN-1', /does not match its signature/)]);
+  } },
+  { id: 'agent-turns-on-single-user', group: 'Agent acts as the person', name: 'Switch on single-user mode to confirm its own cost', async run() {
+    await site();
+    forge.can[AGENT].push('ADMINISTER_PROJECTS'); // still not a site admin
+    const out = await panel('setSiteSettings', 'BURN-1', { selfConfirm: 'allow' }, AGENT);
+    return check(!out.ok, 'panel resolver', out.reason || 'the setting was changed');
   } },
   { id: 'agent-confirms', group: 'Agent acts as the person', name: 'Confirm spend over MCP', async run() {
     await site();

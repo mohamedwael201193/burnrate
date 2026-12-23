@@ -9,9 +9,9 @@ import { checkManifest } from '../scripts/manifest-check.mjs';
 import { sprintJql } from '../src/audit.js';
 import { emptyLedger } from '../src/budget.js';
 import { checkReceipt, createLedgerStore, createReceiptKey } from '../src/receipt.js';
-import { hashSecret } from '../src/secret.js';
+import { hashSecret, secretHashKeyOf } from '../src/secret.js';
 import standIn from '../static/mirror/src/node/crypto.js';
-import { TEST_KEY, sealedStore } from './helpers/sealed.js';
+import { TEST_KEY, agentSecret, sealedStore } from './helpers/sealed.js';
 
 const app = await import('../src/index.js');
 const checked = checkManifest();
@@ -23,7 +23,7 @@ const ALL = ['BROWSE_PROJECTS', 'EDIT_ISSUES', 'ADMINISTER_PROJECTS', 'ADMINISTE
 function site() {
   forge.reset();
   forge.can = { [PERSON]: ALL, [AGENT]: ['BROWSE_PROJECTS', 'EDIT_ISSUES'], viewer: ['BROWSE_PROJECTS'] };
-  forge.kv.set('install-secret-hash', { hash: hashSecret('s') });
+  for (const p of ['BURN', 'OPS']) forge.kv.set(secretHashKeyOf(p), { hash: hashSecret(agentSecret(p)) });
 }
 const call = (resolver) => (name, payload, { user = PERSON, key } = {}) => {
   forge.user = user;
@@ -38,7 +38,7 @@ const attr = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v
 let n = 0;
 const spend = async (key, cost, ticket) => {
   const logRecords = [{ body: { stringValue: 'claude_code.api_request' }, attributes: [attr('session.id', `s-${key}`), attr('request_id', `p${++n}`), attr('cost_usd', cost)] }];
-  const out = await app.ingest({ method: 'POST', headers: { 'x-burnrate-secret': ['s'], ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}) }, userPath: '', queryParameters: {},
+  const out = await app.ingest({ method: 'POST', headers: { 'x-burnrate-secret': [agentSecret(key.split('-')[0])], ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}) }, userPath: '', queryParameters: {},
     body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', key)] }, scopeLogs: [{ logRecords }] }] }) });
   assert.equal(out.statusCode, 200, out.body);
 };
@@ -191,18 +191,20 @@ test('reconcile-status: reports the signature and a Jira copy that differs, and 
   assert.equal(JSON.stringify([...forge.kv]), before);
 });
 
-test('a site can ask for a receipt only where an agent left a trace', async () => {
+test('by default a receipt is asked for once anything points to AI work; a site can ask on every issue', async () => {
   site();
-  await budget('BURN-1', 1);
-  assert.equal((await panel('setSiteSettings', { doneProof: 'agent-work' })).ok, true);
   assert.deepEqual(await app.validate({ issue: { key: 'BURN-1' } }), { result: true });
-  await action('reserveBudget', { issueKey: 'BURN-1', amountUsd: 0.5 });
+  assert.equal((await panel('setSiteSettings', { doneProof: 'every-issue' })).ok, true);
+  assert.equal((await app.validate({ issue: { key: 'BURN-1' } })).result, false);
+  assert.equal((await panel('setSiteSettings', { doneProof: 'agent-touched' })).ok, true);
+  assert.deepEqual(await app.validate({ issue: { key: 'BURN-1' } }), { result: true });
+  await budget('BURN-1', 1); // a budget says an agent is meant to work here
   assert.equal((await app.validate({ issue: { key: 'BURN-1' } })).result, false);
 });
 
 // --- the signature ---------------------------------------------------------------
 
-test('receipt: covers every figure Done rests on', async () => {
+test('receipt: covers the whole record: every figure, name, event and mark, and a field nobody listed', async () => {
   const db = new Map();
   const store = sealedStore(db);
   const l = Object.assign(emptyLedger('BURN-1', 5), { spentUsd: 1, proofBasis: 'metered' });
@@ -217,8 +219,9 @@ test('receipt: covers every figure Done rests on', async () => {
   for (const change of [
     (x) => { x.spentUsd = 0; }, (x) => { x.budgetUsd = 9; }, (x) => { x.budgetSet = !x.budgetSet; }, (x) => { x.proofBasis = 'confirmed'; }, (x) => { x.unticketedUsd = 3; },
     (x) => { x.sampleSpendUsd = 1; }, (x) => { x.held = []; }, (x) => { x.held[0].usd = 0; }, (x) => { x.reservations = []; }, (x) => { x.reservations[0].status = 'open'; },
-    (x) => { x.reservations[0].reportedAt = null; }, (x) => { x.reservations[0].session = 'other'; }, (x) => { x.increaseRequests[0].status = 'approved'; },
-    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 1; }, (x) => { x.receipt.v = 3; },
+    (x) => { x.reservations[0].reportedAt = null; }, (x) => { delete x.reservations[0].reportedAt; }, (x) => { x.reservations[0].who = 'b'; }, (x) => { x.reservations[0].via = 'atlassian'; },
+    (x) => { x.events = [{ kind: 'spend' }]; }, (x) => { x.sampleSeed = { demo: true }; }, (x) => { x.tokens = 1; }, (x) => { x.anything = 1; }, (x) => { x.reservations[0].session = 'other'; }, (x) => { x.increaseRequests[0].status = 'approved'; },
+    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 1; }, (x) => { x.receipt.v = 2; }, (x) => { x.receipt.v = 4; },
     (x) => { x.verified.usd = 0.01; }, (x) => { x.verified = null; }, (x) => { x.verified.through = '2030-01-01T00:00:00.000Z'; }, (x) => { x.offLogUsd = 1; },
   ]) assert.equal(state(change), 'altered', String(change));
   assert.equal(state(() => {}, 'BURN-2'), 'altered', 'another issue');
@@ -290,9 +293,9 @@ test('the mirror\'s browser HMAC equals node:crypto, for short and long keys', (
 test('manifest: passes Forge\'s own offline schema and rules, with the scopes it needs, and every handler is exported', async () => {
   const { errors, manifest } = await checked;
   assert.deepEqual(errors, []);
-  assert.deepEqual(manifest.permissions, { scopes: ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration'] });
+  assert.deepEqual(manifest.permissions, { scopes: ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration', 'report:personal-data'] });
   for (const f of manifest.modules.function) assert.equal(typeof app[f.handler.replace('index.', '')], 'function', f.handler);
-  for (const name of ['jira:dashboardGadget', 'macro', 'automation:actionProvider', 'jira:entityProperty', 'jira:workflowValidator', 'rovo:mcp', 'rovo:agent', 'rovo:skill']) assert.ok(manifest.modules[name], name);
+  for (const name of ['jira:dashboardGadget', 'macro', 'automation:actionProvider', 'jira:entityProperty', 'jira:workflowValidator', 'jira:workflowCondition', 'jira:issueContext', 'rovo:mcp', 'rovo:agent', 'rovo:skill']) assert.ok(manifest.modules[name], name);
 });
 
 test('manifest check: a broken manifest is reported', async () => {

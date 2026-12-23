@@ -7,7 +7,7 @@
 //   the reserve action of the Atlassian MCP path    src/resolvers.js runAction
 //   the guided demo behind "Run the demo"           src/demo.js, with this page in place of Jira's API
 //   the write queue around every ledger change      src/transact.js
-// What is made up, and only this: the four tickets, the one person (allowed to do everything), the storage (this
+// What is made up, and only this: the four tickets, the one person (allowed to do everything), the agent's own account, the storage (this
 // browser tab), and the agent, which follows a fixed list of tool calls with fixed SAMPLE prices. No model runs.
 // The hook runs with its defaults and the site requires spend tickets, so the agent reserves before it works and its cost
 // counts only against a reservation bound to its session.
@@ -20,9 +20,10 @@ import { demoFns } from '../../../src/demo.js';
 import { createTransact } from '../../../src/transact.js';
 import { decide, isOver, isWindDown, redeem, sessionTag } from '../../../hooks/burnrate-hook.mjs';
 
-export const STORE_KEY = 'burnrate-mirror-v3'; // v2 state has no signed receipts
+export const STORE_KEY = 'burnrate-mirror-v4'; // v3 state was signed the old way
 export const PERSON = 'you-in-the-demo';
-const SECRET = 'mirror-page-only'; // opens nothing: hook and ledger are in the same page
+const AGENT = 'agent-account-in-the-demo'; // not the person's, or they could not confirm what it spent
+const SECRET = `br1.BURN.${'mirror-page-only'.padEnd(43, '-')}`; // opens nothing: hook and ledger are in the same page
 const HOST = 'https://mirror.invalid/mcp';
 const MODEL = 'claude-haiku-5-5 (SAMPLE)';
 const ASK_USD = 1;
@@ -59,7 +60,7 @@ export function createMirror(storage) {
     for (const fn of listeners) fn();
   };
   const fresh = () => ({
-    version: 0, ledgers: {}, caps: {}, claims: {}, secret: null, settings: { tickets: 'required' }, agent: {},
+    version: 0, ledgers: {}, caps: {}, claims: {}, secrets: {}, settings: { tickets: 'required' }, agent: {},
     issues: Object.fromEntries(Object.entries(ISSUES).map(([k, v]) => [k, { summary: v.summary, status: v.status, refusal: null, refusals: 0, comments: [] }])),
   });
 
@@ -94,10 +95,11 @@ export function createMirror(storage) {
     },
     connect: { webTriggerUrl: async () => null, appId: () => undefined }, // no server behind this page, so Setup shows placeholders
     secretStore: {
-      getRecord: async () => state.secret?.record ?? null,
-      getSecretValue: async () => state.secret?.value ?? null,
-      put: async (value, record) => { state.secret = { value, record }; changed(); },
-      envConfigured: () => false,
+      list: async () => Object.entries(state.secrets).map(([projectKey, { record }]) => ({ projectKey, record })),
+      get: async (k) => state.secrets[k]?.record ?? null,
+      reveal: async (k) => state.secrets[k]?.value ?? null,
+      put: async (k, value, record) => { state.secrets[k] = { value, record }; changed(); },
+      remove: async (k) => { delete state.secrets[k]; changed(); },
     },
     // The guided demo: the page keeps the ticket, and the validator on Done is always on here.
     gate: { state: async () => ({ attached: true, gated: true }), set: async () => ({ ok: true, attached: true, changed: false }) },
@@ -157,7 +159,7 @@ export function createMirror(storage) {
     if (!(amountUsd > 0) || (await hook(issueKey, RESERVE_TOOL)).action === 'deny') return;
     const a = agentOf(issueKey);
     a.holds = (a.holds || 0) + 1;
-    const out = await runAction('reserve_budget', { issueKey, amountUsd, idempotencyKey: `${sessionId(issueKey)}-${a.holds}` }, deps, { principal: { accountId: PERSON } });
+    const out = await runAction('reserve_budget', { issueKey, amountUsd, idempotencyKey: `${sessionId(issueKey)}-${a.holds}` }, deps, { principal: { accountId: AGENT } });
     if (!out.ok) { say(issueKey, { t: 'say', text: `Reservation refused. ${out.reason}` }); return; }
     const problem = await redeem({ input: { hook_event_name: 'PostToolUse', tool_name: RESERVE_TOOL, tool_response: out, session_id: sessionId(issueKey) }, env: hookEnv(issueKey), fetchImpl });
     say(issueKey, { t: 'reserved', tool: 'reserve-budget', arg: `${issueKey}, $${amountUsd.toFixed(2)}`, text: problem || 'Reserved. The hook bound it to this session.' });

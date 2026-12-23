@@ -3,7 +3,7 @@
 // Every other figure in Burnrate starts on the machine the agent runs on. This one does not. A job the organisation runs next to
 // its gateway (connectors/provider-receipt.mjs) reads the usage log, adds up the cost per issue and signs the totals with an
 // Ed25519 key. Burnrate holds only the public half, which a site admin pastes into Setup, so neither an agent, nor a
-// developer holding the install secret, nor Burnrate itself can make such a receipt.
+// developer holding an agent secret, nor Burnrate itself can make such a receipt.
 //
 // A receipt says: "the log has been read up to `through`; these issues have cost this much so far". Totals are cumulative, so a
 // lost receipt is made good by the next one. An older receipt sent again is refused.

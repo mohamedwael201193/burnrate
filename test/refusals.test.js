@@ -40,19 +40,19 @@ test('every refused agent call names a code and a next action', () => {
 test('MCP reply: structuredContent equals the text payload, refusals stay isError', async () => {
   const l = emptyLedger('BURN-1', 2);
   spend(l, 2.37);
-  const refused = await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.5 }, memory(l));
+  const refused = await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.5 }, memory(l), 'mcp-agent', { projectKey: 'BURN' });
   assert.equal(refused.isError, true);
   assert.deepEqual(refused.structuredContent, JSON.parse(refused.content[0].text));
   assert.deepEqual([refused.structuredContent.code, refused.structuredContent.nextAction], ['OVER_BUDGET', 'request_increase']);
 
-  const read = await callTool('get_budget', { issueKey: 'BURN-1' }, memory(l));
+  const read = await callTool('get_budget', { issueKey: 'BURN-1' }, memory(l), 'mcp-agent', { projectKey: 'BURN' });
   assert.equal(read.isError, false);
   assert.deepEqual(read.structuredContent, JSON.parse(read.content[0].text));
   assert.ok(!('code' in read.structuredContent)); // reading an over-budget issue is not a refusal
 
-  assert.equal((await callTool('get_budget', { issueKey: 'nope' }, memory(l))).structuredContent.code, 'INVALID_ISSUE_KEY');
+  assert.equal((await callTool('get_budget', { issueKey: 'nope' }, memory(l), 'mcp-agent', { projectKey: 'BURN' })).structuredContent.code, 'INVALID_ISSUE_KEY');
   const noCap = { ...memory(l), getProjectCap: async () => 5, listLedgers: async () => { throw new Error('KVS down'); } };
-  const unreadable = (await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.5 }, noCap)).structuredContent;
+  const unreadable = (await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.5 }, noCap, 'mcp-agent', { projectKey: 'BURN' })).structuredContent;
   assert.deepEqual([unreadable.code, unreadable.nextAction], ['PROJECT_CAP_UNREADABLE', 'retry']);
 });
 

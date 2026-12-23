@@ -199,7 +199,7 @@ test('getDashboard fails closed: Jira error or KVS error returns an error, never
 
 test('MCP reserve/request_increase and human approve share one id space (no collisions)', async () => {
   const deps = mk({ budget: 10 });
-  const call = async (name, args) => JSON.parse((await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), deps)).body.result.content[0].text);
+  const call = async (name, args) => JSON.parse((await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), deps, 'BURN')).body.result.content[0].text);
   const a = await call('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 });
   const b = await call('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 });
   assert.notEqual(a.reservationId, b.reservationId);
@@ -250,7 +250,7 @@ test('runAction: allowed paths work; invalid key gives the key reason without an
   assert.equal((await runAction('release_budget', { issueKey: 'BURN-1', reservationId: r.reservationId }, deps, 'rovo-x')).ok, true); // owner releases; others cannot
   assert.equal((await runAction('request_increase', { issueKey: 'BURN-1', amountUsd: 3 }, deps)).ok, true);
   const before = { b: deps.calls.canBrowse.length, e: deps.calls.canEdit.length };
-  for (const p of [{ issueKey: 'nope' }, {}, undefined]) assert.deepEqual(await runAction('get_budget', p, deps), { ok: false, code: 'INVALID_ISSUE_KEY', nextAction: 'fix_issue_key', reason: 'issueKey must look like BURN-1' });
+  for (const p of [{ issueKey: 'nope' }, {}, undefined]) assert.deepEqual(await runAction('get_budget', p, deps), { ok: false, code: 'INVALID_ISSUE_KEY', nextAction: 'fix_issue_key', reason: 'issueKey must look like BURN-1', advice: { reasonCode: 'INVALID_ISSUE_KEY', fixHint: 'Send the full Jira issue key, for example BURN-1.', allowedNextTools: ['get-budget'] } });
   assert.deepEqual([deps.calls.canBrowse.length, deps.calls.canEdit.length], [before.b, before.e]);
 });
 
@@ -258,12 +258,12 @@ test('MCP batch: two reserves to one issue run sequentially with async load/save
   const batch = (amts) => JSON.stringify(amts.map((a, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: a } } })));
   const parse = (res) => res.body.map((x) => JSON.parse(x.result.content[0].text));
   const deps = mk({ budget: 10, delay: 5 });
-  const [a, b] = parse(await handleMcpBody(batch([1, 1]), deps));
+  const [a, b] = parse(await handleMcpBody(batch([1, 1]), deps, 'BURN'));
   assert.ok(a.ok && b.ok);
   assert.notEqual(a.reservationId, b.reservationId);
   assert.equal(deps.db.get('BURN-1').reservations.length, 2);
   const tight = mk({ budget: 1.5, delay: 5 });
-  const [c, d] = parse(await handleMcpBody(batch([1, 1]), tight));
+  const [c, d] = parse(await handleMcpBody(batch([1, 1]), tight, 'BURN'));
   assert.deepEqual([c.ok, d.ok], [true, false]);
   assert.equal(tight.db.get('BURN-1').reservations.length, 1);
 });

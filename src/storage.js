@@ -1,7 +1,7 @@
 // Reading a key that may not exist yet, without an error.
 //
 // kvs.get answers a missing key with HTTP 404. The client turns that into undefined, so the app worked, but every
-// refresh of a panel or dashboard asks for keys that normally do not exist (no project cap, no install secret, an
+// refresh of a panel or dashboard asks for keys that normally do not exist (no project cap, no agent secret, an
 // issue nobody has budgeted), and each one was counted as a failed API request in the Developer Console.
 // batchGet reads the same store and lists missing keys in a 200 answer instead.
 //

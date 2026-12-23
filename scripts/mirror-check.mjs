@@ -94,8 +94,12 @@ try {
     // Every dashboard tab opens, and Setup can make its secret.
     await page.goto(`${url}#dashboard`);
     for (const tab of ['Issues', 'Activity', 'Setup']) await dash.getByRole('tab', { name: tab }).click();
-    await dash.getByRole('button', { name: 'Generate install secret' }).click();
-    await dash.getByRole('button', { name: 'Rotate secret' }).waitFor();
+    await dash.getByRole('button', { name: 'Make a secret for BURN' }).click();
+    await dash.getByText('Agent secret for BURN. Keep it out of git').waitFor();
+    if (SHOTS) { await dash.locator('.path').scrollIntoViewIfNeeded(); await shot('7-setup'); }
+    await dash.getByRole('button', { name: 'Replace' }).waitFor();
+    await dash.getByRole('button', { name: 'Remove' }).first().click();
+    await dash.getByRole('button', { name: 'Make a secret for BURN' }).waitFor();
 
     // A reload keeps the state; starting over does not.
     await page.reload();

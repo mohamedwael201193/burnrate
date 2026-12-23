@@ -1,7 +1,7 @@
 // Pure webtrigger request handlers (OTLP ingest + MCP) — Forge request shape in, {statusCode, headers, body} out.
-import { secretMatches } from './secret.js';
+import { hashSecret, secretMatches, secretProject } from './secret.js';
 import { parseOtlp } from './otel.js';
-import { applyPoints, fmtUsd, recordStop, refusal, reportedUsd, summary, verdict } from './budget.js';
+import { applyPoints, fmtUsd, projectKeyOf, recordStop, refusal, reportedUsd, summary, verdict } from './budget.js';
 import { acceptReceipt } from './provider.js';
 import { redeemTicket, sessionTag } from './ticket.js';
 import { handleMcpBody, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
@@ -23,27 +23,25 @@ const header = (request, name) => {
   return undefined;
 };
 
-// Shared secret, accepted as `x-burnrate-secret: <s>` or `Authorization: Bearer <s>`.
-// `secret` may be: a legacy plaintext string (the BURNRATE_SECRET Forge
-// variable), an array of plaintexts, { hashes: [sha256hex], secrets: [...] }
-// (the in-app per-install secret is stored hashed, see src/secret.js), or an
-// async function returning any of those (index.js loads the hash from KVS).
-// Fails CLOSED when nothing is configured.
+// The agent secret (src/secret.js), accepted as `x-burnrate-secret: <s>` or `Authorization: Bearer <s>`.
+// `secret` is what stands behind it: a function (projectKey) -> stored SHA-256 or null (src/index.js), or one secret as text
+// for the offline harnesses. -> { ok: true, projectKey } or { ok: false, status, reason }.
+// Every refusal is the same 401, so nobody learns which projects have a secret. Storage that fails is a 503: retry.
 export async function checkSecret(request, secret) {
-  let cfg = typeof secret === 'function' ? await secret() : secret;
-  if (typeof cfg === 'string') cfg = { secrets: [cfg] };
-  if (Array.isArray(cfg)) cfg = { secrets: cfg };
-  const hashes = (cfg?.hashes || []).filter(Boolean);
-  const secrets = (cfg?.secrets || []).filter(Boolean);
-  if (!hashes.length && !secrets.length) {
-    return { ok: false, status: 503, reason: 'No install secret is configured yet: a site admin generates one in the Burnrate Setup tab (or sets the BURNRATE_SECRET Forge variable)' };
-  }
   let given = header(request, SECRET_HEADER);
   const auth = header(request, 'authorization');
   if (!given && auth && /^Bearer /i.test(auth)) given = auth.slice(7).trim();
   if (!given) return { ok: false, status: 401, reason: `missing ${SECRET_HEADER} header` };
-  return secretMatches(String(given), { hashes, secrets }) ? { ok: true } : { ok: false, status: 401, reason: 'bad secret' };
+  const projectKey = secretProject(given);
+  let hash = null;
+  try { if (projectKey) hash = typeof secret === 'function' ? await secret(projectKey) : hashSecret(secret); }
+  catch (e) { return { ok: false, status: 503, reason: `the agent secret could not be checked, retry (${String(e?.message || e)})` }; }
+  return projectKey && secretMatches(String(given), hash) ? { ok: true, projectKey }
+    : { ok: false, status: 401, reason: 'bad secret. A site admin makes one per project in Burnrate Setup, step 1' };
 }
+// Outside the secret's project nothing is read or written, and the answer does not depend on whether the issue exists.
+export const outOfScope = (issueKey, projectKey) => (projectKeyOf(issueKey) === projectKey ? null
+  : refusal('PROJECT_NOT_ALLOWED', `This secret is for project ${projectKey}, so it cannot be used for ${issueKey}.`));
 
 // OTLP/HTTP JSON ingest. Issue key: resource/datapoint attribute burnrate.issue (OTEL_RESOURCE_ATTRIBUTES),
 // falling back to a /ISSUE-KEY userPath suffix or ?issue= query parameter.
@@ -62,6 +60,8 @@ export async function handleIngest(request, deps, secret) {
     const k = p.issueKey || fallback;
     if (!k) return reply(400, { error: 'no issue key: set OTEL_RESOURCE_ATTRIBUTES=jira.issue=BURN-1 (or burnrate.issue)' });
     if (!ISSUE_KEY_RE.test(k)) return reply(400, { error: `invalid issue key ${JSON.stringify(k)}` });
+    const no = outOfScope(k, auth.projectKey); // before anything in the payload is applied
+    if (no) return reply(403, { error: no.reason, ...no });
     if (!byIssue.has(k)) byIssue.set(k, []);
     byIssue.get(k).push(p);
   }
@@ -107,7 +107,7 @@ export async function handleIngest(request, deps, secret) {
 }
 
 // Ticket redemption on its own, before any cost is reported: POST {issueKey, ticket, sessionId, actor?} to
-// <mcp webtrigger URL>/burnrate/ticket, with the same shared secret as the stop record.
+// <mcp webtrigger URL>/burnrate/ticket, with the same agent secret as the stop record.
 export const TICKET_PATH = 'burnrate/ticket';
 export async function handleTicket(request, deps, secret) {
   const auth = await checkSecret(request, secret);
@@ -117,6 +117,8 @@ export async function handleTicket(request, deps, secret) {
   try { payload = JSON.parse(request.body || '{}'); } catch { return reply(400, { error: 'body is not JSON' }); }
   const issueKey = payload?.issueKey;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return reply(400, { ...refusal('INVALID_ISSUE_KEY', 'issueKey must look like BURN-1') });
+  const no = outOfScope(issueKey, auth.projectKey);
+  if (no) return reply(403, no);
   const run = async (l) => ({ value: redeemTicket(l, { ticket: payload.ticket, sessionId: payload.sessionId, actor: payload.actor }) });
   try {
     const value = deps.transact ? await deps.transact(issueKey, run)
@@ -129,7 +131,7 @@ export async function handleTicket(request, deps, secret) {
 
 // Hook stop record: POST {issueKey, tool} to <mcp webtrigger URL>/burnrate/stop
 // (Forge userPath on the existing mcp-endpoint webtrigger — no new module, no
-// new env var, no reinstall). Same shared secret as MCP/ingest. The hook sends
+// new env var, no reinstall). Same agent secret as MCP/ingest. The hook sends
 // only the tool name; spent/budget are stamped from the ledger, and a stop is
 // recorded only while the issue really is over budget, unconfigured, or over
 // its project cap — a within-budget POST records nothing.
@@ -142,6 +144,8 @@ export async function handleStop(request, deps, secret) {
   try { payload = JSON.parse(request.body || '{}'); } catch { return reply(400, { error: 'body is not JSON' }); }
   const issueKey = payload?.issueKey;
   if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return reply(400, { error: 'issueKey must look like BURN-1' });
+  const no = outOfScope(issueKey, auth.projectKey);
+  if (no) return reply(403, { error: no.reason, ...no });
   const run = async (l) => {
     const { project } = await loadProjectCapInfo(deps, issueKey, l);
     const v = verdict(l);
@@ -163,7 +167,7 @@ export async function handleStop(request, deps, secret) {
 }
 
 // Provider receipt: POST {receipt, signature} to <mcp webtrigger URL>/burnrate/receipt. Its signature is what lets it in; the
-// install secret is not asked for and would not help, because agents' machines hold it.
+// agent secret is not asked for and would not help, because agents' machines hold it.
 export const RECEIPT_PATH = 'burnrate/receipt';
 export async function handleReceipt(request, deps) {
   if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {receipt, signature} here' });
@@ -194,6 +198,6 @@ export async function handleMcpRequest(request, deps, secret) {
   const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
   if (request.method === 'GET' || request.method === 'DELETE') return { statusCode: 405, headers: { Allow: ['POST'], 'Content-Type': ['application/json'] }, body: JSON.stringify({ error: 'stateless server: POST JSON-RPC only' }) };
-  const { status, body } = await handleMcpBody(request.body, deps);
+  const { status, body } = await handleMcpBody(request.body, deps, auth.projectKey);
   return reply(status, body);
 }

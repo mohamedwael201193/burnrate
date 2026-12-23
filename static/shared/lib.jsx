@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { fmtUsd, heldPhrase, needsPerson, waitsFor } from '../../src/budget.js';
 import { Glyph } from './Glyphs.jsx';
+import { CONNECTOR_SHA256, SETUP_SHA256 } from './pins.js';
 import hookSource from '../../hooks/burnrate-hook.mjs?raw';
 
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
@@ -145,6 +146,10 @@ const PH_INGEST = '<ingest webtrigger URL: forge webtrigger list>';
 const PH_MCP = '<mcp webtrigger URL: forge webtrigger list>';
 const PH_ROVO = 'https://mcp.atlassian.com/forge/<APP_ID>';
 const PH_ACTOR = '<your Atlassian account ID>';
+// Runs what was downloaded only if it is the file this build of the app knows. Node does the check, because the tools for it
+// have a different name on every system.
+export const checked = (file, hash) => `node -e 'const h=require("crypto").createHash("sha256").update(require("fs").readFileSync("${file}")).digest("hex");if(h!=="${hash}")throw new Error("${file} is not the file Burnrate Setup expects, do not run it")'`;
+export const CONNECTOR_CHECK = checked('provider-receipt.mjs', CONNECTOR_SHA256);
 const SETUP_URL = 'https://burnrate-james32135s-projects.vercel.app/burnrate-setup.mjs'; // hooks/burnrate-setup.mjs, served next to the landing page
 
 // Exact env vars + MCP commands for Claude Code. URLs come from getConnectInfo; when missing they are visible placeholders.
@@ -158,12 +163,12 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl, accountId
     'export OTEL_EXPORTER_OTLP_PROTOCOL=http/json',
     `export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="${ingest}"`,
     `export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="${ingest}"`,
-    'export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=<install secret from Setup>"',
+    'export OTEL_EXPORTER_OTLP_HEADERS="x-burnrate-secret=<agent secret from Setup>"',
     `export OTEL_RESOURCE_ATTRIBUTES="burnrate.issue=${issueKey || 'PROJ-123'}"`,
   ].join('\n');
   const hookEnv = [
     `export BURNRATE_MCP_URL="${mcpUrl || PH_MCP}"`,
-    'export BURNRATE_SECRET="<install secret from Setup>"',
+    'export BURNRATE_SECRET="<agent secret from Setup>"',
     `export BURNRATE_ISSUE="${issueKey || 'PROJ-123'}"`,
     'export BURNRATE_FAIL_CLOSED="true"',
     'export BURNRATE_REQUIRE_RESERVATION="atlassian"',
@@ -174,10 +179,10 @@ export function connectText({ issueKey, ingestUrl, mcpUrl, rovoMcpUrl, accountId
     hooks: { SessionStart: [{ hooks }], PreToolUse: [{ matcher: '.*', hooks }], PostToolUse: [{ matcher: '^mcp__.*__reserve[-_]budget.*$', hooks }] },
   }, null, 2);
   return {
-    quick: `curl -fsSLO ${SETUP_URL}\nnode burnrate-setup.mjs --issue ${issueKey || 'PROJ-123'} \\\n  --mcp "${mcpUrl || PH_MCP}" \\\n  --ingest "${ingest}" \\\n  --rovo "${rovoMcpUrl || PH_ROVO}" \\\n  --actor "${actor}"`,
+    quick: `curl -fsSLO ${SETUP_URL} &&\n${checked('burnrate-setup.mjs', SETUP_SHA256)} &&\nnode burnrate-setup.mjs --issue ${issueKey || 'PROJ-123'} \\\n  --mcp "${mcpUrl || PH_MCP}" \\\n  --ingest "${ingest}" \\\n  --rovo "${rovoMcpUrl || PH_ROVO}" \\\n  --actor "${actor}"`,
     env,
     forgeMcp: `claude mcp add --transport http burnrate "${rovoMcpUrl || PH_ROVO}"`,
-    hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <install secret from Setup>"`,
+    hookMcp: `claude mcp add --transport http burnrate-backup "${mcpUrl || PH_MCP}" \\\n  --header "x-burnrate-secret: <agent secret from Setup>"`,
     hookEnv,
     hookSettings,
   };
@@ -197,7 +202,7 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
         )}
         <CopyBlock title="Terminal" text={quick} label="Setup commands for this project folder" />
         <p className="note">
-          It asks for the install secret, adds the hook and the cost reporting to this folder only, and ends by saying whether the
+          The second line checks that the download is the file this app expects. The setup then asks for the project&apos;s agent secret, adds the hook and the cost reporting to this folder only, and ends by saying whether the
           next tool call on {key || 'the issue'} would run or be denied. Then start the agent
           with <span className="mono">source .claude/burnrate.env &amp;&amp; claude</span>.
           To ask again at any time: <span className="mono">node burnrate-setup.mjs --check</span>.
@@ -230,7 +235,7 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
           <section className="step">
             <h3>2. Budget tools</h3>
             <CopyBlock title="Atlassian MCP, signed in as a person" text={forgeMcp} label="claude mcp add command for the Forge MCP server" />
-            <CopyBlock title="Fallback, with the install secret" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
+            <CopyBlock title="Fallback, with the agent secret" text={hookMcp} label="claude mcp add command for the webtrigger MCP endpoint" />
           </section>
           <section className="step">
             <h3>3. The hook that stops the agent</h3>

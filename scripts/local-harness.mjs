@@ -12,11 +12,12 @@
 // Its reserve reply carries a ticket, which the hook redeems at /mcp/burnrate/ticket.
 // Everything else (OTLP parsing, ledger accounting, MCP tools, increase/approve logic, validator) is the production code.
 //
-// Usage: node scripts/local-harness.mjs [--port 4747] [--reset]      (secret: env HARNESS_SECRET, default "local-harness-secret"; data dir: env HARNESS_DIR, default .build/local)
+// Usage: node scripts/local-harness.mjs [--port 4747] [--reset]      (secret: env HARNESS_SECRET, default the one below, for project BURN; data dir: env HARNESS_DIR, default .build/local)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { demoFns } from '../src/demo.js';
 import { createLedgerStore } from '../src/receipt.js';
 import { gadgetFns, auditFns } from '../src/audit.js';
 import { callTool } from '../src/mcp.js';
@@ -27,7 +28,7 @@ import { normalizeSettings } from '../src/settings.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const PORT = Number(arg('port', 4747));
-const SECRET = process.env.HARNESS_SECRET || 'local-harness-secret';
+const SECRET = process.env.HARNESS_SECRET || 'br1.BURN.local-harness------------------------------';
 const DIR = process.env.HARNESS_DIR || path.join(root, '.build', 'local');
 const STORE = path.join(DIR, 'store.json');
 const ISSUES = path.join(DIR, 'issues.json');
@@ -46,7 +47,8 @@ const ledgers = createLedgerStore({
   key: async () => 'local-harness-receipt-key',
 });
 const listLedgers = () => Promise.all(Object.keys(readJson(STORE, {})).map(ledgers.load));
-const fns = { ...resolverFns, ...gadgetFns, ...auditFns };
+// demoFns need a Jira workflow, which is not here: without deps.demo they answer "This is not available here."
+const fns = { ...resolverFns, ...gadgetFns, ...auditFns, ...demoFns };
 const deps = {
   load: ledgers.load,
   save: ledgers.save,
@@ -142,4 +144,4 @@ http.createServer((req, res) => {
       send(res, 404, { error: 'not found' });
     } catch (e) { send(res, 500, { error: String(e?.message || e) }); }
   }));
-}).listen(PORT, '127.0.0.1', () => console.log(`burnrate local harness on http://127.0.0.1:${PORT} (secret: ${SECRET === 'local-harness-secret' ? 'default' : 'from HARNESS_SECRET'}; store ${path.relative(root, STORE)})`));
+}).listen(PORT, '127.0.0.1', () => console.log(`burnrate local harness on http://127.0.0.1:${PORT} (secret: ${SECRET === 'br1.BURN.local-harness------------------------------' ? 'default' : 'from HARNESS_SECRET'}; store ${path.relative(root, STORE)})`));

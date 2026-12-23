@@ -9,6 +9,7 @@ import { PLAN, SAMPLE_MODEL, buildIngestPayload, planLines, seedSample } from '.
 import { emptyLedger } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { parseOtlpLogs } from '../src/otel.js';
+import { agentSecret } from './helpers/sealed.js';
 
 // These tests are about the budget wall, so the reservation rule is off here; reservation-policy.test.js covers it.
 const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3', BURNRATE_REQUIRE_RESERVATION: 'off' };
@@ -297,7 +298,7 @@ test('seedSample end to end against the real ingest/MCP handlers, and re-running
     load: async (k) => db.get(k) || emptyLedger(k, { 'BURN-1': 2, 'BURN-2': 5, 'BURN-3': 1 }[k] ?? 5), // human set scenario budgets in panel
     save: async (l) => { db.set(l.issueKey, JSON.parse(JSON.stringify(l))); },
   };
-  const secret = 'seed-test-secret';
+  const secret = agentSecret();
   const fetchImpl = async (url, opts) => {
     const request = { method: 'POST', headers: { 'x-burnrate-secret': [opts.headers['x-burnrate-secret']] }, body: opts.body };
     const out = url.includes('ingest')

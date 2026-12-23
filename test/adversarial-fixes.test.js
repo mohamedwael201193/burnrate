@@ -126,7 +126,7 @@ test('runAction request_increase without accountId is unverified unknown; admin-
 
   // Fallback MCP channel label is likewise unverified.
   const deps3 = memDeps();
-  const r3 = parse(await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 1 }, deps3));
+  const r3 = parse(await callTool('request_increase', { issueKey: 'BURN-1', amountUsd: 1 }, deps3, 'mcp-agent', { projectKey: 'BURN' }));
   assert.deepEqual([r3.request.who, r3.request.identityVerified], ['mcp-agent', false]);
 });
 
@@ -157,16 +157,16 @@ test('callTool: get_budget reports the cap, reserve is refused past it (incl. tr
     listLedgers: async () => [...deps.db.values()].map((l) => JSON.parse(JSON.stringify(l))),
     getProjectCap: async (pk) => (pk === 'BURN' ? { capUsd: 10 } : null),
   });
-  const g = parse(await callTool('get_budget', { issueKey: 'BURN-1' }, deps));
+  const g = parse(await callTool('get_budget', { issueKey: 'BURN-1' }, deps, 'mcp-agent', { projectKey: 'BURN' }));
   assert.deepEqual(
     [g.projectCapUsd, g.projectSpentUsd, g.projectCommittedUsd, g.projectRemainingUsd, g.projectOverCap],
     [10, 9, 9, 1, false]);
-  const refused = parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 2 }, deps));
+  const refused = parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 2 }, deps, 'mcp-agent', { projectKey: 'BURN' }));
   assert.equal(refused.ok, false);
   assert.match(refused.reason, /project cap/);
-  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps)).ok, true);
-  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.01 }, deps)).ok, false); // cap now full
-  const report = parse(await callTool('spend_report', { issueKey: 'BURN-1' }, deps));
+  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps, 'mcp-agent', { projectKey: 'BURN' })).ok, true);
+  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 0.01 }, deps, 'mcp-agent', { projectKey: 'BURN' })).ok, false); // cap now full
+  const report = parse(await callTool('spend_report', { issueKey: 'BURN-1' }, deps, 'mcp-agent', { projectKey: 'BURN' }));
   assert.equal(report.projectRemainingUsd, 0);
 
   // Same through transact (production wiring).
@@ -175,14 +175,14 @@ test('callTool: get_budget reports the cap, reserve is refused past it (incl. tr
     getProjectCap: async () => 10,
   });
   deps2.transact = createTransact({ load: deps2.load, save: deps2.save });
-  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 2 }, deps2)).ok, false);
-  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps2)).ok, true);
+  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 2 }, deps2, 'mcp-agent', { projectKey: 'BURN' })).ok, false);
+  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps2, 'mcp-agent', { projectKey: 'BURN' })).ok, true);
 
   // Cap wired but unset, or not wired at all: no fields, reserve unaffected.
   const noCap = memDeps({}, { listLedgers: async () => [], getProjectCap: async () => null });
-  const g2 = parse(await callTool('get_budget', { issueKey: 'BURN-1' }, noCap));
+  const g2 = parse(await callTool('get_budget', { issueKey: 'BURN-1' }, noCap, 'mcp-agent', { projectKey: 'BURN' }));
   assert.ok(!('projectCapUsd' in g2));
-  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 5 }, memDeps())).ok, true);
+  assert.equal(parse(await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 5 }, memDeps(), 'mcp-agent', { projectKey: 'BURN' })).ok, true);
 });
 
 test('callTool: unreadable project cap fails closed for reserve and get_budget', async () => {
@@ -190,10 +190,10 @@ test('callTool: unreadable project cap fails closed for reserve and get_budget',
     listLedgers: async () => { throw new Error('kvs down'); },
     getProjectCap: async () => ({ capUsd: 10 }),
   });
-  const r = await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps);
+  const r = await callTool('reserve_budget', { issueKey: 'BURN-1', amountUsd: 1 }, deps, 'mcp-agent', { projectKey: 'BURN' });
   assert.equal(r.isError, true);
   assert.match(parse(r).reason, /Could not verify the project cap/);
-  const g = await callTool('get_budget', { issueKey: 'BURN-1' }, deps);
+  const g = await callTool('get_budget', { issueKey: 'BURN-1' }, deps, 'mcp-agent', { projectKey: 'BURN' });
   assert.equal(g.isError, true);
   assert.ok(!('verdict' in parse(g))); // hook reads this as "cannot check" and denies
 });

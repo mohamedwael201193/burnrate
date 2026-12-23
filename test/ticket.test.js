@@ -253,8 +253,9 @@ test('summary and stored rows: session tags only, no hash; old and damaged ledge
   assert.deepEqual([old.spentUsd, old.reservations[0].remainingUsd, old.reservations[0].usedUsd], [0.25, 0.75, 0.25]);
 });
 
-test('settings: no record keeps tickets optional and Done strict; both Done rules can be relaxed', () => {
-  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneOnError: 'block', doneProof: 'every-issue', spendProof: 'reported', explicit: false });
-  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'allow', doneProof: 'agent-work' }), { ticketsRequired: true, doneOnError: 'allow', doneProof: 'agent-work', spendProof: 'reported', explicit: true });
-  assert.deepEqual(normalizeSettings({ tickets: 'optional', doneOnError: 'x' }), { ticketsRequired: false, doneOnError: 'block', doneProof: 'every-issue', spendProof: 'reported', explicit: true });
+test('settings: no record keeps tickets optional, Done closed on error, and an agent\'s own account from confirming', () => {
+  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', explicit: false });
+  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'allow', doneProof: 'every-issue', selfConfirm: 'allow' }), { ticketsRequired: true, doneOnError: 'allow', doneProof: 'every-issue', spendProof: 'reported', selfConfirm: 'allow', explicit: true });
+  assert.equal(normalizeSettings({ tickets: 'required', doneProof: 'agent-work' }).doneProof, 'agent-touched', 'its name before version 4');
+  assert.deepEqual(normalizeSettings({ tickets: 'optional', doneOnError: 'x' }), { ticketsRequired: false, doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', explicit: true });
 });

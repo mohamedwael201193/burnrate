@@ -7,6 +7,17 @@ modules:
         function: panelResolver
       title: Burnrate
       icon: resource:panel-ui;icon.svg
+  jira:issueContext:
+    # A badge in the issue's right-hand column: spend against budget, or why Done would be refused (src/glance.js). Read-only.
+    - key: burnrate-glance
+      resource: panel-ui
+      resolver:
+        function: panelResolver
+      title: Burnrate
+      label: AI budget
+      icon: resource:panel-ui;icon.svg
+      dynamicProperties:
+        function: issueGlance
   jira:globalPage:
     - key: burnrate-dashboard
       resource: dashboard-ui
@@ -83,6 +94,16 @@ modules:
       name: Burnrate budget validator
       description: Refuses the transition while the provider's signed usage receipt shows more AI cost than was reported, the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check, unless a site admin chose otherwise.
       function: validate
+      projectTypes:
+        - company-managed
+        - team-managed
+  jira:workflowCondition:
+    # Optional: hides the transition instead of refusing it, from the copy of Burnrate's answer on the issue. Jira evaluates it
+    # with no call to the app. It is only the polite half: the copy can be behind, so keep the validator on the same transition.
+    - key: burnrate-condition
+      name: Burnrate budget condition
+      description: Hides the transition while the issue's Burnrate status says Done would be refused. Costs no app call. Use it together with the Burnrate budget validator, which reads the record itself and has the last word.
+      expression: issue.properties['burnrate'] == null || issue.properties['burnrate'].search == null || ['ready', 'cannot-check'].includes(issue.properties['burnrate'].search.status)
       projectTypes:
         - company-managed
         - team-managed
@@ -386,6 +407,8 @@ modules:
       handler: index.validate
     - key: panelResolver
       handler: index.panelResolver
+    - key: issueGlance
+      handler: index.issueGlance
     - key: privacyCycle
       handler: index.privacyCycle
     - key: propertySync
@@ -425,12 +448,15 @@ permissions:
   # write:jira-work = asApp PUT of that property and asApp issue comments (over budget, approve,
   # reject); asUser creating, moving and deleting the guided demo's own ticket.
   # manage:jira-configuration = adding the Done gate to a workflow and taking it off, asUser when an admin presses the
-  # button (src/workflow.js), asApp only before an uninstall. No Confluence or user scopes, and no external egress.
+  # button (src/workflow.js), asApp only before an uninstall.
+  # report:personal-data = the weekly report of account IDs on the ledger to Atlassian, and the erasure it asks for
+  # (privacyCycle in src/index.js). No Confluence or user scopes, and no external egress.
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
     - manage:jira-configuration
+    - report:personal-data
 app:
   # One app on one site. Jira is where it works; a site without Confluence only lacks the macro.
   compatibility:

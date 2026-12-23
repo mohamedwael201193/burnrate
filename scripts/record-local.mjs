@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--port');
 const PORT = i > 0 ? Number(process.argv[i + 1]) : 4747;
 const H = `http://127.0.0.1:${PORT}`;
-const SECRET = process.env.HARNESS_SECRET || 'local-harness-secret';
+const SECRET = process.env.HARNESS_SECRET || 'br1.BURN.local-harness------------------------------';
 const CLAUDE = process.env.CLAUDE_BIN || '/home/hatch/.local/bin/claude';
 const WORK = '/var/tmp/burnwork'; // clean cwd: only copies of the files the sessions are asked about
 fs.mkdirSync(path.join(WORK, 'src'), { recursive: true });

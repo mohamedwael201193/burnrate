@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
-import { CopyBlock, when } from '../../shared/lib.jsx';
+import { CONNECTOR_CHECK, CopyBlock, when } from '../../shared/lib.jsx';
 
 const SOURCE = 'https://burnrate-james32135s-projects.vercel.app/provider-receipt.mjs';
 
@@ -28,16 +28,19 @@ export default function ProviderKey({ d, refresh }) {
       <h2>Provider receipts</h2>
       <p>Agents report their own cost. Your LLM gateway or provider knows what was billed. A small job next to it signs the totals per issue, and Done is refused where they are higher than what was reported.</p>
       {p === null && <p className="err">The provider key could not be read. Reload to try again.</p>}
-      {p?.configured && <p role="status">{p.through ? <>The {p.source} log has been read up to <b>{when(p.through)}</b>{p.unmappedUsd > 0 ? `, with $${p.unmappedUsd.toFixed(2)} on API keys no issue is mapped to` : ''}.</> : 'The key is set. No complete receipt has arrived yet.'}</p>}
+      {p?.configured && <p role="status">{p.through ? <>The {p.source} log has been read up to <b>{when(p.through)}</b>{p.unmappedUsd > 0 ? `, with $${p.unmappedUsd.toFixed(2)} that no issue could be named for` : ''}.</> : 'The key is set. No complete receipt has arrived yet.'}</p>}
       {p && !p.configured && (
         <>
           <p className="muted">On the server where the gateway runs, never where an agent works:</p>
-          <CopyBlock title="Terminal" label="Commands that make a signing key" text={`curl -fsSLO ${SOURCE}\nnode provider-receipt.mjs new-key --key burnrate-provider.pem`} />
+          <CopyBlock title="Terminal" label="Commands that make a signing key" text={`curl -fsSLO ${SOURCE} &&\n${CONNECTOR_CHECK} &&\nnode provider-receipt.mjs new-key --key burnrate-provider.pem`} />
         </>
       )}
       {p?.configured && !p.through && (
         <CopyBlock title="On a schedule, for example every 10 minutes" label="Command that sends a receipt"
           text={`node provider-receipt.mjs send --key burnrate-provider.pem \\\n  --url "${d.connect?.mcpUrl || '<mcp webtrigger URL>'}" \\\n  --source litellm --since ${new Date().toISOString().slice(0, 8)}01`} />
+      )}
+      {p?.configured && (
+        <p className="muted small">One gateway key per issue proves which issue spent it. With one shared key, add <span className="mono">--shared-key &lt;alias&gt; --projects BURN</span>: each request then names its issue in a header the gate sets. The total is still the gateway&apos;s, but the split is the word of the machine the agent runs on.</p>
       )}
       {p && admin && (
         <div className="keys">

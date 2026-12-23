@@ -9,7 +9,7 @@ import { handleIngest, handleMcpRequest, checkSecret } from '../src/ingest.js';
 const fx = (n) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8'));
 const pt = (o) => ({ issueKey: 'BURN-1', sessionId: 's1', metric: 'cost', type: '', model: 'm', temporality: 'delta', value: 0, startNano: '', timeNano: '', ...o });
 const memDeps = () => { const db = new Map(); return { db, load: async (k) => db.get(k) || emptyLedger(k, 2), save: async (l) => { db.set(l.issueKey, JSON.parse(JSON.stringify(l))); } }; };
-const SECRET = 's3cret-for-tests';
+const SECRET = 'br1.BURN.budget-------------------------------------';
 const req = (body, extra = {}) => ({ method: 'POST', headers: { 'X-Burnrate-Secret': [SECRET] }, body: typeof body === 'string' ? body : JSON.stringify(body), ...extra });
 
 test('REAL captured Claude Code OTLP payload parses (cost, tokens, issue key, delta)', () => {
@@ -74,7 +74,7 @@ test('agent cannot self-approve (no approve in MCP tools); human approval turns 
   const l = await deps.load('BURN-1');
   applyPoints(l, [pt({ value: 2.41, timeNano: '1' })]);
   await deps.save(l);
-  const r = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'request_increase', arguments: { issueKey: 'BURN-1', amountUsd: 3, reason: 'need more' } } }, deps);
+  const r = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'request_increase', arguments: { issueKey: 'BURN-1', amountUsd: 3, reason: 'need more' } } }, deps, 'BURN');
   assert.equal(JSON.parse(r.result.content[0].text).verdict, 'over');
   const l2 = await deps.load('BURN-1');
   assert.equal(verdict(l2), 'over');
@@ -115,24 +115,24 @@ test('at-risk when spent + reserved exceeds budget only after budget shrinks', (
 
 test('MCP: initialize, notifications, tools/list, tools/call over the transport', async () => {
   const deps = memDeps();
-  const init = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }), deps);
+  const init = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }), deps, 'BURN');
   assert.equal(init.status, 200);
   assert.equal(init.body.result.protocolVersion, '2025-06-18');
   assert.ok(init.body.result.capabilities.tools);
-  const note = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), deps);
+  const note = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), deps, 'BURN');
   assert.equal(note.status, 202);
-  const list = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), deps);
+  const list = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), deps, 'BURN');
   assert.deepEqual(list.body.result.tools.map((t) => t.name).sort(), ['get_budget', 'reconcile_status', 'release_budget', 'request_increase', 'reserve_budget', 'spend_report']);
-  const call = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: 1.5 } } }), deps);
+  const call = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: 1.5 } } }), deps, 'BURN');
   const out = JSON.parse(call.body.result.content[0].text);
   assert.equal(out.ok, true);
   assert.equal(out.reservedUsd, 1.5);
   assert.equal(call.body.result.isError, false);
-  const refused = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: 9 } } }), deps);
+  const refused = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: 9 } } }), deps, 'BURN');
   assert.equal(refused.body.result.isError, true);
-  const bad = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } }), deps);
+  const bad = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } }), deps, 'BURN');
   assert.equal(bad.body.error.code, -32602);
-  const badKey = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'get_budget', arguments: { issueKey: '../x' } } }), deps);
+  const badKey = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'get_budget', arguments: { issueKey: '../x' } } }), deps, 'BURN');
   assert.equal(badKey.body.result.isError, true);
   assert.equal((await handleMcpBody('{nope', deps)).status, 400);
 });
@@ -140,7 +140,9 @@ test('MCP: initialize, notifications, tools/list, tools/call over the transport'
 test('webtrigger MCP + ingest require the shared secret (fail closed)', async () => {
   const deps = memDeps();
   const body = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
-  assert.equal((await handleMcpRequest(req(body), deps, undefined)).statusCode, 503);
+  assert.equal((await handleMcpRequest(req(body), deps, undefined)).statusCode, 401, 'no secret was ever made');
+  assert.equal((await handleMcpRequest(req(body), deps, async () => null)).statusCode, 401);
+  assert.equal((await handleMcpRequest(req(body), deps, async () => { throw new Error('down'); })).statusCode, 503);
   assert.equal((await handleMcpRequest({ method: 'POST', headers: {}, body: JSON.stringify(body) }, deps, SECRET)).statusCode, 401);
   assert.equal((await handleMcpRequest({ method: 'POST', headers: { 'x-burnrate-secret': ['wrong'] }, body: JSON.stringify(body) }, deps, SECRET)).statusCode, 401);
   assert.equal((await handleMcpRequest(req(body), deps, SECRET)).statusCode, 200);

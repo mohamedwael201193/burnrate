@@ -13,11 +13,11 @@ const overReason = (issueKey, seen) => (seen.budgetSet === false
   : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget${heldNote(seen)}. A human must approve a budget increase in the Burnrate panel before this can move on.`);
 const overMessage = (issueKey, seen) => `${overReason(issueKey, seen)}${sampleTail(seen)}`;
 const capMessage = (issueKey, p) => `Burnrate: project ${p.projectKey} has spent ${fmtUsd(p.projectSpentUsd)} of its ${fmtUsd(p.projectCapUsd)} AI cap${p.projectHeldUsd > 0 ? ` (and another ${fmtUsd(p.projectHeldUsd)} is held)` : ''}, so ${issueKey} cannot move on. A project admin must raise the cap in the Burnrate dashboard.`;
-const confirmHere = (issueKey) => `Open the Burnrate panel on ${issueKey} and choose Confirm spend.`;
+const confirmHere = (issueKey) => `A project admin opens the Burnrate panel on ${issueKey} and chooses Confirm spend.`;
 const heldSentence = (seen) => `An agent reported ${fmtUsd(heldUsd(seen))} here ${heldPhrase(seen)}. A person must confirm.`;
 const alteredMessage = (issueKey) => `The Burnrate record of ${issueKey} does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. ${confirmHere(issueKey)}`;
 const unticketedMessage = (issueKey, usd) => `${fmtUsd(usd)} was reported here with no reservation ticket behind it. A person must confirm. ${confirmHere(issueKey)}`;
-const missingMessage = (issueKey) => `Burnrate has no spend receipt for ${issueKey}: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, confirm 0. ${confirmHere(issueKey)}`;
+const missingMessage = (issueKey) => `Burnrate has no spend receipt for ${issueKey}: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, 0 is the answer. ${confirmHere(issueKey)}`;
 const minute = (iso) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
 const gapMessage = (issueKey, l) => `Burnrate: reported ${fmtUsd(reportedUsd(l))} vs verified provider usage ${fmtUsd(l.verified.usd)} on ${issueKey}. ${fmtUsd(gapUsd(l))} was billed and never reported, so Done is BLOCKED${l.verified.sample ? ' (SAMPLE data)' : ''}. A person must count it. ${confirmHere(issueKey)}`;
 const PENDING = {
@@ -36,10 +36,12 @@ export const NEXT_ACTION = {
   UNDER_REPORTED: 'ask_human_in_panel', PROVIDER_PENDING: 'retry', NOT_IN_PROVIDER_LOG: 'ask_human_in_panel',
 };
 
-// Any sign that an agent was here.
-const traced = (l) => l.spentUsd > 0 || heldUsd(l) > 0 || (l.reservations || []).some(isAgentReservation) || proofOf(l).basis !== null || (l.stopCount || 0) > 0;
-// For the screens: this site does not ask for a receipt on an issue with no such sign.
-export const receiptWaived = (l, rules) => rules.doneProof === 'agent-work' && !traced(l);
+// Any sign that AI work was planned or done here. A budget counts: setting one says an agent is meant to work on the issue,
+// so an agent that then deletes its hooks and stays silent is still asked for a receipt.
+const touched = (l) => isBudgetSet(l) || l.spentUsd > 0 || heldUsd(l) > 0 || Boolean(l.verified) || (l.stopCount || 0) > 0 || proofOf(l).basis !== null
+  || [l.reservations, l.increaseRequests, l.confirmations].some((rows) => (rows || []).length > 0) || Object.keys(l.sessions || {}).length > 0;
+// This site does not ask for a receipt on an issue with no such sign.
+export const receiptWaived = (l, rules) => rules.doneProof === 'agent-touched' && !touched(l);
 
 // --- Strict verification --------------------------------------------------------
 // The provider's log arrives late: minutes for a gateway, hours for a provider's own cost API. So a receipt has to cover the
@@ -60,7 +62,7 @@ export function coverageGap(l, provider, now = Date.now()) {
 }
 
 // ctx.project = projectCapInfo for this ledger, or null when there is no cap.
-// ctx.doneProof = 'every-issue' (default) or 'agent-work': whether an issue with no sign of an agent needs a receipt too.
+// ctx.doneProof = 'agent-touched' or 'every-issue': whether an issue with no sign of AI work needs a receipt too. Left out, it does.
 // ctx.provider = coverageOf(...) on a site with strict verification, else absent.
 export function doneDecision(l, ctx = {}) {
   const seen = {
@@ -101,18 +103,19 @@ export function doneDecision(l, ctx = {}) {
 }
 
 // The Done settings as this running instance last read them, per deps. The store that holds them is the one most
-// likely to have failed, so unreadable settings fall back to that, and to the strict ones if they were never read here.
+// likely to have failed, so unreadable settings fall back to that, and to the strictest ones if they were never read here.
 // spendProof has no safe guess: 'unknown' makes the check itself count as failed.
 const lastRules = new WeakMap();
+const STRICTEST = { ...normalizeSettings(null), doneProof: 'every-issue', spendProof: 'unknown' };
 export async function doneRulesOf(deps) {
   try {
     if (typeof deps.getSettings === 'function') {
-      const { doneOnError, doneProof, spendProof } = { ...normalizeSettings(null), ...(await deps.getSettings()) };
-      const rules = { doneOnError, doneProof, spendProof };
+      const { doneOnError, doneProof, spendProof, selfConfirm } = { ...normalizeSettings(null), ...(await deps.getSettings()) };
+      const rules = { doneOnError, doneProof, spendProof, selfConfirm };
       lastRules.set(deps, rules);
       return rules;
     }
-  } catch { return lastRules.get(deps) || { ...normalizeSettings(null), spendProof: 'unknown' }; }
+  } catch { return lastRules.get(deps) || STRICTEST; }
   return normalizeSettings(null);
 }
 // ctx.provider for these rules: undefined unless the site verifies strictly.

@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { forge, fakeSite } from '../scripts/lib/fake-forge.mjs';
-import { buildReceipts, newKey, send, signReceipt, SOURCES } from '../connectors/provider-receipt.mjs';
+import { buildReceipts, litellmTags, newKey, send, signReceipt, SOURCES } from '../connectors/provider-receipt.mjs';
 import { applyVerified, clearSampleLedger, confirmSpend, emptyLedger, gapUsd, offLog, seedSampleLedger, DEMO_PLAN } from '../src/budget.js';
 import { coverageGap, doneDecision } from '../src/done.js';
 import { coverageOf, isPublicKey, readReceipt } from '../src/provider.js';
@@ -89,8 +89,8 @@ test('coverage gap: none, too old, or behind the agent\'s last act', () => {
 test('cost above the provider\'s log: a person can accept it only where the site verifies strictly, and it stays accepted', () => {
   const l = Object.assign(emptyLedger('BURN-1', 5), { spentUsd: 1, proofBasis: 'metered', sealCheck: 'valid' });
   assert.equal(offLog(l), 1);
-  assert.equal(confirmSpend(l, { amountUsd: 0 }, ADMIN).ok, false);
-  assert.equal(confirmSpend(l, { amountUsd: 0 }, ADMIN, { strict: true }).ok, true);
+  assert.equal(confirmSpend(l, { amountUsd: 0 }, ADMIN, { isAdmin: true }).ok, false);
+  assert.equal(confirmSpend(l, { amountUsd: 0 }, ADMIN, { isAdmin: true, strict: true }).ok, true);
   assert.equal(offLog(l), 0);
   l.spentUsd = 2;
   assert.equal(offLog(l), 1, 'later cost is asked about again');
@@ -101,8 +101,8 @@ test('a record signed before provider receipts existed is still valid, and canno
   await sealedStore(db).save(Object.assign(emptyLedger('BURN-1', 5), { spentUsd: 1, proofBasis: 'metered' }));
   const { verified, offLogUsd, ...old } = db.get('BURN-1');
   assert.deepEqual([verified, offLogUsd], [null, 0]);
-  const signed = fs.readFileSync(new URL('../src/receipt.js', import.meta.url), 'utf8').match(/const signedText = [\s\S]*?\n\]\);/)[0];
-  const text = new Function('none', 'bit', 'l', 'r', `${signed.replace('const signedText =', 'const f =')} return f(l, r);`);
+  const signed = fs.readFileSync(new URL('../src/receipt.js', import.meta.url), 'utf8').match(/const listedText = [\s\S]*?\n\]\);/)[0];
+  const text = new Function('none', 'bit', 'l', 'r', `${signed.replace('const listedText =', 'const f =')} return f(l, r);`);
   const r = { ...old.receipt, v: 1 };
   r.sig = crypto.createHmac('sha256', TEST_KEY).update(text((v) => v ?? null, (v) => (v ? 1 : 0), old, r)).digest('hex');
   assert.equal(checkReceipt({ ...old, receipt: r }, 'BURN-1', TEST_KEY), 'valid');
@@ -131,7 +131,8 @@ test('strict site: the message names what is missing, step by step, until Done o
   forge.user = EDITOR;
   assert.equal((await call('confirmForIssue', { issueKey: 'BURN-1', amountUsd: 4.5 }, 'acct-nobody')).ok, false);
   await call('setBudget', { budgetUsd: 10 });
-  assert.equal((await call('confirmForIssue', { issueKey: 'BURN-1', amountUsd: 4.5 }, EDITOR)).ok, true);
+  assert.equal((await call('confirmForIssue', { issueKey: 'BURN-1', amountUsd: 4.5 }, EDITOR)).ok, false, 'an editor may not');
+  assert.equal((await call('confirmForIssue', { issueKey: 'BURN-1', amountUsd: 4.5 })).ok, true);
   assert.equal((await done()).result, true);
 });
 
@@ -262,8 +263,30 @@ test('the demo\'s sample figures are only ever sample money', () => {
   const l = emptyLedger('BURN-1');
   seedSampleLedger(l, DEMO_PLAN, ADMIN);
   assert.equal(gapUsd(l), 4.49);
-  confirmSpend(l, { amountUsd: 4.49 }, ADMIN);
+  confirmSpend(l, { amountUsd: 4.49 }, ADMIN, { isAdmin: true });
   assert.deepEqual([l.spentUsd, l.sampleSpendUsd, gapUsd(l)], [4.5, 4.5, 0]);
   clearSampleLedger(l, ADMIN);
   assert.deepEqual([l.spentUsd, l.verified, l.confirmations.length], [0, null, 0]);
+});
+
+test('connector: one shared key is split by the issue each request names, only inside the projects listed; keys per issue still win', () => {
+  const map = { team: { tag: 'issue_key', projects: ['BURN'] }, 'key-7': 'BURN-7' };
+  const row = (key, usd, tags) => ({ key, usd, requests: 1, tags });
+  const [r] = buildReceipts({ source: 'litellm', through: now(), map, rows: [
+    row('team', 1, { issue_key: 'BURN-1' }), row('team', 2, { issue_key: 'BURN-1' }), row('team', 4, { issue_key: 'BURN-2' }),
+    row('team', 8, { issue_key: 'PAY-1' }), row('team', 16, {}), row('team', 32), row('team', 64, { issue_key: 'BURN' }), row('team', 128, { issue_key: 7 }),
+    row('key-7', 256, { issue_key: 'BURN-1' }), row('BURN-3', 512, { issue_key: 'BURN-1' }), row('stranger', 1024, { issue_key: 'BURN-1' }),
+  ] });
+  assert.deepEqual(r.issues.map((i) => [i.issueKey, i.usd]), [['BURN-1', 3], ['BURN-2', 4], ['BURN-3', 512], ['BURN-7', 256]]);
+  assert.equal(r.unmappedUsd, 8 + 16 + 32 + 64 + 128 + 1024, 'what no rule places is reported, not dropped');
+  for (const bad of [{}, { projects: [] }, { projects: 'BURN' }, { projects: ['burn'] }, { tag: '', projects: ['BURN'] }]) assert.throws(() => buildReceipts({ source: 's', through: now(), rows: [], map: { team: bad } }), /needs the project keys/);
+});
+
+test('connector: where LiteLLM keeps a request\'s labels', async () => {
+  assert.deepEqual(litellmTags({ metadata: { spend_logs_metadata: { issue_key: 'BURN-1' } }, request_tags: ['issue_key:BURN-2', 'a:b:c', 'plain'] }), { issue_key: 'BURN-1', a: 'b:c' });
+  assert.deepEqual(litellmTags({ request_tags: '["issue_key: BURN-2"]' }), { issue_key: 'BURN-2' });
+  assert.deepEqual([litellmTags({}), litellmTags({ metadata: null, request_tags: 'x' })], [{}, {}]);
+  const out = await SOURCES.litellm({ env: { LITELLM_URL: 'https://l.example', LITELLM_KEY: 'k' }, since: Date.now() - 1000, now: Date.now(),
+    fetchImpl: async (u) => Response.json({ data: /page=1&/.test(u) ? [{ spend: 0.5, metadata: { user_api_key_alias: 'team', spend_logs_metadata: { issue_key: 'BURN-1' } } }] : [] }) });
+  assert.deepEqual(out.rows, [{ key: 'team', usd: 0.5, requests: 1, tags: { issue_key: 'BURN-1' } }]);
 });

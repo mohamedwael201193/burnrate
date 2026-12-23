@@ -17,33 +17,50 @@
 // see burnrate-hook.mjs). Where they differ, before the ticket is redeemed, or with no such header, the ledger holds the cost instead of counting it (HTTP 403), and the gate counts it as booked.
 //
 // What can still pass it: a prompt cache entry that Anthropic drops early (the re-read costs more than was held), web search
-// results, prices this file does not know, another machine spending on the same issue at the same moment, and an agent that is
+// results, another machine spending on the same issue at the same moment, and an agent that is
 // started without it. Requests and keys go only to the API address you already use; nothing of them is stored or logged.
 //
 // Environment, all written by burnrate-setup.mjs: BURNRATE_MCP_URL, BURNRATE_SECRET, BURNRATE_ISSUE, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT.
 //   BURNRATE_GATE_WAIT    seconds to wait for a person before giving up, default 300
 //   BURNRATE_GATE_LOG     optional file: one line of numbers per request (no text, no keys)
 //   BURNRATE_MAX_ANSWER   longest single answer in tokens, default 32000
-//   BURNRATE_PRICES       optional JSON, {"model-id":{"in":4,"out":20,"read":0.2}} in USD per million tokens
+//   BURNRATE_PRICES       your own prices: JSON, or the path of a JSON file, {"model-id":{"in":4,"out":20,"read":0.2}} in USD
+//                         per million tokens. Yours win over the table below. A key may end in * ("my-proxy/*", or "*" for all)
+//
+// A model that is in neither table: a Claude model of an unknown version is held at the dearest Claude price known here, and
+// its cost is left for Claude Code's own report to book, so no guess is ever written on the issue. Anything else is not sent.
+//
+// Behind a gateway (ANTHROPIC_BASE_URL set to something else than the Anthropic API) each request also carries the issue key in
+// x-litellm-spend-logs-metadata, so one shared gateway key can be split per issue (connectors/provider-receipt.mjs).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing, read 22 December 2026. read = cache read.
+// USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing, read 23 December 2026. read = cache read.
 export const PRICES = {
   'claude-fable-5-2': { in: 8, out: 40, read: 0.2 },
   'claude-fable-5-1': { in: 10, out: 50, read: 0.25 },
   'claude-fable-5': { in: 10, out: 50, read: 1 },
+  'claude-mythos-5-2': { in: 8, out: 40, read: 0.2 },
+  'claude-mythos-5-1': { in: 10, out: 50, read: 0.25 },
+  'claude-mythos-5': { in: 10, out: 50, read: 1 },
   'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
   'claude-opus-5-5': { in: 4, out: 20, read: 0.2 },
   'claude-opus-5': { in: 5, out: 25, read: 0.5 },
   'claude-opus-4-8': { in: 5, out: 25, read: 0.5 },
+  'claude-opus-4-7': { in: 5, out: 25, read: 0.5 },
+  'claude-opus-4-6': { in: 5, out: 25, read: 0.5 },
+  'claude-opus-4-5': { in: 5, out: 25, read: 0.5 },
+  'claude-opus-4-1': { in: 15, out: 75, read: 1.5 },
+  'claude-opus-4': { in: 15, out: 75, read: 1.5 },
   'claude-sonnet-5-6': { in: 2, out: 10, read: 0.1 },
   'claude-sonnet-5-5': { in: 2, out: 10, read: 0.1 },
   'claude-sonnet-5': { in: 2, out: 10, read: 0.2 },
   'claude-sonnet-4-6': { in: 3, out: 15, read: 0.3 },
+  'claude-sonnet-4-5': { in: 3, out: 15, read: 0.3 },
+  'claude-sonnet-4': { in: 3, out: 15, read: 0.3 },
   'claude-haiku-5-5': { in: 0.1, out: 0.5, read: 0.01, over: 100000, times: 5 }, // prompts past 100,000 tokens cost five times as much
   'claude-haiku-4-5': { in: 1, out: 5, read: 0.1 },
 };
@@ -52,9 +69,37 @@ const SEARCH_USD = 0.01;
 export const MIN_ANSWER = 1500; // a shorter answer is money for nothing, so the request is not sent
 const SPARE_USD = 0.0001; // an issue AT its budget counts as spent, so stay just under it
 
+// One model has many spellings: anthropic/claude-opus-5-6, us.anthropic.claude-opus-4-5-20251101-v1:0, claude-opus-4@20250514,
+// claude-opus-5-6[1m], claude-opus-4.5. This is the name in the table.
+export const plainModel = (model) => String(model || '').toLowerCase().replace(/\[.*\]$/, '')
+  .replace(/^(?:[\w.-]+\/)*(?:[a-z]+\.)?(?:anthropic\.)?(?=claude-)/, '')
+  .replace(/-v\d+(?::\d+)?$/, '').replace(/[-@]\d{8}$/, '').replace(/[-@](?:latest|default)$/, '').replace(/(\d)\.(?=\d)/g, '$1-');
+const DEAREST = Object.values(PRICES).reduce((a, p) => ({ in: Math.max(a.in, p.in), out: Math.max(a.out, p.out), read: Math.max(a.read, p.read) }));
+const CLAUDE = /^claude-(?:[a-z]+-\d|\d)/;
+
+// The table a person wrote. A mistake in it stops the gate at the start: a price nobody can read must not become a guess.
+export function readPrices(text) {
+  if (!String(text || '').trim()) return {};
+  const where = /^\s*[{[]/.test(text) ? 'BURNRATE_PRICES' : text.trim();
+  let table;
+  try { table = JSON.parse(where === 'BURNRATE_PRICES' ? text : fs.readFileSync(where, 'utf8')); } catch (e) { throw new Error(`${where} could not be read as JSON (${e.code || 'not valid'})`); }
+  if (!table || typeof table !== 'object' || Array.isArray(table)) throw new Error(`${where} must be an object of model prices`);
+  return Object.fromEntries(Object.entries(table).map(([id, p]) => {
+    const { in: i, out, read = i } = p || {}; // no cache price given: a cached token costs what a fresh one does
+    if (![i, out, read].every((n) => Number.isFinite(n) && n >= 0)) throw new Error(`${where}: ${id} needs "in" and "out" in USD per million tokens`);
+    return [id.toLowerCase(), { in: i, out, read }];
+  }));
+}
+
+// Yours first (exact, then the longest match ending in *), then the table, then the ceiling for a Claude model it does not list.
 export function priceOf(model, extra = {}) {
-  const id = String(model || '').replace(/\[.*\]$/, '');
-  return extra[id] || PRICES[id] || PRICES[id.replace(/-\d{8}$/, '')] || null;
+  const raw = String(model || '').toLowerCase().replace(/\[.*\]$/, '');
+  const id = plainModel(model);
+  for (const k of [raw, id]) if (Object.hasOwn(extra, k)) return extra[k];
+  const wild = Object.keys(extra).filter((k) => k.endsWith('*') && [raw, id].some((x) => x && x.startsWith(k.slice(0, -1)))).sort((a, b) => b.length - a.length)[0];
+  if (wild) return extra[wild];
+  if (Object.hasOwn(PRICES, id)) return PRICES[id];
+  return CLAUDE.test(id) ? { ...DEAREST, guess: true } : null;
 }
 // Fast mode costs twice as much, and keeping a request inside the US a tenth more.
 const rate = (p, promptTokens, { speed, inference_geo: geo }) => (p.over && promptTokens > p.over ? p.times : 1) * (speed === 'fast' ? 2 : 1) * (geo === 'us' ? 1.1 : 1) / M;
@@ -115,14 +160,17 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
   const upstream = String(env.BURNRATE_UPSTREAM || 'https://api.anthropic.com').replace(/\/+$/, '');
   const mcp = String(env.BURNRATE_MCP_URL || '').replace(/\/+$/, '');
   const ingest = env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT;
-  const extra = JSON.parse(env.BURNRATE_PRICES || '{}');
+  const extra = readPrices(env.BURNRATE_PRICES);
+  const direct = new URL(upstream).hostname === 'api.anthropic.com';
   const maxAnswer = Number(env.BURNRATE_MAX_ANSWER) || 32000;
+  const reportMs = 15000;
   const waitMs = 1000 * (env.BURNRATE_GATE_WAIT === undefined ? 300 : Number(env.BURNRATE_GATE_WAIT) || 0);
   const secret = { 'Content-Type': 'application/json', Accept: 'application/json', 'x-burnrate-secret': env.BURNRATE_SECRET };
   const log = (o) => { try { if (env.BURNRATE_GATE_LOG) fs.appendFileSync(env.BURNRATE_GATE_LOG, `${JSON.stringify({ at: new Date(clock()).toISOString(), ...o })}\n`); } catch { /* a log never decides anything */ } };
   const prefixes = new Prefixes(clock);
   const open = new Set(); // { usd }: requests in flight, and costs the issue has not confirmed yet
   const total = { requests: 0, usd: 0, stops: 0, last: null, news: null };
+  let booked = 0; // what this gate has put on the issue, to tell it from what Claude Code reported by itself
   let freed = []; // requests waiting for another one to finish
   const free = (h) => { open.delete(h); const w = freed; freed = []; w.forEach((f) => f()); };
 
@@ -147,7 +195,11 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
     // Cost held for want of a ticket, or billed by the provider and never reported, may have been spent: not again.
     const own = b.budgetSet ? b.budgetUsd - b.spentUsd - (Number(b.heldUsd) || 0) - (Number(b.gapUsd) || 0) : 0;
     const cap = Number.isFinite(b.projectCapUsd) ? b.projectCapUsd - b.projectSpentUsd - (Number(b.projectHeldUsd) || 0) : Infinity;
-    return { usd: Math.min(own, cap), pending: b.pendingIncreases || 0, budgetUsd: b.budgetUsd };
+    // A request held at a guessed price is let go once cost that is not this gate's has reached the issue since it was sent, and
+    // Claude Code has had time to send its report (every 5 seconds). No such report: it stays held.
+    const others = b.spentUsd + (Number(b.heldUsd) || 0) - booked;
+    for (const h of [...open]) if (h.guessedAt && clock() - h.guessedAt >= reportMs && others > h.others + 1e-9) free(h);
+    return { usd: Math.min(own, cap), others, pending: b.pendingIncreases || 0, budgetUsd: b.budgetUsd };
   };
   const held = () => [...open].reduce((s, h) => s + h.usd, 0);
 
@@ -160,13 +212,14 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
       a('cache_read_tokens', n(usage.cache_read_input_tokens)), a('cache_creation_tokens', n(usage.cache_creation_input_tokens)), ...(id ? [a('request_id', id)] : [])];
     const payload = { resourceLogs: [{ resource: { attributes: [a('burnrate.issue', issue)] }, scopeLogs: [{ logRecords: [{ body: { stringValue: 'claude_code.api_request' }, attributes }] }] }] };
     for (let i = 0; i < 4; i += 1) {
-      try { await post(ingest, payload); free(h); return true; } catch (e) {
+      try { await post(ingest, payload); booked += usd; free(h); return true; } catch (e) {
         // 403 with the ledger's results: the cost is recorded there, as held. left() subtracts it, so holding it here
         // too would count it twice, and sending it again changes nothing. A 403 without them is somebody else's.
-        if (e.held) { log({ kind: 'held', usd }); free(h); return true; }
+        if (e.held) { log({ kind: 'held', usd }); booked += usd; free(h); return true; }
         await sleep(500 * 2 ** i);
       }
     }
+    h.done = true;
     log({ kind: 'not-booked', usd }); // stays held here, so it still counts against this session
     return false;
   };
@@ -187,13 +240,14 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
   // Resolves to { send: true, maxTokens, hold } or { send: false, message }.
   async function admit(body, headers, url, gone) {
     const p = priceOf(body.model, extra);
-    if (!p) return { send: false, message: `Burnrate does not know the price of ${body.model}, so the request was not sent. Set BURNRATE_PRICES.` };
+    if (!p) return { send: false, message: `Burnrate does not know the price of ${body.model}, so the request was not sent. Put its price in BURNRATE_PRICES.` };
     const marks = prefixes.marks(body);
     const tokens = await countPrompt(body, headers, url);
     const cached = prefixes.cached(marks);
     const promptUsd = promptCeiling({ tokens, cached, body, p });
     const outUsd = p.out * rate(p, tokens, body);
     const until = clock() + waitMs;
+    const giveUp = Math.max(until, clock() + 2 * reportMs);
     let asked = null;
     for (;;) {
       if (gone()) return { send: false, message: 'gone' };
@@ -201,7 +255,7 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
       const verdict = await inTurn(async () => {
         b = await left();
         const d = authorise({ leftUsd: b.usd - held(), promptUsd, askedTokens: body.max_tokens, outUsd, maxAnswer });
-        if (d.send) { d.hold = { usd: d.holdUsd }; open.add(d.hold); }
+        if (d.send) { d.hold = { usd: d.holdUsd, others: b.others }; open.add(d.hold); }
         return d;
       });
       if (verdict.send) {
@@ -210,6 +264,7 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
         return { ...verdict, p, marks, tokens, cached, waited: asked !== null };
       }
       if (open.size && authorise({ leftUsd: b.usd, promptUsd, askedTokens: body.max_tokens, outUsd, maxAnswer }).send) { // only another request is in the way
+        if (clock() >= giveUp && [...open].every((h) => h.done)) return { send: false, message: `Burnrate: the cost of earlier requests has not reached ${issue} (${cents(held())} still held on this machine), so this one was not sent. Check that cost reporting is on: source .claude/burnrate.env` };
         await Promise.race([new Promise((r) => { freed.push(r); }), sleep(pollMs)]);
         continue;
       }
@@ -257,6 +312,11 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
       body.max_tokens = ok.maxTokens;
       if (body.thinking?.budget_tokens >= ok.maxTokens) body.thinking.budget_tokens = Math.max(1024, ok.maxTokens - 400);
       raw = Buffer.from(JSON.stringify(body));
+      if (!direct) { // the gate's word, not the agent's: whatever the client put there for the issue is replaced
+        let given = null;
+        try { given = JSON.parse(headers['x-litellm-spend-logs-metadata']); } catch { /* none, or not JSON */ }
+        headers['x-litellm-spend-logs-metadata'] = JSON.stringify({ ...(given && typeof given === 'object' && !Array.isArray(given) ? given : {}), issue_key: issue });
+      }
     }
     let up;
     try {
@@ -291,6 +351,13 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
     if (!up.ok || !usage) { free(ok.hold); res.end(); return; }
     if (left1) usage = { ...usage, output_tokens: Math.max(Number(usage.output_tokens) || 0, Math.ceil(written / 2)) };
     const usd = costOf(usage, ok.p);
+    if (ok.p.guess) { // hold it at the ceiling and book nothing: left() lets it go when the real cost is on the issue
+      Object.assign(ok.hold, { usd, guessedAt: clock(), done: true });
+      log({ kind: 'unknown-price', model: body.model, heldUsd: usd });
+      freed.splice(0).forEach((f) => f()); // it may hold less now
+      res.end();
+      return;
+    }
     total.requests += 1;
     total.usd += usd;
     prefixes.learn(ok.marks, usage, JSON.stringify([body.system, body.tools, body.messages]).includes('"ttl":"1h"'));

@@ -283,7 +283,7 @@ export const heldUsd = (l) => round((l?.held || []).reduce((s, h) => s + (Number
 
 // --- What the provider says -----------------------------------------------------
 // Agents report their own cost, so a figure can be too low. l.verified is the total the organisation's gateway or usage log
-// signed for this issue (src/provider.js); no agent, and nobody holding the install secret, can write it.
+// signed for this issue (src/provider.js); no agent, and nobody holding an agent secret, can write it.
 // Rounding and price-list differences are not a lie: a cent, or 5% of the provider's figure, whichever is more.
 export const GAP_TOLERANCE_USD = 0.01;
 export const GAP_TOLERANCE_PCT = 0.05;
@@ -632,13 +632,24 @@ export const offLog = (l) => {
 
 export const MAX_CONFIRMATIONS = 50;
 export const MAX_CONFIRM_NOTE = 300;
+// An agent signs in as its user, so the account it reserved or asked under is the one that must not vouch for its cost.
+export const agentRanAs = (l, who) => !isGenericIdentity(who) && [...(l?.reservations || []), ...(l?.increaseRequests || [])].some((r) => r?.who === who);
+// Why this account may not confirm spend here, or null. opts: { isAdmin: Jira's own answer, selfConfirm: the site setting }.
+// Anything left out counts as no.
+export function confirmRefusal(l, who, { isAdmin = false, selfConfirm = 'refuse' } = {}) {
+  if (isGenericIdentity(who)) return 'Confirming spend needs a verified Jira account; a generic or missing identity cannot do it.';
+  if (isAdmin !== true) return `Confirming spend on ${l.issueKey} needs a project admin. Edit permission is not enough, because the account an agent works under usually has it.`;
+  if (selfConfirm !== 'allow' && agentRanAs(l, who)) return `An agent worked on ${l.issueKey} under your account, so another project admin must confirm what it cost. If this site has only one admin, a Jira site admin can turn on single-user mode in Burnrate Setup, under Rules for this site.`;
+  return null;
+}
 // Human-only (the panel resolver; no agent tool reaches it). amountUsd is what the person says the unreported work cost
 // in total, 0 included: it is added to spend, held rows are cleared and every unreported reservation is marked settled.
-// An agent signs in as its user, so the confirmer may be the account the agent reserved as. That is recorded
-// (sameAccount) and shown, not blocked: on a one-person site there may be nobody else to ask.
+// This is also what signs an altered record again, so it takes a project admin whose own agent did not do the work. In
+// single-user mode it may be the same account; sameAccount then stays on the record and on screen.
 export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   const no = (reason) => ({ ok: false, reason, ...summary(l, opts) });
-  if (isGenericIdentity(who)) return no('Confirming spend needs a verified Jira account; a generic or missing identity cannot do it.');
+  const refused = confirmRefusal(l, who, opts || {});
+  if (refused) return no(refused);
   expireReservations(l);
   const amount = toAmount(amountUsd);
   if (!Number.isFinite(amount) || amount < 0 || amount > MAX_BUDGET_USD) return no(`Type what the unreported work cost, from 0 to ${MAX_BUDGET_USD} dollars.`);
@@ -650,7 +661,7 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   const gap = gapUsd(l);
   if (!rows.length && !(waitingUsd(l) > 0) && proof.proven && !(opts?.strict && offLog(l) > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
   const at = now();
-  const sameAccount = rows.some((r) => r.who === who);
+  const sameAccount = agentRanAs(l, who);
   for (const r of rows) {
     r.confirmedBy = who;
     r.confirmedAt = at;
@@ -906,6 +917,7 @@ export const REFUSALS = {
   INVALID_ISSUE_KEY: 'fix_issue_key',
   INVALID_AMOUNT: 'fix_amount',
   NO_ACCESS: 'check_issue_access',
+  PROJECT_NOT_ALLOWED: 'use_atlassian_mcp',
   BUDGET_NOT_SET: 'request_increase',
   INSUFFICIENT_REMAINING: 'request_increase',
   OVER_BUDGET: 'request_increase',

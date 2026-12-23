@@ -4,7 +4,7 @@
 //
 //   export BURNRATE_MCP_URL="<fallback MCP webtrigger URL from the Setup tab>"
 //   export BURNRATE_INGEST_URL="<OTel ingest webtrigger URL from the Setup tab>"
-//   export BURNRATE_SECRET="<shared secret>"
+//   export BURNRATE_SECRET="<agent secret of the project, from the Setup tab>"
 //   node scripts/seed-sample.mjs            # seed BURN-1, BURN-2, BURN-3
 //   node scripts/seed-sample.mjs --dry-run  # print the plan, touch nothing
 //   node scripts/seed-sample.mjs --issues PROJ-1,PROJ-2,PROJ-3
@@ -165,7 +165,7 @@ export async function seedSample({ env = {}, issues, fetchImpl = fetch, log = co
     throw new Error(`missing ${missing.join(', ')}. Set them from the Burnrate Setup tab in Jira, e.g.:\n`
       + '  export BURNRATE_MCP_URL="<fallback MCP webtrigger URL>"\n'
       + '  export BURNRATE_INGEST_URL="<OTel ingest webtrigger URL>"\n'
-      + '  export BURNRATE_SECRET="<shared secret>"\n'
+      + '  export BURNRATE_SECRET="<agent secret of the project, from the Setup tab>"\n'
       + '  node scripts/seed-sample.mjs');
   }
   for (const [name, url] of [['BURNRATE_MCP_URL', mcpUrl], ['BURNRATE_INGEST_URL', ingestUrl]]) {

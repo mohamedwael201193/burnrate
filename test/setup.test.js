@@ -11,7 +11,7 @@ const hookSource = fs.readFileSync(new URL('../hooks/burnrate-hook.mjs', import.
 const gateSource = fs.readFileSync(new URL('../hooks/burnrate-gate.mjs', import.meta.url), 'utf8');
 const URLS = { mcp: 'https://example.invalid/mcp', ingest: 'https://example.invalid/ingest', rovo: 'https://example.invalid/forge/app' };
 const ARGS = { check: false, issue: 'BURN-3', ...URLS };
-const SECRET = 'brn-test-secret';
+const SECRET = 'br1.BURN.setup--------------------------------------';
 const budget = (spentUsd) => ({ issueKey: 'BURN-3', budgetUsd: 2, spentUsd, reservedUsd: 0, remainingUsd: 2 - spentUsd, verdict: spentUsd >= 2 ? 'over' : 'within' });
 
 // Serves the hook download and the budget; counts anything sent to the stop address.
@@ -80,9 +80,13 @@ test('setup: refuses what it cannot use and changes nothing', async () => {
   assert.throws(() => parseArgs(['--issue', 'PROJ', '--mcp', URLS.mcp, '--ingest', URLS.ingest]), /issue key/);
   assert.throws(() => parseArgs(['--issue', 'BURN-3', '--mcp', 'http://example.com', '--ingest', URLS.ingest]), /https/);
   const a = rig();
-  await assert.rejects(setup(ARGS, { ...a.opts, ask: async () => '<install secret from Setup>' }), /not an install secret/);
+  for (const bad of ['<agent secret from Setup>', 'br_from-an-older-version']) await assert.rejects(setup(ARGS, { ...a.opts, ask: async () => bad }), /not an agent secret/);
+  await assert.rejects(setup(ARGS, { ...a.opts, ask: async () => SECRET.replace('BURN', 'PAY') }), /That secret is for PAY, and BURN-3 is in BURN/);
   await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: async () => new Response('nope', { status: 404 }) }), /Could not download the hook/);
   await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: async (u) => (u === HOOK_URL ? new Response(hookSource) : new Response('nope', { status: 404 })) }), /Could not download the gate/);
+  // A changed file is not installed, whichever of the two it is and however small the change.
+  const tampered = (which) => async (u) => new Response(u === which ? `${u === HOOK_URL ? hookSource : gateSource} ` : u === HOOK_URL ? hookSource : gateSource);
+  for (const [url, what] of [[HOOK_URL, 'hook'], [GATE_URL, 'gate']]) await assert.rejects(setup(ARGS, { ...a.opts, fetchImpl: tampered(url) }), new RegExp(`The ${what} at .*its SHA-256 differs\\), so it was not installed`));
   assert.deepEqual(fs.readdirSync(a.dir), ['.git']);
   fs.mkdirSync(path.join(a.dir, '.claude'));
   fs.writeFileSync(path.join(a.dir, '.claude/settings.local.json'), '{ broken');
@@ -150,6 +154,18 @@ test('setup: three hooks, once each however often it runs, beside hooks already 
   for (const name of ['mcp__burnrate__reserve-budget', 'mcp__atlassian__reserve-budget_production', 'mcp__burnrate-backup__reserve_budget']) assert.ok(reserve.test(name), name);
   for (const name of ['Bash', 'mcp__burnrate__get-budget', 'x_mcp__burnrate__reserve-budget']) assert.ok(!reserve.test(name), name);
   assert.throws(() => parseArgs(['--issue', 'BURN-3', '--mcp', URLS.mcp, '--ingest', URLS.ingest, '--actor', '<your Atlassian account ID>']), /--actor/);
+});
+
+test('setup: a local file that is not the pinned one is kept and named; prices a person added survive a second run', async () => {
+  const { dir, seen, opts, vars } = rig();
+  await setup(ARGS, opts);
+  fs.appendFileSync(path.join(dir, 'hooks/burnrate-gate.mjs'), '\n// changed here\n');
+  fs.appendFileSync(path.join(dir, '.claude/burnrate.env'), "export BURNRATE_PRICES='{\"my-proxy/*\":{\"in\":1,\"out\":2}}'\n");
+  seen.lines.length = 0;
+  await setup(ARGS, opts);
+  assert.ok(seen.lines.includes('kept   hooks/burnrate-hook.mjs'));
+  assert.ok(seen.lines.some((l) => /^KEPT {3}hooks\/burnrate-gate\.mjs, but it is not the file this setup installs/.test(l)));
+  assert.equal(vars().BURNRATE_PRICES, '{"my-proxy/*":{"in":1,"out":2}}');
 });
 
 test('setup: a hook file from an earlier version is left as it is, and the person is told what to do', async () => {

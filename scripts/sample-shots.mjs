@@ -40,7 +40,7 @@ const webp = (png, out, q = 86) => {
 let browser;
 try {
   for (let i = 0; i < 80; i += 1) { try { if ((await fetch(`${BASE}/`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 150)); }
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox', '--allow-file-access-from-files'] });
   const open = async (route, { width, height, dpr = 2, scheme = 'light', mobile = false, bare = false }) => {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, isMobile: mobile, colorScheme: scheme });
     const page = await ctx.newPage();
@@ -56,7 +56,7 @@ try {
   await p.getByRole('button', { name: 'Seed sample data' }).click();
   await p.getByText('+$1.00', { exact: true }).first().waitFor();
   // The stop record, posted the way hooks/burnrate-hook.mjs posts it; the ledger stamps the money.
-  await fetch(`${BASE}/mcp/burnrate/stop`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-burnrate-secret': 'local-harness-secret' }, body: JSON.stringify({ issueKey: 'BURN-1', tool: 'Bash' }) }).then(async (r) => console.log('stop record', r.status, (await r.text()).slice(0, 120)));
+  await fetch(`${BASE}/mcp/burnrate/stop`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-burnrate-secret': 'br1.BURN.local-harness------------------------------' }, body: JSON.stringify({ issueKey: 'BURN-1', tool: 'Bash' }) }).then(async (r) => console.log('stop record', r.status, (await r.text()).slice(0, 120)));
   await fetch(`${BASE}/validate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ issue: { key: 'BURN-1' } }) }).then(async (r) => console.log('done gate', (await r.text()).slice(0, 160)));
   await p.context().close();
 

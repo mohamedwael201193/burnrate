@@ -244,7 +244,8 @@ export default function Panel() {
   );
 }
 
-// A person says what work with no usable report cost. No agent tool can do this.
+// A project admin whose own agent did not do the work says what it cost. No agent tool can do this. confirmBlock is the
+// backend's reason why this viewer may not; the backend refuses them too.
 function ConfirmSpend({ x, onDone }) {
   const { reservations, heldUsd } = x.unreported || { reservations: [], heldUsd: 0 };
   const why = waitsFor(x);
@@ -277,6 +278,14 @@ function ConfirmSpend({ x, onDone }) {
     setBusy(false);
   };
 
+  if (x.confirmBlock) {
+    return (
+      <section className="card">
+        <h3>Another person confirms this</h3>
+        <p className="muted">{x.confirmBlock}</p>
+      </section>
+    );
+  }
   return (
     <section className="card">
       <h3>Confirm spend</h3>
@@ -302,7 +311,7 @@ function Confirmed({ c }) {
   return (
     <p className="say" role="status">
       Confirmed by {c.byYou ? 'you' : 'another person'} on {when(c.at)}: {usd(c.amountUsd)}.
-      {c.sameAccount ? ' That is the account the agent reserved as.' : ''}
+      {c.sameAccount ? ' That is the account the agent reserved as (single-user mode).' : ''}
     </p>
   );
 }

@@ -10,12 +10,12 @@ It is for software teams that run coding agents on Jira tickets (category **Apps
   <a href="https://burnrate-james32135s-projects.vercel.app/demo/"><img src="https://img.shields.io/badge/PLAY-demo_mirror-14161B?style=for-the-badge&labelColor=14161B&color=FFCB1F" alt="Play the demo mirror"></a>
   <img src="https://img.shields.io/badge/FORGE-Jira-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="Forge app for Jira">
   <img src="https://img.shields.io/badge/MCP-rovo%3Amcp-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="rovo:mcp">
-  <img src="https://img.shields.io/badge/TESTS-429%2F429-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="429 of 429 tests">
+  <img src="https://img.shields.io/badge/TESTS-464%2F464-14161B?style=for-the-badge&labelColor=14161B&color=45DB91" alt="464 of 464 tests">
   <img src="https://img.shields.io/badge/LICENSE-MIT-14161B?style=for-the-badge&labelColor=14161B&color=5E5F68" alt="MIT license">
 </p>
 
 > [!IMPORTANT]
-> **The agent says $0.01. The provider billed $4.50. Jira refuses Done.** Live on 23 December 2026: `Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-5. $4.49 was billed and never reported, so Done is BLOCKED.` [Every call](docs/evidence/PROVIDER-LIVE.md). The install link gives you v3.1.0, built from this repository.
+> **The agent says $0.01. The provider billed $4.50. Jira refuses Done.** Live on 23 December 2026: `Burnrate: reported $0.01 vs verified provider usage $4.50 on BRLIVE-5. $4.49 was billed and never reported, so Done is BLOCKED.` [Every call](docs/evidence/PROVIDER-LIVE.md). The install link gives you v4.0.0, built from this repository.
 
 <p align="center"><a href="https://burnrate-james32135s-projects.vercel.app/#held"><img src="docs/readme/held.png" alt="Column chart of one recorded run. Spend climbs to $0.3569 over 21 requests under a $0.40 limit. The next request is held. After an approval it goes on by itself, and the run ends at $0.5389 of $0.80 with 21 of 21 tests passing." width="100%"></a><br><sub>One recorded run through the optional gate. Real Claude Code, local stand-in for Jira, scripted approval.</sub></p>
 
@@ -41,26 +41,32 @@ The hook on the developer's machine is a convenience. The decision is made in Fo
 - the provider billed more than was reported here, beyond a cent or 5%;
 - the issue is over its budget, or its project is over its cap;
 - an agent reserved and reported no cost, or cost came without a valid ticket;
-- nothing was ever reported and no person confirmed it;
+- a budget was set or an agent asked for one, and nothing proves what the work cost;
 - the stored record does not match its signature (HMAC-SHA256, key in Forge secret storage);
 - Burnrate cannot check, for example because storage is down.
 
-A site admin can relax the last one, or ask for a receipt only where an agent worked. **Provider receipts.** [`connectors/provider-receipt.mjs`](connectors/provider-receipt.mjs) runs next to your LiteLLM proxy, or reads the Anthropic or OpenAI cost API. It adds up cost per issue, signs the totals with Ed25519 and posts them. Burnrate stores only the public key, so neither an agent, nor a developer with the install secret, nor Burnrate can make a receipt. With **strict verification** on, Done also waits until a receipt covers the agent's last work: a deleted hook then leaves nothing to hide behind. [How to set it up](docs/SETUP.md#provider-receipts).
+A ticket no agent touched closes as before. A site admin can ask for a receipt on **every** issue, which also catches an agent that left no trace.
 
-`npm run attacks` tries 39 ways around this against the app's Forge entry points, with no hook present: under-reported cost, deleted hooks, forged and replayed provider receipts, forged payloads, races between two app instances, passed caps. `npm test` also takes nineteen protections out one at a time and checks that the suite notices.
+**Who may confirm a cost.** A project admin, and not the account the agent worked under. Edit permission is not enough, because the agent usually has it. A site with one admin can turn on single-user mode in Setup, and the record then says so each time.
+
+**One secret per project.** The secret on an agent's machine opens one Jira project. Any request that names an issue elsewhere is refused.
+
+**Provider receipts.** [`connectors/provider-receipt.mjs`](connectors/provider-receipt.mjs) runs next to your LiteLLM proxy, or reads the Anthropic or OpenAI cost API. It adds up cost per issue, signs the totals with Ed25519 and posts them. Burnrate stores only the public key, so neither an agent, nor a developer with the agent secret, nor Burnrate can make a receipt. With **strict verification** on, Done also waits until a receipt covers the agent's last work: a deleted hook then leaves nothing to hide behind. One shared gateway key works too: the gate labels each request with its ticket. [How to set it up](docs/SETUP.md#provider-receipts).
+
+`npm run attacks` tries 51 ways around this against the app's Forge entry points, with no hook present: under-reported cost, deleted hooks, forged and replayed provider receipts, forged payloads, a secret used on another project, an agent's own account confirming $0, races between two app instances, passed caps. `npm test` also takes 26 protections out one at a time and checks that the suite notices.
 
 ## Where it shows up
 
 | In | What |
 |---|---|
-| Jira issue | Budget panel, Done validator, `burnrate` property for JQL: `burnrateStatus`, `burnrateSpendUsd`, `burnrateBudgetUsd`, `burnrateOverCap`, `burnrateUnreported` |
+| Jira issue | Budget panel, a status badge in the right-hand column, Done validator, an optional workflow condition that hides Done with no app call, `burnrate` property for JQL: `burnrateStatus`, `burnrateSpendUsd`, `burnrateBudgetUsd`, `burnrateOverCap`, `burnrateUnreported` |
 | Burnrate+ dashboard | One-click guided demo, every budget, the gate on and off, provider key, site rules |
 | Jira dashboard | Gadget: spend against caps, tickets Done would refuse and why, requests waiting |
 | Jira Automation | Check a ticket's budget and stop the rule, or ask a person for more |
 | Confluence (optional) | Macro: read-only spend and approval record of a project or sprint |
-| Agents | Six `rovo:mcp` tools, a Rovo agent and a skill. None can approve or confirm |
+| Agents | Six `rovo:mcp` tools, a Rovo agent and a skill. Every reply carries `advice`: a reason code, a hint and the tools worth calling next. None can approve or confirm |
 
-Each reader sees only issues Jira lets them see. Four scopes; `manage:jira-configuration` is there so that a Jira admin can put the gate on a workflow, or take it off, with one button.
+Each reader sees only issues Jira lets them see. Five scopes. `manage:jira-configuration` lets a Jira admin put the gate on a workflow, or take it off, with one button; `report:personal-data` is for the weekly account-ID report Atlassian asks of apps.
 
 ## Why the MCP server is necessary
 
@@ -70,10 +76,10 @@ Without the Atlassian MCP server, the agent's first tool call is refused. With i
 
 | Status | What |
 |---|---|
-| **Live, production** | v3.1.0: Jira refused Done over budget and without a receipt, on sample data; the new JQL fields answer; every endpoint refuses strangers ([record](docs/evidence/PROVIDER-LIVE.md)). v2.25.0: [OAuth calls](docs/evidence/PRODUCTION-MCP.md) to `rovo:mcp` by our own script |
-| **Live, development** | v3: under-reported cost, deleted hooks, forged, changed and replayed receipts, strict verification, the guided demo and uninstalling, with a scripted person and scripted amounts. v2.7.0: real Claude Code sessions stopped, approved and finished |
-| **Tested locally** | `npm test`: 429/429. `npm run judge`: 28/28 steps. `npm run attacks`: 39/39 blocked. Jira, Confluence and storage are stand-ins |
-| **Not tried yet** | The connector on a real provider account. A Claude Code session on the production install. A ticket passing through Atlassian's own MCP gateway. The Rovo agent. The gadget, macro and Automation actions inside Jira or Confluence. The weekly privacy job. A person clicking the demo or Approve in live Jira |
+| **Live, production** | v4.0.0 is deployed. On v3.1.0: Jira refused Done over budget and without a receipt, on sample data; the new JQL fields answer; every endpoint refuses strangers ([record](docs/evidence/PROVIDER-LIVE.md)). v2.25.0: [OAuth calls](docs/evidence/PRODUCTION-MCP.md) to `rovo:mcp` by our own script |
+| **Live, development** | v4: one secret per project, who may confirm, the default Done rule, a changed record, the workflow condition's expression and the account-ID report ([record](docs/evidence/V4-LIVE.md)). v3: under-reported cost, deleted hooks, forged, changed and replayed receipts, strict verification, the guided demo and uninstalling, with a scripted person and scripted amounts. v2.7.0: real Claude Code sessions stopped, approved and finished |
+| **Tested locally** | `npm test`: 464/464. `npm run judge`: 31/31 steps. `npm run attacks`: 51/51 blocked. Jira, Confluence and storage are stand-ins |
+| **Not tried yet** | The connector on a real provider account. A Claude Code session on the production install. A ticket passing through Atlassian's own MCP gateway. The Rovo agent. The gadget, badge, macro and Automation actions on screen in Jira or Confluence. The workflow condition on a real workflow. A person clicking the demo or Approve in live Jira |
 
 What ran where, row by row: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
@@ -98,11 +104,12 @@ REFUSED  tool call without a reservation — hook denied Bash on BURN-2: RESERVA
 PASS     same call runs after reserving — reserved $0.50 (res-1), the hook bound its ticket to the session, and Bash is no longer denied
 REFUSED  spend added with the secret alone — TICKET_MISSING: $0.25 is on hold, $0.00 counted as spend
 PASS     Done after a person confirms — a person confirmed $0.00 in the panel resolver, and Done passes
-REFUSED  Done with no hook and no report — Burnrate has no spend receipt for BURN-3: no agent session reported its cost, and no person confirmed it. If no AI agent worked on it, confirm 0. Open the Burnrate panel on BURN-3 and choose Confirm spend.
+REFUSED  BURN secret used on another project — PROJECT_NOT_ALLOWED: This secret is for project BURN, so it cannot be used for CAP-1.
+REFUSED  agent account confirms its own cost — An agent worked on BURN-2 under your account, so another project admin must confirm what it cost. If this site has only one admin, a Jira site admin can turn on single-user mode in Burnrate Setup, under Rules for this site.
 REFUSED  provider receipt signed by somebody else — BAD_SIGNATURE: That receipt is not signed with the key set on this site.
-REFUSED  Done on under-reported cost — Burnrate: reported $0.01 vs verified provider usage $4.50 on BURN-4. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. Open the Burnrate panel on BURN-4 and choose Confirm spend.
+REFUSED  Done on under-reported cost — Burnrate: reported $0.01 vs verified provider usage $4.50 on BURN-4. $4.49 was billed and never reported, so Done is BLOCKED. A person must count it. A project admin opens the Burnrate panel on BURN-4 and chooses Confirm spend.
 PASS     Done after a person counts it — a person counted $4.49 in the panel resolver, $4.50 is on the ledger, and Done passes
-JUDGE PATH PASS — 28/28 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 31/31 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 ```
 
 More ways in, and the judge FAQ: [JUDGES.md](JUDGES.md).
@@ -110,9 +117,10 @@ More ways in, and the judge FAQ: [JUDGES.md](JUDGES.md).
 ## What it cannot prove
 
 - Provider receipts see what passed your gateway or your organisation's keys. Work on a private API key is in no log you have.
-- The receipt is as right as its mapping: one gateway key per ticket. Two tickets on one key cannot be told apart.
+- The receipt is as right as its mapping. With one key per ticket, the gateway says who spent. With one shared key, the total is the gateway's, but the split between tickets is what the agent's machine said.
+- By default, an agent that never contacts Burnrate on a ticket with no budget goes unnoticed, unless a provider receipt names it. Set the receipt rule to every issue to close that.
 - Without a provider key, the reported cost stands: the agent's machine reports it, and a ticket proves who reserved, not the amount.
-- The hook and the gate are local files. Without them no cost arrives, and Done then waits for a person. That person's word is all there is.
+- The hook and the gate are local files. Without them no cost arrives. If the ticket has a budget, Done waits for a project admin, and that person's word is all there is.
 - An agent that reports honestly and then keeps working in silence is noticed only through a provider receipt.
 - The signature shows that a record was changed outside Burnrate. It does not notice an older signed record put back.
 - A Jira admin puts the gate on, and can take it off.

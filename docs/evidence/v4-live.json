@@ -1,0 +1,1067 @@
+{
+ "what": "The development install of Burnrate+ v4 (4.0.0 to 4.3.0) on burnrate.atlassian.net, driven by a script on 2026-12-23. Not the production install.",
+ "real": [
+  "Forge runtime, storage and webtriggers",
+  "Jira: the project, the workflow and its validator, the tickets, every transition and its answer, and the evaluation of the workflow condition's expression",
+  "Atlassian's personal-data reporting API and its answer"
+ ],
+ "scripted": [
+  "The people and what they are allowed to do. Panel, dashboard and agent functions were called through a temporary password-protected webtrigger that exists in no committed version, as the app instead of a signed-in person",
+  "The amounts. No model ran, and no agent signed in over Atlassian MCP"
+ ],
+ "cleanup": "The temporary project was moved to Jira's trash and the development install was removed afterwards.",
+ "log": [
+  {
+   "n": 1,
+   "at": "2026-12-23T09:39:44.877Z",
+   "what": "create temporary project",
+   "status": 201,
+   "body": {
+    "id": 10003,
+    "key": "BRV4"
+   }
+  },
+  {
+   "n": 2,
+   "at": "2026-12-23T09:39:53.781Z",
+   "what": "attach the gate (setGate)",
+   "ok": true,
+   "attached": true,
+   "changed": true
+  },
+  {
+   "n": 3,
+   "at": "2026-12-23T09:39:56.516Z",
+   "what": "site settings on this install",
+   "ok": true,
+   "settings": {
+    "ticketsRequired": false,
+    "doneOnError": "block",
+    "doneProof": "agent-touched",
+    "spendProof": "reported",
+    "selfConfirm": "refuse",
+    "explicit": false
+   }
+  },
+  {
+   "n": 4,
+   "at": "2026-12-23T09:40:01.198Z",
+   "what": "BRV4-1: no agent touched it, moved to Done",
+   "status": 204,
+   "message": null
+  },
+  {
+   "n": 5,
+   "at": "2026-12-23T09:40:03.558Z",
+   "what": "make the agent secret for BRV4",
+   "ok": true,
+   "secret": "[agent secret]",
+   "projectKey": "BRV4",
+   "rotated": false,
+   "note": "Made. It works for issues in BRV4 and nothing else. The setup line below asks for it.",
+   "configured": true,
+   "isAdmin": true,
+   "available": true,
+   "projects": [
+    {
+     "projectKey": "BRV4",
+     "createdAt": "2026-12-23T09:40:02.643Z",
+     "rotatedAt": null
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "at": "2026-12-23T09:40:05.401Z",
+   "what": "no secret: get_budget",
+   "status": 401,
+   "out": {
+    "error": "missing x-burnrate-secret header"
+   }
+  },
+  {
+   "n": 7,
+   "at": "2026-12-23T09:40:08.472Z",
+   "what": "wrong secret, same project",
+   "status": 401,
+   "out": {
+    "error": "bad secret. A site admin makes one per project in Burnrate Setup, step 1"
+   }
+  },
+  {
+   "n": 8,
+   "at": "2026-12-23T09:40:09.381Z",
+   "what": "secret of BRV4 used on another project: get_budget ZZOTHER-1",
+   "status": 200,
+   "out": {
+    "ok": false,
+    "code": "PROJECT_NOT_ALLOWED",
+    "nextAction": "use_atlassian_mcp",
+    "reason": "This secret is for project BRV4, so it cannot be used for ZZOTHER-1.",
+    "advice": {
+     "reasonCode": "PROJECT_NOT_ALLOWED",
+     "fixHint": "Use the Atlassian MCP server, which checks your own Jira permissions, or ask an admin for a secret for that project.",
+     "allowedNextTools": []
+    }
+   }
+  },
+  {
+   "n": 9,
+   "at": "2026-12-23T09:40:11.625Z",
+   "what": "secret of BRV4 used on another project: cost for ZZOTHER-1",
+   "status": 403,
+   "body": {
+    "error": "This secret is for project BRV4, so it cannot be used for ZZOTHER-1.",
+    "ok": false,
+    "code": "PROJECT_NOT_ALLOWED",
+    "nextAction": "use_atlassian_mcp",
+    "reason": "This secret is for project BRV4, so it cannot be used for ZZOTHER-1."
+   }
+  },
+  {
+   "n": 10,
+   "at": "2026-12-23T09:40:12.112Z",
+   "what": "secret of BRV4 used on another project: stop record for ZZOTHER-1",
+   "status": 403,
+   "body": {
+    "error": "This secret is for project BRV4, so it cannot be used for ZZOTHER-1.",
+    "ok": false,
+    "code": "PROJECT_NOT_ALLOWED",
+    "nextAction": "use_atlassian_mcp",
+    "reason": "This secret is for project BRV4, so it cannot be used for ZZOTHER-1."
+   }
+  },
+  {
+   "n": 11,
+   "at": "2026-12-23T09:40:14.889Z",
+   "what": "BRV4-2: a person sets $2.00",
+   "ok": true,
+   "issueKey": "BRV4-2",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0,
+   "remainingUsd": 2,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": null,
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": null,
+    "at": null
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 0,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [],
+   "doneGate": "not-attached",
+   "gateSeenAt": null,
+   "gateLastSeenAt": null,
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:14.089Z"
+  },
+  {
+   "n": 12,
+   "at": "2026-12-23T09:40:16.473Z",
+   "what": "BRV4-2: the agent (under account person-dev) reserves $0.50",
+   "ok": true,
+   "reservationId": "res-1",
+   "reservedNowUsd": 0.5,
+   "issueKey": "BRV4-2",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0.5,
+   "remainingUsd": 1.5,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": {
+    "reservations": [
+     {
+      "id": "res-1",
+      "amountUsd": 0.5,
+      "at": "2026-12-23T09:40:15.841Z",
+      "status": "open"
+     }
+    ],
+    "heldUsd": 0
+   },
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 1,
+    "at": "2026-12-23T09:40:14.091Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 25,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [
+    {
+     "id": "res-1",
+     "remainingUsd": 0.5,
+     "via": "atlassian",
+     "session": null,
+     "ticket": true,
+     "expiresAt": "2026-12-23T11:40:15.841Z"
+    }
+   ],
+   "doneGate": "not-attached",
+   "gateSeenAt": null,
+   "gateLastSeenAt": null,
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:15.841Z",
+   "ticket": "brt.[redacted]",
+   "expiresAt": "2026-12-23T11:40:15.841Z",
+   "ticketsRequired": true,
+   "advice": {
+    "reasonCode": "WITHIN_BUDGET",
+    "fixHint": "Reserve what the next step may cost, then work.",
+    "allowedNextTools": [
+     "reserve-budget",
+     "get-budget",
+     "spend-report"
+    ]
+   }
+  },
+  {
+   "n": 13,
+   "at": "2026-12-23T09:40:17.953Z",
+   "what": "BRV4-2: reserve $5.00",
+   "ok": false,
+   "code": "INSUFFICIENT_REMAINING",
+   "nextAction": "request_increase",
+   "reason": "requested $5.00 but only $1.50 is unreserved. Do not spend; call request_increase and wait for a human to approve.",
+   "issueKey": "BRV4-2",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0.5,
+   "remainingUsd": 1.5,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": {
+    "reservations": [
+     {
+      "id": "res-1",
+      "amountUsd": 0.5,
+      "at": "2026-12-23T09:40:15.841Z",
+      "status": "open"
+     }
+    ],
+    "heldUsd": 0
+   },
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 2,
+    "at": "2026-12-23T09:40:15.843Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 25,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [
+    {
+     "id": "res-1",
+     "remainingUsd": 0.5,
+     "via": "atlassian",
+     "session": null,
+     "ticket": true,
+     "expiresAt": "2026-12-23T11:40:15.841Z"
+    }
+   ],
+   "doneGate": "not-attached",
+   "gateSeenAt": null,
+   "gateLastSeenAt": null,
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:15.841Z",
+   "ticketsRequired": true,
+   "advice": {
+    "reasonCode": "INSUFFICIENT_REMAINING",
+    "fixHint": "Reserve less, or ask a person for more and stop until it is approved.",
+    "allowedNextTools": [
+     "reserve-budget",
+     "release-budget",
+     "request-increase",
+     "get-budget"
+    ]
+   }
+  },
+  {
+   "n": 14,
+   "at": "2026-12-23T09:40:20.752Z",
+   "what": "BRV4-2: ticket redeemed",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "reservationId": "res-1",
+    "remainingUsd": 0.5,
+    "expiresAt": "2026-12-23T11:40:15.841Z",
+    "already": false
+   }
+  },
+  {
+   "n": 15,
+   "at": "2026-12-23T09:40:23.626Z",
+   "what": "BRV4-2: $0.20 reported by that session",
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "deltaUsd": 0.2,
+      "sampleDeltaUsd": 0,
+      "unreservedUsd": 0,
+      "deltaTokens": 0,
+      "duplicates": 0,
+      "skippedOtherSource": 0,
+      "heldUsd": 0,
+      "refused": [],
+      "accepted": 1,
+      "crossedOverBudget": false,
+      "issueKey": "BRV4-2",
+      "projectKey": "BRV4",
+      "budgetUsd": 2,
+      "budgetSet": true,
+      "spentUsd": 0.2,
+      "costReported": true,
+      "unreservedSpend": false,
+      "reservedUsd": 0.3,
+      "remainingUsd": 1.5,
+      "held": [],
+      "unreported": null,
+      "lastConfirmation": null,
+      "verified": null,
+      "gapUsd": 0,
+      "proof": {
+       "proven": true,
+       "basis": "metered",
+       "unticketedUsd": 0,
+       "altered": false,
+       "seq": 3,
+       "at": "2026-12-23T09:40:20.151Z"
+      },
+      "tokens": 0,
+      "verdict": "within",
+      "pctUsed": 10,
+      "committedPct": 25,
+      "alert80": false,
+      "forecast": {
+       "burnRateUsdPerDay": null,
+       "daysToExhaustion": null,
+       "projectedExhaustionAt": null,
+       "basedOnEvents": 1,
+       "windowDays": 2.12e-06,
+       "suppressed": "insufficient-data"
+      },
+      "overBudgetAt": null,
+      "sessions": 1,
+      "openReservations": [
+       {
+        "id": "res-1",
+        "remainingUsd": 0.3,
+        "via": "atlassian",
+        "session": "6ab51896ca48f9ce",
+        "ticket": true,
+        "expiresAt": "2026-12-23T11:40:15.841Z"
+       }
+      ],
+      "doneGate": "not-attached",
+      "gateSeenAt": null,
+      "gateLastSeenAt": null,
+      "sampleSpendUsd": 0,
+      "hasSampleSpend": false,
+      "sampleSeeded": false,
+      "lastStop": null,
+      "stopCount": 0,
+      "pendingIncreases": 0,
+      "cheapestUnblock": {
+       "needed": false,
+       "reason": "within-budget"
+      },
+      "updatedAt": "2026-12-23T09:40:22.589Z"
+     }
+    ]
+   }
+  },
+  {
+   "n": 16,
+   "at": "2026-12-23T09:40:24.921Z",
+   "what": "BRV4-2: badge",
+   "status": {
+    "type": "lozenge",
+    "value": {
+     "label": "$0.20 of $2.00",
+     "type": "success"
+    }
+   }
+  },
+  {
+   "n": 17,
+   "at": "2026-12-23T09:40:25.456Z",
+   "what": "BRV4-2: workflow condition expression, evaluated by Jira",
+   "status": 200,
+   "value": true
+  },
+  {
+   "n": 18,
+   "at": "2026-12-23T09:40:27.729Z",
+   "what": "BRV4-2: Done",
+   "status": 204,
+   "message": null
+  },
+  {
+   "n": 19,
+   "at": "2026-12-23T09:40:34.092Z",
+   "what": "BRV4-3: agent reserved, reported nothing: Done",
+   "status": 400,
+   "message": "An agent reserved budget here, but no cost was reported. A person must confirm. A project admin opens the Burnrate panel on BRV4-3 and chooses Confirm spend."
+  },
+  {
+   "n": 20,
+   "at": "2026-12-23T09:40:36.632Z",
+   "what": "BRV4-3: reconcile_status",
+   "status": 200,
+   "out": {
+    "ok": true,
+    "issueKey": "BRV4-3",
+    "doneAllowed": false,
+    "code": "UNREPORTED_SPEND",
+    "reason": "An agent reserved budget here, but no cost was reported. A person must confirm. A project admin opens the Burnrate panel on BRV4-3 and chooses Confirm spend.",
+    "nextAction": "ask_human_in_panel",
+    "receipt": {
+     "signature": "valid",
+     "basis": null,
+     "proven": false,
+     "seq": 3,
+     "at": "2026-12-23T09:40:33.079Z"
+    },
+    "spentUsd": 0,
+    "budgetUsd": 2,
+    "heldUsd": 0,
+    "unticketedUsd": 0,
+    "unreportedReservations": 1,
+    "provider": {
+     "required": false,
+     "state": "none",
+     "reportedUsd": 0,
+     "verifiedUsd": null,
+     "unreportedUsd": 0,
+     "source": null,
+     "through": null
+    },
+    "property": {
+     "state": "match",
+     "differs": []
+    },
+    "advice": {
+     "reasonCode": "UNREPORTED_SPEND",
+     "fixHint": "Report the cost through the session that holds the ticket. If that is not possible, a project admin confirms it in the panel.",
+     "allowedNextTools": [
+      "reconcile_status"
+     ]
+    }
+   }
+  },
+  {
+   "n": 21,
+   "at": "2026-12-23T09:40:37.766Z",
+   "what": "BRV4-3: badge",
+   "status": {
+    "type": "lozenge",
+    "value": {
+     "label": "Needs a person",
+     "type": "removed"
+    }
+   }
+  },
+  {
+   "n": 22,
+   "at": "2026-12-23T09:40:38.040Z",
+   "what": "BRV4-3: workflow condition expression, evaluated by Jira",
+   "status": 200,
+   "value": false
+  },
+  {
+   "n": 23,
+   "at": "2026-12-23T09:40:39.032Z",
+   "what": "BRV4-3: an editor who is not an admin confirms $0",
+   "ok": false,
+   "reason": "Confirming spend on BRV4-3 needs a project admin. Edit permission is not enough, because the account an agent works under usually has it.",
+   "issueKey": "BRV4-3",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0.5,
+   "remainingUsd": 1.5,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": {
+    "reservations": [
+     {
+      "id": "res-1",
+      "amountUsd": 0.5,
+      "at": "2026-12-23T09:40:29.974Z",
+      "status": "open"
+     }
+    ],
+    "heldUsd": 0
+   },
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 3,
+    "at": "2026-12-23T09:40:33.079Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 25,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [
+    {
+     "id": "res-1",
+     "remainingUsd": 0.5,
+     "via": "atlassian",
+     "session": null,
+     "ticket": true,
+     "expiresAt": "2026-12-23T11:40:29.974Z"
+    }
+   ],
+   "doneGate": "attached",
+   "gateSeenAt": "2026-12-23T09:40:32.877Z",
+   "gateLastSeenAt": "2026-12-23T09:40:32.877Z",
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:29.974Z"
+  },
+  {
+   "n": 24,
+   "at": "2026-12-23T09:40:40.142Z",
+   "what": "BRV4-3: the account the agent used confirms $0, as project admin",
+   "ok": false,
+   "reason": "An agent worked on BRV4-3 under your account, so another project admin must confirm what it cost. If this site has only one admin, a Jira site admin can turn on single-user mode in Burnrate Setup, under Rules for this site.",
+   "issueKey": "BRV4-3",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0.5,
+   "remainingUsd": 1.5,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": {
+    "reservations": [
+     {
+      "id": "res-1",
+      "amountUsd": 0.5,
+      "at": "2026-12-23T09:40:29.974Z",
+      "status": "open"
+     }
+    ],
+    "heldUsd": 0
+   },
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 3,
+    "at": "2026-12-23T09:40:33.079Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 25,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [
+    {
+     "id": "res-1",
+     "remainingUsd": 0.5,
+     "via": "atlassian",
+     "session": null,
+     "ticket": true,
+     "expiresAt": "2026-12-23T11:40:29.974Z"
+    }
+   ],
+   "doneGate": "attached",
+   "gateSeenAt": "2026-12-23T09:40:32.877Z",
+   "gateLastSeenAt": "2026-12-23T09:40:32.877Z",
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:29.974Z"
+  },
+  {
+   "n": 25,
+   "at": "2026-12-23T09:40:41.307Z",
+   "what": "BRV4-3: another project admin confirms $0",
+   "ok": true,
+   "confirmation": {
+    "id": "conf-1",
+    "by": "person-admin",
+    "at": "2026-12-23T09:40:40.675Z",
+    "amountUsd": 0,
+    "heldUsd": 0,
+    "reservations": [
+     "res-1"
+    ],
+    "note": "live proof",
+    "sameAccount": false
+   },
+   "issueKey": "BRV4-3",
+   "projectKey": "BRV4",
+   "budgetUsd": 2,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": true,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0,
+   "remainingUsd": 2,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": null,
+   "lastConfirmation": {
+    "id": "conf-1",
+    "at": "2026-12-23T09:40:40.675Z",
+    "amountUsd": 0,
+    "heldUsd": 0,
+    "sameAccount": false
+   },
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": true,
+    "basis": "confirmed",
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 3,
+    "at": "2026-12-23T09:40:33.079Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 0,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [],
+   "doneGate": "attached",
+   "gateSeenAt": "2026-12-23T09:40:32.877Z",
+   "gateLastSeenAt": "2026-12-23T09:40:32.877Z",
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:40.675Z"
+  },
+  {
+   "n": 26,
+   "at": "2026-12-23T09:40:43.353Z",
+   "what": "BRV4-3: Done",
+   "status": 204,
+   "message": null
+  },
+  {
+   "n": 27,
+   "at": "2026-12-23T09:40:46.860Z",
+   "what": "BRV4-4: the history in the stored record was changed behind the app: Done",
+   "status": 400,
+   "message": "The Burnrate record of BRV4-4 does not match its signature, so its amounts cannot be trusted. A person must check them and confirm. A project admin opens the Burnrate panel on BRV4-4 and chooses Confirm spend."
+  },
+  {
+   "n": 28,
+   "at": "2026-12-23T09:40:47.630Z",
+   "what": "BRV4-4: an editor confirms the changed record",
+   "ok": false,
+   "reason": "Confirming spend on BRV4-4 needs a project admin. Edit permission is not enough, because the account an agent works under usually has it.",
+   "issueKey": "BRV4-4",
+   "projectKey": "BRV4",
+   "budgetUsd": 1,
+   "budgetSet": true,
+   "spentUsd": 0,
+   "costReported": false,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0,
+   "remainingUsd": 1,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": null,
+   "lastConfirmation": null,
+   "verified": null,
+   "gapUsd": 0,
+   "proof": {
+    "proven": false,
+    "basis": null,
+    "unticketedUsd": 0,
+    "altered": true,
+    "seq": 1,
+    "at": "2026-12-23T09:40:43.716Z"
+   },
+   "tokens": 0,
+   "verdict": "within",
+   "pctUsed": 0,
+   "committedPct": 0,
+   "alert80": false,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 0,
+    "windowDays": null,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 0,
+   "openReservations": [],
+   "doneGate": "attached",
+   "gateSeenAt": "2026-12-23T09:40:46.309Z",
+   "gateLastSeenAt": "2026-12-23T09:40:46.309Z",
+   "sampleSpendUsd": 0,
+   "hasSampleSpend": false,
+   "sampleSeeded": false,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:40:43.716Z"
+  },
+  {
+   "n": 29,
+   "at": "2026-12-23T09:45:19.854Z",
+   "what": "weekly account-ID report, run by hand",
+   "out": "2026-12-23T09:45:18.666Z"
+  },
+  {
+   "n": 30,
+   "at": "2026-12-23T09:45:22.684Z",
+   "what": "demo: Run the demo",
+   "ok": true,
+   "issueKey": "BRV4-5",
+   "gateAdded": false,
+   "reportedUsd": 0.01,
+   "verifiedUsd": 4.5,
+   "gapUsd": 4.49,
+   "spentUsd": 0.01,
+   "budgetUsd": 5
+  },
+  {
+   "n": 31,
+   "at": "2026-12-23T09:45:26.815Z",
+   "what": "demo: move to Done",
+   "ok": true,
+   "issueKey": "BRV4-5",
+   "jira": {
+    "status": 400,
+    "moved": false,
+    "message": "Burnrate: reported $0.01 vs verified provider usage $4.50 on BRV4-5. $4.49 was billed and never reported, so Done is BLOCKED (SAMPLE data). A person must count it. A project admin opens the Burnrate panel on BRV4-5 and chooses Confirm spend.",
+    "to": "Done",
+    "at": "2026-12-23T09:45:26.569Z"
+   },
+   "reportedUsd": 0.01,
+   "verifiedUsd": 4.5,
+   "gapUsd": 4.49,
+   "spentUsd": 0.01,
+   "budgetUsd": 5
+  },
+  {
+   "n": 32,
+   "at": "2026-12-23T09:45:28.067Z",
+   "what": "demo: badge",
+   "status": {
+    "type": "lozenge",
+    "value": {
+     "label": "Under-reported",
+     "type": "removed"
+    }
+   }
+  },
+  {
+   "n": 33,
+   "at": "2026-12-23T09:45:29.344Z",
+   "what": "demo: count the missing cost",
+   "ok": true,
+   "confirmation": {
+    "id": "conf-1",
+    "by": "person-admin",
+    "at": "2026-12-23T09:45:28.681Z",
+    "amountUsd": 4.49,
+    "heldUsd": 0,
+    "reservations": [],
+    "note": "",
+    "sameAccount": false,
+    "gapUsd": 4.49,
+    "sample": true
+   },
+   "issueKey": "BRV4-5",
+   "projectKey": "BRV4",
+   "budgetUsd": 5,
+   "budgetSet": true,
+   "spentUsd": 4.5,
+   "costReported": true,
+   "unreservedUsd": 0,
+   "unreservedSpend": false,
+   "reservedUsd": 0,
+   "remainingUsd": 0.5,
+   "heldUsd": 0,
+   "held": [],
+   "unreported": null,
+   "lastConfirmation": {
+    "id": "conf-1",
+    "at": "2026-12-23T09:45:28.681Z",
+    "amountUsd": 4.49,
+    "heldUsd": 0,
+    "sameAccount": false
+   },
+   "verified": {
+    "usd": 4.5,
+    "requests": 38,
+    "through": "2026-12-23T09:45:21.947Z",
+    "source": "sample",
+    "sample": true
+   },
+   "gapUsd": 0,
+   "proof": {
+    "proven": true,
+    "basis": "confirmed",
+    "unticketedUsd": 0,
+    "altered": false,
+    "seq": 2,
+    "at": "2026-12-23T09:45:25.657Z"
+   },
+   "tokens": 3265,
+   "verdict": "within",
+   "pctUsed": 90,
+   "committedPct": 90,
+   "alert80": true,
+   "forecast": {
+    "burnRateUsdPerDay": null,
+    "daysToExhaustion": null,
+    "projectedExhaustionAt": null,
+    "basedOnEvents": 1,
+    "windowDays": 0.02507794,
+    "suppressed": "insufficient-data"
+   },
+   "overBudgetAt": null,
+   "sessions": 1,
+   "openReservations": [],
+   "doneGate": "attached",
+   "gateSeenAt": "2026-12-23T09:45:25.437Z",
+   "gateLastSeenAt": "2026-12-23T09:45:25.437Z",
+   "sampleSpendUsd": 4.5,
+   "hasSampleSpend": true,
+   "sampleSeeded": true,
+   "lastStop": null,
+   "stopCount": 0,
+   "pendingIncreases": 0,
+   "cheapestUnblock": {
+    "needed": false,
+    "reason": "within-budget"
+   },
+   "updatedAt": "2026-12-23T09:45:28.681Z"
+  },
+  {
+   "n": 34,
+   "at": "2026-12-23T09:45:31.234Z",
+   "what": "demo: move again",
+   "ok": true,
+   "issueKey": "BRV4-5",
+   "jira": {
+    "status": 204,
+    "moved": true,
+    "message": null,
+    "to": "Done",
+    "at": "2026-12-23T09:45:31.002Z"
+   },
+   "reportedUsd": 4.5,
+   "verifiedUsd": 4.5,
+   "gapUsd": 0,
+   "spentUsd": 4.5,
+   "budgetUsd": 5
+  },
+  {
+   "n": 35,
+   "at": "2026-12-23T09:45:32.663Z",
+   "what": "demo: remove",
+   "ok": true,
+   "issueKey": "BRV4-5",
+   "gateRemoved": false
+  },
+  {
+   "n": 36,
+   "at": "2026-12-23T09:45:33.301Z",
+   "what": "demo ticket afterwards",
+   "status": 404
+  },
+  {
+   "n": 37,
+   "at": "2026-12-23T09:45:33.704Z",
+   "what": "what the temporary project holds before it is deleted",
+   "issues": [
+    "BRV4-1 temporary Done",
+    "BRV4-2 temporary Done",
+    "BRV4-3 temporary Done",
+    "BRV4-4 temporary Backlog"
+   ]
+  }
+ ]
+}
