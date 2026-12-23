@@ -221,7 +221,7 @@ test('gate with tickets required: it books under the session ID the hook binds, 
   await g.change((l) => {
     const r = reserve(l, 0.5, 'a-person', { via: 'atlassian' });
     const { ticket } = mintTicket(l, l.reservations.find((x) => x.id === r.reservationId));
-    assert.ok(redeemTicket(l, { ticket, sessionId: 's1' }).ok); // 's1' is the x-claude-code-session-id the rig sends
+    assert.ok(redeemTicket(l, { ticket, sessionId: 's1', actor: 'a-person' }).ok); // 's1' is the x-claude-code-session-id the rig sends
   });
   await g.ask();
   const l = g.ledger();

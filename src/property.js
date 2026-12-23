@@ -7,7 +7,7 @@ import { doneStatus } from './done.js';
 // burnrateStatus: what the Done validator would answer now.
 export const STATUS = {
   OVER_BUDGET: 'over-budget', PROJECT_CAP: 'over-project-cap', RECORD_ALTERED: 'record-altered', UNREPORTED_SPEND: 'unreported',
-  UNDER_REPORTED: 'under-reported', PROVIDER_PENDING: 'provider-pending', NOT_IN_PROVIDER_LOG: 'not-in-provider-log', HELD_SPEND: 'held', UNTICKETED_SPEND: 'no-ticket', RECEIPT_MISSING: 'no-receipt', CANNOT_CHECK: 'cannot-check',
+  UNDER_REPORTED: 'under-reported', PROVIDER_PENDING: 'provider-pending', NOT_IN_PROVIDER_LOG: 'not-in-provider-log', HELD_SPEND: 'held', UNTICKETED_SPEND: 'no-ticket', COST_OUT_OF_RANGE: 'out-of-range', RECEIPT_MISSING: 'no-receipt', CANNOT_CHECK: 'cannot-check',
 };
 export const statusOf = (done) => (done.code ? STATUS[done.code] : 'ready');
 const yesNo = (v) => (v ? 'yes' : 'no'); // Jira can index text, numbers and dates, not booleans
@@ -21,7 +21,7 @@ export function issueProperty(l, done) {
       status: statusOf(done),
       spendUsd: s.spentUsd,
       overCap: yesNo(s.verdict === 'over' || done.project?.projectOverCap),
-      unreported: yesNo(s.unreported || s.gapUsd > 0 || s.proof.unticketedUsd > 0), // cost a person still has to confirm
+      unreported: yesNo(s.unreported || s.gapUsd > 0 || s.proof.unticketedUsd > 0 || s.outOfRange), // cost a person still has to confirm
     },
   };
 }
@@ -75,8 +75,16 @@ export function createPublisher({ deps, setProperty, getMarks, setMark }) {
     return { written: work.length, left: stale.length - work.length };
   }
 
+  // The workflow condition hides Done while an issue has no copy, so one Burnrate never wrote for gets it when somebody opens it.
+  async function ensure(l) {
+    try {
+      if (!(await getMarks([markKey(l.issueKey)])).get(markKey(l.issueKey))) await publish(l);
+    } catch (e) { console.log('issue property write failed', String(e)); }
+  }
+
   return {
     syncProject,
+    ensure,
     // After one ledger changed: its own property, and the project's others when that change took the project over its cap or back.
     async afterChange(l) {
       const { project } = await publish(l);

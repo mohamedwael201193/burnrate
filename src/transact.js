@@ -1,30 +1,22 @@
 // Ledger transactions: serialize every read-modify-write of one issue's ledger.
 //
-// Two layers, because Forge functions run in many instances at once:
-//  1. an in-process promise chain per issue (same instance never races itself), and
-//  2. a cross-instance KVS lock: `kvs.set(lockKey, {token, expiresAt}, {keyPolicy:'FAIL_IF_EXISTS'})`
-//     is an atomic create-if-absent, so exactly one instance wins; losers retry with
-//     backoff until a deadline, then throw (callers decide: the validator refuses, ingest
-//     asks the exporter to retry, panel/MCP surface an error).
+// Three layers, because Forge functions run in many instances at once:
+//  1. an in-process promise chain per issue (same instance never races itself);
+//  2. a cross-instance lock record {token, expiresAt}, created only if absent, so exactly one instance wins. Losers retry
+//     with backoff until a deadline, then throw (callers decide: the validator refuses, ingest asks the exporter to retry,
+//     panel and MCP surface an error);
+//  3. a revision counter beside each ledger (src/receipt.js). A save commits only if the counter still has the value read with
+//     the ledger, in one storage transaction with the ledger itself. So a holder that stalled past its lock's expiry
+//     cannot overwrite what the next holder wrote: its save fails and nothing is written.
 //
-// No KVS ttl on the lock key: expired-but-unswept keys still block FAIL_IF_EXISTS
-// (Atlassian storage team, community 102136), so a ttl lease can ghost for hours.
-// Instead expiry is logical (expiresAt in the value): a lock leaked by a dead instance
-// is taken over by overwrite once expired, then verified by re-read.
+// A lock left by a dead instance expires logically (expiresAt in the value). No KVS ttl: expired-but-unswept keys still
+// block a create-if-absent (Atlassian storage team, community 102136), so a ttl lease can ghost for hours. Taking over an
+// expired lock is a compare-and-set on its token: of any number of takers, storage lets one through. Release deletes the
+// lock only while it still carries the releaser's token.
 //
-// Honest limits (best possible on plain KVS keys; strict mutual exclusion needs a
-// manifest-declared custom entity + conditional kvs.transact(), i.e. migrating every
-// ledger — not done here):
-//  - takeover of an expired lock is overwrite + verify, not atomic: two takers racing
-//    in the same milliseconds could both proceed. Normal acquisition (create-if-absent)
-//    and normal release (delete) are exact; the race needs a crashed holder AND two
-//    waiters arriving after expiry at the same instant.
-//  - if a critical section ran past the logical expiry, another instance could take
-//    over; the section is one KVS get + one KVS set (the Jira property mirror runs
-//    AFTER release, via afterSave), normally well under a second against a 20 s expiry.
-//  - release is get-compare-delete; a lock expiring and being re-acquired between the
-//    compare and the delete could lose the new owner's lock. Same expiry argument.
-// Without tryLock (local harness/tests) only layer 1 applies — single process only.
+// What is left: the project cap's lock (createMutex) covers two different ledgers, so its holder has no counter to stop it. If it
+// stalled for more than 20 seconds between its check and its save, a second issue could reserve against the same cap.
+// Without tryLock (local harness/tests) only layer 1 applies: single process only.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -115,33 +107,26 @@ export async function mutate(deps, issueKey, fn) {
   return value;
 }
 
-// KVS lock adapter (injectable for tests). get/set/del are the raw KVS operations;
-// set must throw when keyPolicy FAIL_IF_EXISTS finds an existing key.
-export function createKvsLock({ get, set, del, lockKey, expiryMs = 20000, sleepMs = sleep }) {
+// Lock over conditional storage (injectable for tests). Each of the three writes is one atomic storage operation and throws
+// when its condition does not hold: create (the key is absent), replace and remove (the stored token is the given one).
+export function createKvsLock({ get, create, replace, remove, lockKey, expiryMs = 20000 }) {
   return {
-    async tryLock(issueKey, token) {
-      const k = lockKey(issueKey);
-      const value = { token, expiresAt: Date.now() + expiryMs };
+    async tryLock(name, token) {
+      const k = lockKey(name);
+      const value = { token, expiresAt: Math.ceil((Date.now() + expiryMs) / 1000) }; // seconds: a Forge integer has 32 bits
       try {
-        await set(k, value, { keyPolicy: 'FAIL_IF_EXISTS' });
+        await create(k, value);
         return true;
       } catch (e) {
         // Contention or outage: only an expired lock may be taken over; anything
-        // else rethrows so createTransact retries and eventually surfaces it.
+        // else rethrows so the caller retries and eventually surfaces it.
         let cur;
         try { cur = await get(k); } catch { throw e; }
-        if (!cur || typeof cur.expiresAt !== 'number' || cur.expiresAt > Date.now()) throw e;
-        await set(k, value); // takeover of a leaked lock (see honest limits above)
-        await sleepMs(30 + Math.random() * 70); // let a racing taker overwrite, then verify
-        const after = await get(k);
-        if (after?.token !== token) throw e; // lost the takeover race; retry as a waiter
+        if (!cur || !(cur.expiresAt * 1000 <= Date.now())) throw e;
+        await replace(k, value, cur.token); // another taker came first: this throws, and we wait like anybody else
         return true;
       }
     },
-    async releaseLock(issueKey, token) {
-      const k = lockKey(issueKey);
-      const cur = await get(k);
-      if (cur?.token === token) await del(k);
-    },
+    releaseLock: (name, token) => remove(lockKey(name), token),
   };
 }

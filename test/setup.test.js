@@ -10,7 +10,7 @@ import { GATE_URL, HOOK_URL, check, download, fromShell, mergeSettings, parseArg
 const hookSource = fs.readFileSync(new URL('../hooks/burnrate-hook.mjs', import.meta.url), 'utf8');
 const gateSource = fs.readFileSync(new URL('../hooks/burnrate-gate.mjs', import.meta.url), 'utf8');
 const URLS = { mcp: 'https://example.invalid/mcp', ingest: 'https://example.invalid/ingest', rovo: 'https://example.invalid/forge/app' };
-const ARGS = { check: false, issue: 'BURN-3', ...URLS };
+const ARGS = { check: false, issue: 'BURN-3', actor: 'acct-agent', ...URLS };
 const SECRET = 'br1.BURN.setup--------------------------------------';
 const budget = (spentUsd) => ({ issueKey: 'BURN-3', budgetUsd: 2, spentUsd, reservedUsd: 0, remainingUsd: 2 - spentUsd, verdict: spentUsd >= 2 ? 'over' : 'within' });
 
@@ -145,7 +145,7 @@ test('setup: three hooks, once each however often it runs, beside hooks already 
   const theirs = { matcher: 'Edit', hooks: [{ type: 'command', command: 'node format.mjs' }] };
   fs.writeFileSync(path.join(dir, '.claude/settings.local.json'), JSON.stringify({ hooks: { PostToolUse: [theirs] } }));
   await setup(parseArgs(['--issue', 'BURN-3', '--mcp', URLS.mcp, '--ingest', URLS.ingest, '--actor', '712020:a-person']), opts);
-  await setup(ARGS, opts);
+  await setup({ ...ARGS, actor: undefined }, opts);
   const { hooks } = settings();
   assert.deepEqual([hooks.SessionStart.length, hooks.PreToolUse.length, hooks.PostToolUse.length], [1, 1, 2]);
   assert.deepEqual(hooks.PostToolUse[0], theirs);
@@ -154,6 +154,12 @@ test('setup: three hooks, once each however often it runs, beside hooks already 
   for (const name of ['mcp__burnrate__reserve-budget', 'mcp__atlassian__reserve-budget_production', 'mcp__burnrate-backup__reserve_budget']) assert.ok(reserve.test(name), name);
   for (const name of ['Bash', 'mcp__burnrate__get-budget', 'x_mcp__burnrate__reserve-budget']) assert.ok(!reserve.test(name), name);
   assert.throws(() => parseArgs(['--issue', 'BURN-3', '--mcp', URLS.mcp, '--ingest', URLS.ingest, '--actor', '<your Atlassian account ID>']), /--actor/);
+});
+
+test('setup: with no --actor given or saved it stops and says why, and installs nothing', async () => {
+  const { dir, opts } = rig();
+  await assert.rejects(setup({ ...ARGS, actor: undefined }, opts), /--actor/);
+  assert.equal(fs.existsSync(path.join(dir, '.claude/burnrate.env')), false);
 });
 
 test('setup: a local file that is not the pinned one is kept and named; prices a person added survive a second run', async () => {

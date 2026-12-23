@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Connects one project folder to one Jira issue's Burnrate budget, then checks that it works.
 //
-//   node burnrate-setup.mjs --issue BURN-1 --mcp <mcp webtrigger URL> --ingest <ingest webtrigger URL> [--rovo <Forge MCP URL>] [--actor <account ID>]
+//   node burnrate-setup.mjs --issue BURN-1 --mcp <mcp webtrigger URL> --ingest <ingest webtrigger URL> --actor <account ID> [--rovo <Forge MCP URL>]
 //   node burnrate-setup.mjs --check        only ask what the hook would answer now, and whether the reservation rule is on
 //
 // The Burnrate Setup tab in Jira prints the first line with your site's values. What it does, all inside this folder:
@@ -31,7 +31,7 @@ const HOOK = 'hooks/burnrate-hook.mjs';
 const GATE = 'hooks/burnrate-gate.mjs';
 // SHA-256 of the two files this version installs, written by scripts/pins.mjs and checked by test/pins.test.js.
 export const PINS = {
-  [HOOK]: '94350f47741e05c389c530067c8c74e345ba0a023e78596ce9683c6cda79d4e0',
+  [HOOK]: '3f745af442d46e4655ba347677871bb1aac03c1c4d4d7c6d1e3ac281033b2842',
   [GATE]: '8186026b44e584614e8c84cef98f1d2d2d0a8414d8dda1f7ac58697358bab8fe',
 };
 export const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -181,6 +181,9 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
   if (!opens) throw new Error('That is not an agent secret. It starts with br1. and the project key; make one in the Burnrate Setup tab. Nothing was changed');
   if (opens !== project) throw new Error(`That secret is for ${opens}, and ${args.issue} is in ${project}. Nothing was changed`);
 
+  const actor = args.actor || saved.BURNRATE_ACTOR;
+  if (!actor) throw new Error('--actor is missing. It is the Atlassian account ID that reserves, as the Burnrate Setup tab prints it; a ticket is not redeemed without it. Nothing was changed');
+
   const texts = {};
   for (const [name, url, what] of [[HOOK, HOOK_URL, 'hook'], [GATE, GATE_URL, 'gate']]) {
     if (fs.existsSync(path.join(dir, name))) continue;
@@ -201,9 +204,8 @@ export async function setup(args, { dir = process.cwd(), env = process.env, fetc
     say(`added  ${name}`);
   }
 
-  const actor = args.actor || saved.BURNRATE_ACTOR;
   const own = Object.fromEntries(Object.entries(saved).filter(([k]) => k.startsWith('BURNRATE_'))); // what a person added stays, prices for example
-  const values = { ...own, ...envFor({ ...args, secret }), [POLICY]: POLICY in saved ? saved[POLICY] : 'atlassian', ...(actor ? { BURNRATE_ACTOR: actor } : {}) };
+  const values = { ...own, ...envFor({ ...args, secret }), [POLICY]: POLICY in saved ? saved[POLICY] : 'atlassian', BURNRATE_ACTOR: actor };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(mergeSettings(settings), null, 2)}\n`);
   fs.writeFileSync(envFile, toShell(values), { mode: 0o600 });

@@ -120,6 +120,7 @@ export function emptyLedger(issueKey, budgetUsd) {
     //  reportedAt, confirmedBy?, confirmedAt?, idemKey?, ticketHash?, session?, redeemedAt?}  (ticketHash never leaves the ledger, see ticket.js)
     reservations: [],
     held: [], // reported cost no ticket covers: {session, code, usd, tokens, firstAt, lastAt, sampleUsd?}
+    outOfRange: null, // cost reports too large to be one request, not counted: {count, limitUsd, lastAt}, until a person confirms
     sessions: {}, // sessionId -> {costUsd, tokens, model, at}  (display only, capped)
     sessionSrc: {}, // sessionId -> 'logs'|'metrics' (first source wins; outlives display eviction)
     sampleSpendUsd: 0, // cumulative seeded SAMPLE spend included in spentUsd (labelled in UI)
@@ -170,6 +171,7 @@ export function normalizeLedger(l, issueKey) {
   const v = out.verified;
   if (!v || typeof v !== 'object' || !Number.isFinite(v.usd) || v.usd < 0 || !Number.isFinite(Date.parse(v.through))) out.verified = null;
   if (!Number.isFinite(out.offLogUsd) || out.offLogUsd < 0) out.offLogUsd = 0;
+  if (outOfRange(out) === null) out.outOfRange = null;
   if (!out.sampleSeed || typeof out.sampleSeed !== 'object' || Array.isArray(out.sampleSeed)) out.sampleSeed = null;
   for (const k of ['gateSeenAt', 'gateLastSeenAt']) if (typeof out[k] !== 'string') out[k] = null;
   if (!out.gateLastSeenAt && out.gateSeenAt) out.gateLastSeenAt = out.gateSeenAt;
@@ -201,6 +203,9 @@ export function normalizeLedger(l, issueKey) {
   }
   return out;
 }
+
+// Cost reports over the limit for one request, waiting for a person, or null.
+export const outOfRange = (l) => (l?.outOfRange?.count > 0 && Number.isFinite(l.outOfRange.limitUsd) ? l.outOfRange : null);
 
 // Held rows are money, so only a row with no usable amount is dropped; any other damage is repaired.
 function repairHeld(rows) {
@@ -259,6 +264,7 @@ export function waitsFor(x) {
   if (x.proof?.offLogUsd > 0) return 'offlog';
   if (x.unreported) return 'unreported';
   if (x.proof?.unticketedUsd > 0) return 'unticketed';
+  if (x.outOfRange) return 'range';
   if (x.proof && !x.proof.proven && !x.proof.waived) return 'none';
   return x.proof?.providerWait ? 'provider' : null; // nobody has to act: the next signed receipt settles it
 }
@@ -419,6 +425,7 @@ export function summary(l, projectOpts = null) {
     heldUsd: held,
     held: (l.held || []).filter((h) => h.usd > 0).map((h) => ({ code: h.code, usd: h.usd, lastAt: h.lastAt })), // no session tag
     unreported: unreportedSummary(l),
+    outOfRange: outOfRange(l) && { count: l.outOfRange.count, limitUsd: l.outOfRange.limitUsd },
     lastConfirmation: lastConfirmation(l),
     // The provider's signed figure beside ours, and the part nobody reported.
     verified: l.verified ? { usd: l.verified.usd, requests: l.verified.requests ?? null, through: l.verified.through, source: l.verified.source, sample: l.verified.sample === true } : null,
@@ -659,7 +666,7 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   const held = heldUsd(l);
   const proof = proofOf(l);
   const gap = gapUsd(l);
-  if (!rows.length && !(waitingUsd(l) > 0) && proof.proven && !(opts?.strict && offLog(l) > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
+  if (!rows.length && !(waitingUsd(l) > 0) && proof.proven && !outOfRange(l) && !(opts?.strict && offLog(l) > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
   const at = now();
   const sameAccount = agentRanAs(l, who);
   for (const r of rows) {
@@ -671,6 +678,7 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   // Counting a SAMPLE receipt's difference is sample money too, so clearing the sample takes it away again.
   const sample = l.verified?.sample === true;
   l.held = [];
+  l.outOfRange = null;
   l.spentUsd = round(l.spentUsd + amount);
   if (sample) l.sampleSpendUsd = round((l.sampleSpendUsd || 0) + amount);
   l.offLogUsd = round((l.offLogUsd || 0) + offLog(l));
@@ -768,11 +776,16 @@ export function adoptHeld(l, r, sessionId, at = now()) {
 // After dedupe each new amount goes one way: (1) a bound session is charged to its own reservations, the excess held;
 // (2) a bad ticket was presented: held; (3) tickets are required: held; (4) otherwise counted as spend, consuming
 // only reservations no session has claimed. Held money is in neither spentUsd nor the session totals.
+// Before any of that, a single amount over policy.maxPointUsd is set aside. Counted or held, one such number would use up the
+// project's cap and shut Done on every issue in it. It is kept as a count, so it shuts Done on its own issue only.
+export const DEFAULT_MAX_POINT_USD = 10000;
 export function applyPoints(l, points, at = now(), policy = {}) {
   expireReservations(l, at);
   let dUsd = 0, dTok = 0, dups = 0, skipped = 0, mUsd = 0, mTok = 0, mModel = null, mUnreserved = 0, dUnreserved = 0, dSample = 0, mSample = 0;
   let openUsd = 0, accepted = 0, dHeld = 0;
   const refused = new Map(); // code -> usd held by this batch
+  const limitUsd = Number.isFinite(policy.maxPointUsd) ? policy.maxPointUsd : DEFAULT_MAX_POINT_USD;
+  let tooLarge = 0;
   l.reservations = l.reservations || [];
   l.held = l.held || [];
   // Spend beyond open, unclaimed reservations is flagged unreserved.
@@ -811,6 +824,7 @@ export function applyPoints(l, points, at = now(), policy = {}) {
       hasRequestId = typeof p.requestId === 'string' && p.requestId !== '' && p.requestId !== 'undefined|undefined';
       if (hasRequestId && seenHas(l.reqSeen, p.requestId)) { dups++; continue; }
       if (hasRequestId) l.reqSeen.push(dedupeKey(p.requestId));
+      if (p.costUsd > limitUsd) { tooLarge++; continue; } // Infinity too
       incUsd = Number.isFinite(p.costUsd) ? Math.max(0, p.costUsd) : 0; // NaN must never poison spentUsd
       incTok = Number.isFinite(p.tokens) ? Math.max(0, p.tokens) : 0;
     } else {
@@ -823,6 +837,8 @@ export function applyPoints(l, points, at = now(), policy = {}) {
       const id = [sid, p.metric, p.type, p.model || '', p.temporality || '', p.startNano, p.timeNano, p.value].join('|');
       if (seenHas(l.seen, id)) { dups++; continue; }
       let inc;
+      const known = p.temporality === 'cumulative' ? l.acc[`${sid}|${p.metric}|${p.type}|${p.model || ''}`] || 0 : 0;
+      if (p.metric === 'cost' && p.value - known > limitUsd) { l.seen.push(dedupeKey(id)); tooLarge++; continue; } // the high-water mark stays where it was
       if (p.temporality === 'cumulative') {
         const k = `${sid}|${p.metric}|${p.type}|${p.model || ''}`;
         const prev = l.acc[k] || 0;
@@ -899,6 +915,11 @@ export function applyPoints(l, points, at = now(), policy = {}) {
   // Metrics carry no per-request identity: one aggregated event per batch.
   if (mUsd > 0 || mTok > 0) pushEvent(l, { at, kind: 'spend', deltaUsd: round(mUsd), sample: mSample > 0, unreservedUsd: mUnreserved, unreserved: mUnreserved > 0, deltaTokens: mTok, spentUsd: l.spentUsd, model: mModel });
   for (const [code, usd] of refused) if (usd > 0) pushEvent(l, { at, kind: 'held', code, amountUsd: usd });
+  if (tooLarge > 0) {
+    l.outOfRange = { count: (outOfRange(l)?.count || 0) + tooLarge, limitUsd, lastAt: at };
+    refused.set('COST_OUT_OF_RANGE', 0);
+    pushEvent(l, { at, kind: 'held', code: 'COST_OUT_OF_RANGE', count: tooLarge });
+  }
   const wasOver = Boolean(l.overBudgetAt);
   syncOverBudget(l, at);
   return {
@@ -918,6 +939,7 @@ export const REFUSALS = {
   INVALID_AMOUNT: 'fix_amount',
   NO_ACCESS: 'check_issue_access',
   PROJECT_NOT_ALLOWED: 'use_atlassian_mcp',
+  ATLASSIAN_MCP_REQUIRED: 'use_atlassian_mcp',
   BUDGET_NOT_SET: 'request_increase',
   INSUFFICIENT_REMAINING: 'request_increase',
   OVER_BUDGET: 'request_increase',
@@ -934,7 +956,9 @@ export const REFUSALS = {
   TICKET_MISSING: 'reserve_budget',
   TICKET_FORGED: 'reserve_budget',
   TICKET_WRONG_ISSUE: 'fix_issue_key',
+  TICKET_NO_ACTOR: 'set_actor',
   TICKET_WRONG_ACTOR: 'sign_in_as_reserver',
+  COST_OUT_OF_RANGE: 'ask_human_in_panel',
   TICKET_EXPIRED: 'reserve_budget',
   TICKET_CLOSED: 'reserve_budget',
   TICKET_REUSED: 'reserve_budget',

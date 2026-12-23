@@ -6,6 +6,7 @@
 // None of these attacks meets a local hook: the attacker has deleted them. Whatever refuses here runs on the server.
 // What this does not show: that Forge runs these functions on a live site. See docs/TRUST.md for what stays possible.
 import './lib/forge-loader.mjs';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { forge } from './lib/fake-forge.mjs';
 import { hashSecret, secretHashKeyOf } from '../src/secret.js';
@@ -26,9 +27,9 @@ const as = (user, fn) => { forge.user = user; return fn(); };
 const tool = (name, input, on = app) => as(AGENT, () => on[name](input, { principal: { accountId: AGENT } }));
 const panel = (name, key, payload, user = PERSON) => as(user, () => app.panelResolver(
   { call: { functionKey: name, payload }, context: { extension: { issue: { key }, project: { key: key.split('-')[0] } } } }, { principal: { accountId: user } }));
-const request = (body, { secret = SECRET, ticket, path = '' } = {}) => ({
+const request = (body, { secret = SECRET, ticket, actor = AGENT, path = '' } = {}) => ({
   method: 'POST', body: JSON.stringify(body), userPath: path, queryParameters: {},
-  headers: { ...(secret ? { 'x-burnrate-secret': [secret] } : {}), ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}) },
+  headers: { ...(secret ? { 'x-burnrate-secret': [secret] } : {}), ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}), ...(actor ? { 'x-burnrate-actor': [actor] } : {}) },
 });
 const attr = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v } : { stringValue: v } });
 async function report(key, cost, { session = 'agent-session', id = `${key}-${session}-${cost}`, on = app, ...how } = {}) {
@@ -36,8 +37,8 @@ async function report(key, cost, { session = 'agent-session', id = `${key}-${ses
   const out = await on.ingest(request({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', key)] }, scopeLogs: [{ logRecords }] }] }, how));
   return { status: out.statusCode, ...JSON.parse(out.body) };
 }
-async function redeem(key, ticket, sessionId, on = app, how = {}) {
-  const out = await on.mcp(request({ issueKey: key, ticket, sessionId }, { ...how, path: 'burnrate/ticket' }));
+async function redeem(key, ticket, sessionId, on = app, { actor = AGENT, ...how } = {}) {
+  const out = await on.mcp(request({ issueKey: key, ticket, sessionId, actor }, { ...how, path: 'burnrate/ticket' }));
   return { status: out.statusCode, ...JSON.parse(out.body) };
 }
 // A tool call on the backup MCP endpoint, which knows a secret and no Jira user.
@@ -63,6 +64,15 @@ const receiptFor = (issues, { through = new Date().toISOString(), pem = gateway.
   v: 1, source: 'litellm', through, issues: Object.entries(issues).map(([issueKey, amount]) => ({ issueKey, usd: amount, requests: 1 })), ...more }, pem);
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString();
 const record = (key) => forge.kv.get(`ledger:${key}`);
+const copyOf = (key) => JSON.parse(JSON.stringify(record(key)));
+// A lock whose holder died, `name` as the app stores it, long enough ago for its time to be up.
+const deadLock = (name) => forge.entities.get('write-lock').set(name, { token: 'dead', expiresAt: Math.floor(Date.now() / 1000) - 60 });
+// The manifest's workflow condition, answered from the issue property Jira would read. The expression is plain enough to run as JavaScript.
+const shownInJira = (key) => {
+  const manifest = fs.readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+  const properties = forge.properties.has(key) ? { burnrate: forge.properties.get(key) } : {};
+  return new Function('issue', `return ${/^ {6}expression: (.+)$/m.exec(manifest)[1]}`)({ properties });
+};
 
 // A fresh install: tickets required, one budgeted issue per key. The budget is set by a person in the panel.
 // provider: the gateway's key is set. strict: Done also needs its receipt. everyIssue: untouched issues need one too.
@@ -126,6 +136,21 @@ export const ATTACKS = [
     const sent = await report('BURN-1', 0.01, { ticket: `brt.BURN-1.${r.reservationId}.${'A'.repeat(43)}` });
     return all([check(sent.status === 403 && sent.code === 'TICKET_FORGED', 'ingest', sent.code), await refusedDone('BURN-1', /A person must confirm/)]);
   } },
+  { id: 'ticket-taken', group: 'Forged spend payloads', name: 'Spend a ticket that somebody else reserved, naming no account and then another one', async run() {
+    await site();
+    const r = await tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 });
+    const outs = [await redeem('BURN-1', r.ticket, 'thief', app, { actor: '' }), await redeem('BURN-1', r.ticket, 'thief', app, { actor: 'acct-other' })];
+    const sent = await report('BURN-1', 0.3, { session: 'thief', ticket: r.ticket, actor: null });
+    return check(outs[0].code === 'TICKET_NO_ACTOR' && outs[1].code === 'TICKET_WRONG_ACTOR' && sent.code === 'TICKET_NO_ACTOR' && record('BURN-1').spentUsd === 0, 'ticket check', outs[0].reason || 'the ticket was bound');
+  } },
+  { id: 'cost-absurd', group: 'Forged spend payloads', name: 'Report $1,000,000,000,000,000 on one issue to shut every other issue under the project cap', async run() {
+    await site({ keys: ['BURN-1', 'BURN-2'], cap: 5 });
+    await honestWork('BURN-2', 0.4, 'honest');
+    const sent = await report('BURN-1', 1e15);
+    const [next, closed] = [await tool('reserveBudget', { issueKey: 'BURN-2', amountUsd: 1 }), await done('BURN-1')];
+    await report('BURN-2', 0.1, { session: 'honest' });
+    return check(sent.status === 403 && sent.code === 'COST_OUT_OF_RANGE' && next.ok && !closed.result, 'ingest', sent.reason || `${sent.code}; the next reservation: ${next.reason || 'made'}`);
+  } },
   { id: 'payload-no-ticket-optional', group: 'Forged spend payloads', name: 'The same on a site where tickets are optional', async run() {
     await site({ tickets: 'optional' });
     await report('BURN-1', 0.01);
@@ -179,6 +204,26 @@ export const ATTACKS = [
     await honestWork('BURN-1', 0.4);
     record('BURN-1').sampleSeed = { demo: true };
     return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'record-rolled-back', group: 'Forged spend payloads', name: 'Put an older record back, with the valid signature it had then', async run() {
+    await site({ budget: 1 });
+    await honestWork('BURN-1', 0.1);
+    const old = copyOf('BURN-1');
+    await report('BURN-1', 0.9, { id: 'the-rest' });
+    forge.kv.set('ledger:BURN-1', old);
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'record-deleted', group: 'Forged spend payloads', name: 'Delete the stored record, so the issue looks untouched', async run() {
+    await site({ budget: 1 });
+    await honestWork('BURN-1', 1);
+    forge.kv.delete('ledger:BURN-1');
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'condition-no-copy', group: 'Forged spend payloads', name: 'Delete the Jira issue property, so the Done button has nothing to go by', async run() {
+    await site({ budget: 1 });
+    await honestWork('BURN-1', 1);
+    forge.properties.delete('BURN-1');
+    return all([await refusedDone('BURN-1', /has spent \$1\.00 of its \$1\.00/), check(!shownInJira('BURN-77'), 'workflow condition', shownInJira('BURN-77') ? 'Done was offered' : 'Done is not offered without a Burnrate status')]);
   } },
   // --- a secret of one project used on another
   { id: 'scope-read', group: 'Another project\'s issues', name: 'Read another project\'s budget and spend with this project\'s secret', async run() {
@@ -353,6 +398,27 @@ export const ATTACKS = [
     const outs = await Promise.all([tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 }, app), tool('reserveBudget', { issueKey: 'BURN-2', amountUsd: 1 }, other)]);
     return check(outs.filter((o) => o.ok).length === 1, 'project lock', outs.find((o) => !o.ok)?.reason || 'both got the money');
   } },
+  { id: 'race-dead-lock', group: 'Double-spend races', name: 'Eight issues reserve the last of a project cap just as a dead lock runs out', async run() {
+    const keys = Array.from({ length: 8 }, (_, i) => `BURN-${i + 1}`);
+    await site({ keys, cap: 1 });
+    await tool('releaseBudget', { issueKey: 'BURN-1', reservationId: (await tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 })).reservationId });
+    deadLock('lock:project:BURN');
+    const outs = await Promise.all(keys.map((k, i) => tool('reserveBudget', { issueKey: k, amountUsd: 1 }, i % 2 ? app : other)));
+    const got = outs.filter((o) => o.ok).length;
+    return check(got === 1, 'project lock', `${got} of 8 got the money`);
+  } },
+  { id: 'race-stalled-writer', group: 'Double-spend races', name: 'Stall one report past its lock, so it overwrites the spend recorded meanwhile', async run() {
+    await site();
+    const r = await tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 });
+    await redeem('BURN-1', r.ticket, 'agent-session');
+    forge.beforeCommit = async () => { // the first report is about to save when its instance freezes
+      deadLock('lock:ledger:BURN-1');
+      await report('BURN-1', 0.4, { id: 'b', on: other });
+    };
+    const late = await report('BURN-1', 0.3, { id: 'a' }).catch((e) => ({ status: 500, error: String(e) }));
+    const spent = record('BURN-1').spentUsd;
+    return check(spent === (late.status === 200 ? 0.7 : 0.4), 'record counter', `${usd(spent)} is recorded, and the stalled report was answered ${late.status}`);
+  } },
   // --- project cap
   { id: 'cap-spent', group: 'Project cap passed', name: 'Two issues within their own budgets, together over the cap', async run() {
     await site({ keys: ['BURN-1', 'BURN-2'], cap: 1.5 });
@@ -375,6 +441,15 @@ export const ATTACKS = [
     await honestWork();
     forge.down = true;
     let ahead = 0; // a second per look at the clock, so the app's five seconds of retrying pass at once
+    try { return await withClock((real) => real + (ahead += 1000), () => refusedDone('BURN-1', /could not check the AI budget/)); } finally { forge.down = false; }
+  } },
+  { id: 'storage-down-old-setting', group: 'Burnrate cannot check', name: 'The same on a site that chose, in an older version, to let Done through', async run() {
+    await site();
+    await honestWork();
+    forge.kv.set('site-settings', { tickets: 'required', doneOnError: 'allow' });
+    await done('BURN-1'); // this instance has now read the setting
+    forge.down = true;
+    let ahead = 0;
     try { return await withClock((real) => real + (ahead += 1000), () => refusedDone('BURN-1', /could not check the AI budget/)); } finally { forge.down = false; }
   } },
   { id: 'key-lost', group: 'Burnrate cannot check', name: 'Delete the signing key', async run() {

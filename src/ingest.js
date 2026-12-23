@@ -66,8 +66,8 @@ export async function handleIngest(request, deps, secret) {
     byIssue.get(k).push(p);
   }
   // Read before anything is written: without the policy, cost cannot be sorted into spent and held.
-  let ticketsRequired = false;
-  try { if (typeof deps.getSettings === 'function') ticketsRequired = (await deps.getSettings())?.ticketsRequired === true; }
+  let policy = {};
+  try { if (typeof deps.getSettings === 'function') { const s = await deps.getSettings(); policy = { ticketsRequired: s?.ticketsRequired === true, maxPointUsd: s?.maxPointUsd }; } }
   catch (e) { return reply(503, { error: `settings unavailable, retry (${String(e?.message || e)})` }); }
   const ticket = String(header(request, TICKET_HEADER) || '').trim();
   const actor = String(header(request, ACTOR_HEADER) || '').trim();
@@ -85,7 +85,7 @@ export async function handleIngest(request, deps, secret) {
           if (!redeemed.ok) refusedCode = redeemed.code;
           else if (pts.some((p) => p.sessionTag !== first.sessionTag)) refusedCode = 'TICKET_REUSED';
         }
-        const applied = applyPoints(ledger, pts, at, { ticketsRequired, refusedCode });
+        const applied = applyPoints(ledger, pts, at, { ...policy, refusedCode });
         // heldUsd here is what this payload added, like deltaUsd; the rows in `held` are the issue's total.
         return { value: { ...applied, ...summary(ledger), heldUsd: applied.heldUsd } };
       };
@@ -106,13 +106,13 @@ export async function handleIngest(request, deps, secret) {
   return reply(200, { ok: true, results });
 }
 
-// Ticket redemption on its own, before any cost is reported: POST {issueKey, ticket, sessionId, actor?} to
+// Ticket redemption on its own, before any cost is reported: POST {issueKey, ticket, sessionId, actor} to
 // <mcp webtrigger URL>/burnrate/ticket, with the same agent secret as the stop record.
 export const TICKET_PATH = 'burnrate/ticket';
 export async function handleTicket(request, deps, secret) {
   const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });
-  if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {issueKey, ticket, sessionId} here' });
+  if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {issueKey, ticket, sessionId, actor} here' });
   let payload;
   try { payload = JSON.parse(request.body || '{}'); } catch { return reply(400, { error: 'body is not JSON' }); }
   const issueKey = payload?.issueKey;

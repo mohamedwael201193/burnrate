@@ -21,7 +21,7 @@ function held(amount = 2, budget = 10, who = 'acct-1') {
   const r = l.reservations.at(-1);
   return { l, r, ...mintTicket(l, r) };
 }
-const redeem = (l, ticket, sessionId = 's1', extra = {}, at) => redeemTicket(l, { ticket, sessionId, ...extra }, at);
+const redeem = (l, ticket, sessionId = 's1', extra = {}, at) => redeemTicket(l, { ticket, sessionId, actor: 'acct-1', ...extra }, at);
 
 test('mint: the ticket text, and a ledger that holds only a hash', () => {
   const { l, r, ticket, expiresAt } = held();
@@ -61,6 +61,7 @@ test('every refusal has its code and next action and changes nothing', () => {
   refusedWith(l, redeem(l, ['brt', parts[1], 'res-9', parts[3]].join('.')), 'TICKET_FORGED');
   refusedWith(l, redeem(l, ['brt', 'BURN-2', parts[2], parts[3]].join('.')), 'TICKET_WRONG_ISSUE');
   refusedWith(l, redeem(l, ticket, 's1', { actor: 'acct-other' }), 'TICKET_WRONG_ACTOR');
+  for (const actor of [undefined, null, '', '  ', 7]) refusedWith(l, redeem(l, ticket, 's1', { actor }), 'TICKET_NO_ACTOR');
   refusedWith(l, redeem(l, ticket, ''), 'TICKET_NO_SESSION');
   refusedWith(l, redeem(l, ticket, 'unknown'), 'TICKET_NO_SESSION');
   refusedWith(l, redeem(l, ticket, null), 'TICKET_NO_SESSION');
@@ -253,9 +254,37 @@ test('summary and stored rows: session tags only, no hash; old and damaged ledge
   assert.deepEqual([old.spentUsd, old.reservations[0].remainingUsd, old.reservations[0].usedUsd], [0.25, 0.75, 0.25]);
 });
 
-test('settings: no record keeps tickets optional, Done closed on error, and an agent\'s own account from confirming', () => {
-  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', explicit: false });
-  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'allow', doneProof: 'every-issue', selfConfirm: 'allow' }), { ticketsRequired: true, doneOnError: 'allow', doneProof: 'every-issue', spendProof: 'reported', selfConfirm: 'allow', explicit: true });
+test('settings: no record keeps tickets optional and an agent\'s own account from confirming; nothing opens Done on error', () => {
+  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', maxPointUsd: 10000, explicit: false });
+  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'allow', doneProof: 'every-issue', selfConfirm: 'allow' }), { ticketsRequired: true, doneProof: 'every-issue', spendProof: 'reported', selfConfirm: 'allow', maxPointUsd: 10000, explicit: true }, 'doneOnError from an older version is ignored');
   assert.equal(normalizeSettings({ tickets: 'required', doneProof: 'agent-work' }).doneProof, 'agent-touched', 'its name before version 4');
-  assert.deepEqual(normalizeSettings({ tickets: 'optional', doneOnError: 'x' }), { ticketsRequired: false, doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', explicit: true });
+  for (const bad of [0, 1e15, '100', Infinity]) assert.equal(normalizeSettings({ maxPointUsd: bad }).maxPointUsd, 10000, String(bad));
+  assert.deepEqual(normalizeSettings({ tickets: 'optional', maxPointUsd: 1000 }), { ticketsRequired: false, doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', maxPointUsd: 1000, explicit: true });
+});
+
+test('one reported amount over the limit is neither spent nor held, under any name, and closes only its own issue', () => {
+  const POLICY = { ...STRICT, maxPointUsd: 10000 };
+  for (const costUsd of [10000.01, 1e15, Number.MAX_VALUE, Infinity]) {
+    for (const source of ['logs', 'metrics']) {
+      const { l, r, ticket } = held();
+      redeem(l, ticket);
+      const out = applyPoints(l, [pt('s1', costUsd, { source, metric: 'cost', type: '', temporality: 'delta', value: costUsd })], undefined, POLICY);
+      assert.deepEqual([l.spentUsd, heldUsd(l), r.remainingUsd], [0, 0, 2], `${source} ${costUsd}`);
+      assert.deepEqual(out.refused, [{ code: 'COST_OUT_OF_RANGE', usd: 0 }], `${source} ${costUsd}`);
+      assert.deepEqual(summary(l).outOfRange, { count: 1, limitUsd: 10000 });
+      assert.equal(normalizeLedger(JSON.parse(JSON.stringify(l)), 'BURN-1').outOfRange.count, 1, 'it survives storage');
+    }
+  }
+});
+
+test('an amount at the limit counts, the good points beside a bad one count, and with no policy the default limit applies', () => {
+  const at = emptyLedger('BURN-1', 20000);
+  applyPoints(at, [pt('s', 10000)], undefined, {});
+  assert.equal(at.spentUsd, 10000);
+  const mixed = emptyLedger('BURN-1', 10);
+  const out = applyPoints(mixed, [pt('s', 0.5), pt('s', 10001), pt('s', 0.25)], undefined, {});
+  assert.deepEqual([mixed.spentUsd, out.refused.map((x) => x.code)], [0.75, ['COST_OUT_OF_RANGE']]);
+  const low = emptyLedger('BURN-1', 1000);
+  applyPoints(low, [pt('s', 101)], undefined, { maxPointUsd: 100 });
+  assert.deepEqual([low.spentUsd, low.outOfRange.limitUsd], [0, 100]);
 });

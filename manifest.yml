@@ -75,7 +75,7 @@ modules:
           type: number
           searchAlias: burnrateBudgetUsd
         # What the Done validator would answer now: ready, under-reported, over-budget, over-project-cap, unreported, held,
-        # no-ticket, no-receipt, provider-pending, not-in-provider-log, record-altered or cannot-check.
+        # no-ticket, no-receipt, provider-pending, not-in-provider-log, out-of-range, record-altered or cannot-check.
         - path: search.status
           type: string
           searchAlias: burnrateStatus
@@ -92,18 +92,20 @@ modules:
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
-      description: Refuses the transition while the provider's signed usage receipt shows more AI cost than was reported, the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check, unless a site admin chose otherwise.
+      description: Refuses the transition while the provider's signed usage receipt shows more AI cost than was reported, the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check.
       function: validate
       projectTypes:
         - company-managed
         - team-managed
   jira:workflowCondition:
     # Optional: hides the transition instead of refusing it, from the copy of Burnrate's answer on the issue. Jira evaluates it
-    # with no call to the app. It is only the polite half: the copy can be behind, so keep the validator on the same transition.
+    # with no call to the app. It fails closed: only a copy that says ready shows the transition, so no copy, a damaged one or
+    # cannot-check hides it. Opening the issue writes the first copy (src/property.js ensure). The copy can be behind and anyone who
+    # can edit the issue can write it, so keep the validator on the same transition.
     - key: burnrate-condition
       name: Burnrate budget condition
-      description: Hides the transition while the issue's Burnrate status says Done would be refused. Costs no app call. Use it together with the Burnrate budget validator, which reads the record itself and has the last word.
-      expression: issue.properties['burnrate'] == null || issue.properties['burnrate'].search == null || ['ready', 'cannot-check'].includes(issue.properties['burnrate'].search.status)
+      description: Hides the transition unless the issue's Burnrate status says Done would be allowed. An issue with no status yet stays hidden until somebody opens it. Costs no app call. Use it together with the Burnrate budget validator, which reads the record itself and has the last word.
+      expression: issue.properties['burnrate'] != null && issue.properties['burnrate'].search != null && issue.properties['burnrate'].search.status == 'ready'
       projectTypes:
         - company-managed
         - team-managed
@@ -126,6 +128,10 @@ modules:
       urlFormat: v2
       response:
         type: dynamic
+    # The hook's endpoint, not a second MCP product: agents reserve through rovo:mcp below. Claude Code's hook is a plain local
+    # process with no Jira sign-in, so it cannot call rovo:mcp. Here it reads the budget before each tool call, records a stop
+    # and redeems a ticket, and the gateway job posts its signed receipts. Every call needs the secret of one project, or for a
+    # receipt a valid Ed25519 signature. JSON-RPC here lets a stopped agent read and ask; with spend tickets required it cannot reserve.
     - key: mcp-endpoint
       function: mcp
       urlFormat: v2
@@ -316,7 +322,7 @@ modules:
           description: Ends the rule with Burnrate's reason instead of going on
       outputs:
         status:
-          description: ready, under-reported, over-budget, over-project-cap, unreported, held, no-ticket, no-receipt, provider-pending, not-in-provider-log or record-altered
+          description: ready, under-reported, over-budget, over-project-cap, unreported, held, no-ticket, no-receipt, out-of-range, provider-pending, not-in-provider-log or record-altered
           type: string
           nullable: false
         doneAllowed:
@@ -442,7 +448,7 @@ resources:
   - key: automation-ask-ui
     path: static/automation-ask/dist
 permissions:
-  # Minimal scopes, each used: storage:app = KVS ledgers, lock keys and the encrypted receipt key.
+  # Minimal scopes, each used: storage:app = KVS ledgers, their counters, locks and the encrypted receipt key.
   # read:jira-work = asUser bulkfetch and search (visibility filter, titles, sprint), mypermissions
   # (Browse/Edit/Administer-projects checks) and reading the `burnrate` issue property.
   # write:jira-work = asApp PUT of that property and asApp issue comments (over budget, approve,
@@ -458,6 +464,19 @@ permissions:
     - manage:jira-configuration
     - report:personal-data
 app:
+  storage:
+    entities:
+      # Custom entities, because Forge checks a condition only on these. Both are what makes a write atomic (src/transact.js).
+      - name: ledger-revision
+        attributes:
+          seq:
+            type: integer
+      - name: write-lock
+        attributes:
+          token:
+            type: string
+          expiresAt:
+            type: integer # seconds
   # One app on one site. Jira is where it works; a site without Confluence only lacks the macro.
   compatibility:
     jira:

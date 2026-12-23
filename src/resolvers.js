@@ -20,7 +20,7 @@
 //   jira.listRecentIssues?(limit) -> [{key}] issues the caller can browse, newest first (sample seed targets)
 //   secretStore?: { list() -> [{projectKey, record}], get(projectKey) -> record | null, reveal(projectKey) -> secret | null,
 //                   put(projectKey, secret, record), remove(projectKey) }      one agent secret per project (src/secret.js)
-//   getSettings?() -> {ticketsRequired, doneOnError, doneProof, spendProof, selfConfirm, explicit}   src/settings.js; throws when unreadable
+//   getSettings?() -> {ticketsRequired, doneProof, spendProof, selfConfirm, maxPointUsd, explicit}   src/settings.js; throws when unreadable
 //   setSettings?(record)                                          stores the settings with updatedAt and updatedBy
 //   withProjectLock?(projectKey, issueKey, fn), listProjectLedgers?(projectKey)   src/project.js
 //   syncProject?(projectKey)                     republish the JQL properties of a project (src/property.js)
@@ -29,7 +29,7 @@ import { callTool, ISSUE_KEY_RE, READONLY } from './mcp.js';
 import { inProject, loadProjectCapInfo } from './project.js';
 import { cannotCheckMessage, checkDone, coverageGap, doneDecision, doneRulesOf, providerFor, receiptWaived } from './done.js';
 import { confirmRefusal, waitsFor, summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase, gapUsd, offLog } from './budget.js';
-import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF, SPEND_PROOF, SELF_CONFIRM } from './settings.js';
+import { TICKET_MODES, DONE_PROOF, SPEND_PROOF, SELF_CONFIRM, MAX_POINT_USD, normalizeSettings } from './settings.js';
 import { isPublicKey, keyRecord } from './provider.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
@@ -162,6 +162,7 @@ export async function getLedger({ context }, deps) {
   // harness has no Jira and omits it).
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
+  await deps.ensureProperty?.(l);
   const { project } = await loadProjectCapInfo(deps, issueKey, l); // fail-soft here: panel still shows the issue budget
   const [rules, provider] = await rulesFor(deps);
   const s = withRules(summary(l, project), l, rules, provider);
@@ -337,8 +338,8 @@ export async function confirmForIssue({ payload, context }, deps) {
 async function settingsFor(deps) {
   if (typeof deps.getSettings !== 'function') return {};
   try {
-    const { ticketsRequired, doneOnError, doneProof, spendProof, selfConfirm, explicit } = await deps.getSettings();
-    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, spendProof: spendProof || 'reported', selfConfirm: selfConfirm || 'refuse', explicit: explicit === true } };
+    const { ticketsRequired, doneProof, spendProof, selfConfirm, maxPointUsd, explicit } = { ...normalizeSettings(null), ...(await deps.getSettings()) };
+    return { settings: { ticketsRequired: ticketsRequired === true, doneProof, spendProof, selfConfirm, maxPointUsd, explicit: explicit === true } };
   } catch { return { settings: null }; }
 }
 
@@ -504,7 +505,7 @@ export async function setSiteSettings({ payload, context }, deps) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return NO_SETTINGS;
   const given = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   const keys = Object.keys(given).filter((k) => given[k] !== undefined);
-  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF, spendProof: SPEND_PROOF, selfConfirm: SELF_CONFIRM };
+  const allowed = { tickets: TICKET_MODES, doneProof: DONE_PROOF, spendProof: SPEND_PROOF, selfConfirm: SELF_CONFIRM, maxPointUsd: MAX_POINT_USD };
   if (!keys.length || !keys.every((k) => Object.hasOwn(allowed, k) && allowed[k].includes(given[k]))) {
     return { ok: false, reason: `send ${Object.entries(allowed).map(([k, v]) => `${k} (${v.join(' or ')})`).join(', ')}, nothing else` };
   }
@@ -514,10 +515,10 @@ export async function setSiteSettings({ payload, context }, deps) {
     const current = await deps.getSettings();
     await deps.setSettings({
       tickets: given.tickets ?? (current.ticketsRequired ? 'required' : 'optional'),
-      doneOnError: given.doneOnError ?? current.doneOnError,
       doneProof: given.doneProof ?? current.doneProof,
       spendProof: given.spendProof ?? current.spendProof,
       selfConfirm: given.selfConfirm ?? current.selfConfirm,
+      maxPointUsd: given.maxPointUsd ?? current.maxPointUsd,
       updatedAt: new Date().toISOString(), updatedBy: actor,
     });
   } catch (e) { return { ok: false, reason: `Could not store the settings: ${String(e?.message || e)}` }; }
@@ -554,7 +555,7 @@ async function startStrict(deps, actor) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return;
   try {
     if ((await deps.getSettings()).explicit) return;
-    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', updatedAt: new Date().toISOString(), updatedBy: actor });
+    await deps.setSettings({ tickets: 'required', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', maxPointUsd: MAX_POINT_USD[0], updatedAt: new Date().toISOString(), updatedBy: actor });
   } catch (e) { console.log('Burnrate could not set the new-install settings', String(e)); }
 }
 
@@ -672,13 +673,9 @@ export async function trySampleRefusal({ payload, context }, deps) {
   if (kind === 'done') {
     const rules = await doneRulesOf(deps);
     const { decision, error } = await checkDone(copy, deps, rules);
-    const blocked = Boolean(error) && rules.doneOnError !== 'allow';
-    const passes = error
-      ? 'Burnrate could not check this, and this site lets Done through when that happens.'
-      : `No Burnrate rule refuses ${issueKey}, so Burnrate would let Done through.`;
     return {
-      ok: true, kind, issueKey, dryRun: true, refused: decision.refused || blocked, verdict: decision.verdict, code: decision.code, doneGate,
-      reason: decision.refused ? decision.message : blocked ? cannotCheckMessage(issueKey) : passes,
+      ok: true, kind, issueKey, dryRun: true, refused: decision.refused || Boolean(error), verdict: decision.verdict, code: decision.code, doneGate,
+      reason: decision.refused ? decision.message : error ? cannotCheckMessage(issueKey) : `No Burnrate rule refuses ${issueKey}, so Burnrate would let Done through.`,
       note: `Dry run: the validator rule on a copy of the ledger. Nothing was written and no Jira transition ran.${doneGate === 'attached' ? '' : ' Jira enforces it once an admin attaches the validator to Done.'}`,
     };
   }
@@ -699,10 +696,10 @@ export const resolverFns = { getLedger, setBudget, approve, reject, approveForIs
 // --- Workflow validator: the Done rule (src/done.js), plus the record that it ran.
 // Refused, in this order: over budget; project over its AI cap and an agent worked here; the stored record does not match
 // its signature; an agent reservation with no reported cost; cost held for lack of a ticket; cost counted with no ticket
-// behind it; no receipt at all. So a deleted hook or silent telemetry is refused for what is missing, in Jira, whatever
-// the developer's machine did. A person's confirmation in the panel answers the last five.
-// When Burnrate cannot check (load, lock, key, save or project-cap failure) it refuses too, unless a site admin chose
-// 'allow'. A ledger already read and refused stays refused either way. If Forge itself does not run this function,
+// behind it; a cost report out of range; no receipt at all. So a deleted hook or silent telemetry is refused for what is missing, in Jira, whatever
+// the developer's machine did. A person's confirmation in the panel answers the last six.
+// When Burnrate cannot check (load, lock, key, save or project-cap failure) it refuses too, and no setting
+// turns that off. A ledger already read and refused stays refused either way. If Forge itself does not run this function,
 // nothing here applies: that is outside the app's control.
 // Recording gateSeenAt goes through transact like every mutation, so the validator can never clobber spend that landed
 // concurrently. Exact-budget rule (see verdict): spent AT the budget refuses Done, same as the hook denies.
@@ -736,11 +733,7 @@ export async function validate(args, deps) {
     return out;
   } catch (e) {
     if (seen?.refused) return { result: false, errorMessage: seen.message };
-    if (rules.doneOnError !== 'allow') {
-      console.log('Burnrate validator could not check, refusing the transition', String(e));
-      return { result: false, errorMessage: cannotCheckMessage(issueKey) };
-    }
-    console.log('Burnrate validator could not check, allowing the transition as this site is set to', String(e));
-    return { result: true, warning: 'Burnrate gate unavailable; transition allowed.' };
+    console.log('Burnrate validator could not check, refusing the transition', String(e));
+    return { result: false, errorMessage: cannotCheckMessage(issueKey) };
   }
 }

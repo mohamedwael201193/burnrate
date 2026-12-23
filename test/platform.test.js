@@ -38,7 +38,7 @@ const attr = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v
 let n = 0;
 const spend = async (key, cost, ticket) => {
   const logRecords = [{ body: { stringValue: 'claude_code.api_request' }, attributes: [attr('session.id', `s-${key}`), attr('request_id', `p${++n}`), attr('cost_usd', cost)] }];
-  const out = await app.ingest({ method: 'POST', headers: { 'x-burnrate-secret': [agentSecret(key.split('-')[0])], ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}) }, userPath: '', queryParameters: {},
+  const out = await app.ingest({ method: 'POST', headers: { 'x-burnrate-secret': [agentSecret(key.split('-')[0])], 'x-burnrate-actor': [AGENT], ...(ticket ? { 'x-burnrate-ticket': [ticket] } : {}) }, userPath: '', queryParameters: {},
     body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', key)] }, scopeLogs: [{ logRecords }] }] }) });
   assert.equal(out.statusCode, 200, out.body);
 };
@@ -221,7 +221,7 @@ test('receipt: covers the whole record: every figure, name, event and mark, and 
     (x) => { x.sampleSpendUsd = 1; }, (x) => { x.held = []; }, (x) => { x.held[0].usd = 0; }, (x) => { x.reservations = []; }, (x) => { x.reservations[0].status = 'open'; },
     (x) => { x.reservations[0].reportedAt = null; }, (x) => { delete x.reservations[0].reportedAt; }, (x) => { x.reservations[0].who = 'b'; }, (x) => { x.reservations[0].via = 'atlassian'; },
     (x) => { x.events = [{ kind: 'spend' }]; }, (x) => { x.sampleSeed = { demo: true }; }, (x) => { x.tokens = 1; }, (x) => { x.anything = 1; }, (x) => { x.reservations[0].session = 'other'; }, (x) => { x.increaseRequests[0].status = 'approved'; },
-    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 1; }, (x) => { x.receipt.v = 2; }, (x) => { x.receipt.v = 4; },
+    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 1; }, (x) => { x.receipt.v = 2; }, (x) => { x.receipt.v = 3; },
     (x) => { x.verified.usd = 0.01; }, (x) => { x.verified = null; }, (x) => { x.verified.through = '2030-01-01T00:00:00.000Z'; }, (x) => { x.offLogUsd = 1; },
   ]) assert.equal(state(change), 'altered', String(change));
   assert.equal(state(() => {}, 'BURN-2'), 'altered', 'another issue');

@@ -67,12 +67,12 @@ test('issue badge: spend against budget, or why Done would be refused; a failure
 });
 
 // Jira evaluates the expression; this checks its logic for every status the app writes, by running it as JavaScript.
-test('workflow condition: hides the transition exactly for the statuses Done refuses, and shows it with no copy to go by', () => {
+test('workflow condition: shows the transition only for the status Done accepts, and hides it with no copy to go by', () => {
   const yml = fs.readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   const show = new Function('issue', `return ${yml.match(/^ {6}expression: (.+)$/m)[1]}`);
   const on = (value) => show({ properties: value === undefined ? {} : { burnrate: value } });
-  assert.deepEqual([on(undefined), on(null), on({ verdict: 'within' })], [true, true, true]);
+  assert.deepEqual([on(undefined), on(null), on({ verdict: 'within' }), on({ search: null }), on({ search: {} })], [false, false, false, false, false]);
   const statuses = yml.match(/# What the Done validator would answer now: ([\s\S]*?)\.\n/)[1].replace(/\n\s*#/g, '').split(/, | or /).map((s) => s.trim()).filter(Boolean);
   assert.ok(statuses.length > 10, statuses.join());
-  for (const status of statuses) assert.equal(on({ search: { status } }), ['ready', 'cannot-check'].includes(status), status);
+  for (const status of statuses) assert.equal(on({ search: { status } }), status === 'ready', status);
 });

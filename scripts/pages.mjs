@@ -11,7 +11,7 @@ const OUT = 'static/landing';
 const E = 'docs/evidence';
 export const PAGES = {
   'judges.html': { title: 'Judge guide', from: ['JUDGES.md'] },
-  'proof.html': { title: 'Proof', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/PROVIDER-LIVE.md`, `${E}/V4-LIVE.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/GATE-SESSION.md`, `${E}/BILLING-SESSION.md`, `${E}/CODING-SESSION.md`, `${E}/SETUP-SESSION.md`, `${E}/JUDGE-RUN.md`] },
+  'proof.html': { title: 'Proof', from: [`${E}/FOUNDATION-LIVE.md`, `${E}/PRODUCTION-DEPLOY.md`, `${E}/PROVIDER-LIVE.md`, `${E}/V4.1-LIVE.md`, `${E}/V4-LIVE.md`, `${E}/ROVO-OAUTH-LIVE.md`, `${E}/GATE-SESSION.md`, `${E}/BILLING-SESSION.md`, `${E}/CODING-SESSION.md`, `${E}/SETUP-SESSION.md`, `${E}/JUDGE-RUN.md`] },
   'privacy.html': { title: 'Privacy', from: ['PRIVACY.md'] },
   'support.html': { title: 'Support', from: ['SUPPORT.md'] },
 };

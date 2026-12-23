@@ -216,32 +216,44 @@ test('manifest: Jira required, Confluence optional, rovo:mcp tools match action 
   assert.match(y, /rovo:\n {4}tag: burnrate/);
 });
 
-test('kvs lock adapter: create-if-absent contention, leaked-lock takeover after logical expiry, owner-only release', async () => {
+// An entity store with Forge's rules: create fails when the key exists, replace and remove when the token differs.
+function lockStore() {
   const store = new Map();
-  const lock = createKvsLock({
-    get: async (k) => store.get(k),
-    set: async (k, v, o) => { if (o?.keyPolicy === 'FAIL_IF_EXISTS' && store.has(k)) throw new Error('KEY_CONFLICT'); store.set(k, v); },
-    del: async (k) => store.delete(k),
-    lockKey: (k) => `lock:${k}`, expiryMs: 1000, sleepMs: async () => {},
-  });
+  const mine = (k, token) => { if (store.get(k)?.token !== token) throw new Error('CONDITION_NOT_MET'); };
+  return { store, ops: {
+    get: async (k) => { await tick(1); return copyOf(store.get(k)); },
+    create: async (k, v) => { await tick(1); if (store.has(k)) throw new Error('KEY_CONFLICT'); store.set(k, v); },
+    replace: async (k, v, token) => { await tick(1); mine(k, token); store.set(k, v); },
+    remove: async (k, token) => { await tick(1); mine(k, token); store.delete(k); },
+    lockKey: (k) => `lock:${k}`, expiryMs: 1000,
+  } };
+}
+const copyOf = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const expire = (store) => { store.get('lock:BURN-1').expiresAt = Math.floor(Date.now() / 1000) - 1; }; // its holder died
+
+test('kvs lock adapter: create-if-absent contention, leaked-lock takeover after logical expiry, owner-only release', async () => {
+  const { store, ops } = lockStore();
+  const lock = createKvsLock(ops);
   assert.equal(await lock.tryLock('BURN-1', 'tok-a'), true);
   await assert.rejects(() => lock.tryLock('BURN-1', 'tok-b')); // held, not expired
-  await lock.releaseLock('BURN-1', 'tok-b'); // not the owner: no-op
+  await assert.rejects(() => lock.releaseLock('BURN-1', 'tok-b')); // not the owner
   assert.equal(store.get('lock:BURN-1').token, 'tok-a');
-  store.get('lock:BURN-1').expiresAt = Date.now() - 1; // holder died, lock leaked
+  expire(store);
   assert.equal(await lock.tryLock('BURN-1', 'tok-b'), true); // takeover
+  await assert.rejects(() => lock.releaseLock('BURN-1', 'tok-a'), 'the old holder cannot free the new holder\'s lock');
   assert.equal(store.get('lock:BURN-1').token, 'tok-b');
   await lock.releaseLock('BURN-1', 'tok-b');
   assert.equal(store.has('lock:BURN-1'), false);
-  // No KVS ttl is ever requested (ghost keys block FAIL_IF_EXISTS past expiry).
-  let sawTtl = false;
-  const lock2 = createKvsLock({
-    get: async () => undefined,
-    set: async (k, v, o) => { if (o?.ttl) sawTtl = true; },
-    del: async () => {}, lockKey: (k) => k,
-  });
-  await lock2.tryLock('BURN-2', 't');
-  assert.equal(sawTtl, false);
+});
+
+test('kvs lock adapter: of twenty takers of one expired lock, exactly one gets it', async () => {
+  const { store, ops } = lockStore();
+  const lock = createKvsLock(ops);
+  await lock.tryLock('BURN-1', 'dead');
+  expire(store);
+  const outs = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => lock.tryLock('BURN-1', `t${i}`)));
+  assert.equal(outs.filter((o) => o.value === true).length, 1);
+  assert.equal(store.get('lock:BURN-1').token, `t${outs.findIndex((o) => o.value === true)}`);
 });
 
 // --- Dashboard queue (approve/reject/partial), project caps, alert80/forecast/CSV, Jira comments ---

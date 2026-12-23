@@ -22,5 +22,5 @@
     "reconcile": "node scripts/reconcile.mjs"
   },
   "type": "module",
-  "version": "4.0.0"
+  "version": "4.1.0"
 }

@@ -1,5 +1,6 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
-// Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
+// Hosted on the hook's Forge webtrigger, as the way for a stopped agent to read its budget and ask for more while the Atlassian
+// MCP server is out of reach. Where the site requires spend tickets it reserves nothing: that takes a signed-in Jira user.
 import { summary, reportedUsd, reserve, release, requestIncrease, forecast, fmtUsd, holdsSample, refusal, heldPhrase, projectKeyOf, MAX_IDEMPOTENCY_KEY } from './budget.js';
 import { mintTicket } from './ticket.js';
 import { inProject, loadProjectCapInfo } from './project.js';
@@ -109,6 +110,10 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   let extra = {};
   if (typeof deps.getSettings === 'function' && (READONLY.has(name) || name === 'reserve_budget')) {
     try { extra = { ticketsRequired: (await deps.getSettings())?.ticketsRequired === true }; } catch { /* left out */ }
+  }
+  // A reservation made here has no Jira user and no ticket, so on such a site no cost could ever count against it.
+  if (!atlassian && name === 'reserve_budget' && extra.ticketsRequired) {
+    return say(refusal('ATLASSIAN_MCP_REQUIRED', 'This site requires spend tickets, and only the Atlassian MCP server gives them. Reserve with reserve-budget there.'), true);
   }
   if (name === 'reconcile_status') return say(await reconcileStatus(await deps.load(issueKey), deps));
   const run = (l, project) => dispatch(name, args, l, who, opts, project, extra, say);
@@ -229,7 +234,7 @@ export async function handleRpc(msg, deps, projectKey = null) {
       return ok(msg.id, {
         protocolVersion: SUPPORTED_VERSIONS.includes(wanted) ? wanted : SUPPORTED_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'burnrate', title: 'Burnrate+ budget guard', version: '4.0.0' },
+        serverInfo: { name: 'burnrate', title: 'Burnrate+ budget guard', version: '4.1.0' },
         instructions: 'Reserve budget with reserve_budget before spending on a Jira issue. If refused, call request_increase and stop; a human approves in Jira.',
       });
     }

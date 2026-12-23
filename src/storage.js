@@ -11,19 +11,20 @@ const MISSING = 'KEY_NOT_FOUND';
 const MAX_KEYS = 25; // per batchGet call
 
 export function createReader(kvs) {
-  async function readMany(keys) {
+  // entity: the name of a custom entity in manifest.yml, or nothing for plain keys.
+  async function readMany(keys, entity) {
     const wanted = [...new Set(keys)]; // a repeated key makes the whole batch fail
     const found = new Map();
     for (let i = 0; i < wanted.length; i += MAX_KEYS) {
-      const { successfulKeys = [], failedKeys = [] } = await kvs.batchGet(wanted.slice(i, i + MAX_KEYS).map((key) => ({ key })));
+      const { successfulKeys = [], failedKeys = [] } = await kvs.batchGet(wanted.slice(i, i + MAX_KEYS).map((key) => (entity ? { key, entityName: entity } : { key })));
       for (const { key, value } of successfulKeys) found.set(key, value);
       for (const { key, error } of failedKeys) {
         if (error?.code === MISSING) continue;
-        const value = await kvs.get(key);
+        const value = await (entity ? kvs.entity(entity) : kvs).get(key);
         if (value !== undefined) found.set(key, value);
       }
     }
     return found;
   }
-  return { readMany, read: async (key) => (await readMany([key])).get(key) ?? null };
+  return { readMany, read: async (key, entity) => (await readMany([key], entity)).get(key) ?? null };
 }

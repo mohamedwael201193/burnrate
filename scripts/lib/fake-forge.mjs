@@ -1,5 +1,5 @@
 // A stand-in for the Forge platform, so src/index.js itself can run offline: key-value storage with its conditional
-// write, encrypted secrets, and the few Jira REST calls the app makes. Nothing here is Burnrate code.
+// writes, custom entities and transactions, encrypted secrets, and the few Jira REST calls the app makes. Nothing here is Burnrate code.
 // Import scripts/lib/forge-loader.mjs before src/index.js to have '@forge/api' and '@forge/kvs' resolve to this file.
 const copy = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const wait = () => new Promise((r) => setImmediate(r)); // every storage call yields, so concurrent calls really interleave
@@ -8,6 +8,8 @@ export const forge = {
   secrets: new Map(), // kept by reset(): it empties one installation's data, and the app may hold its key in memory
   reset() {
     this.kv = new Map();
+    this.entities = new Map(); // entity name -> Map, apart from the plain keys as on Forge
+    this.beforeCommit = null; // awaited once by the next transaction, to stall one writer
     this.properties = new Map(); // issue key -> the `burnrate` issue property
     this.comments = [];
     this.user = null; // who asUser() is
@@ -26,19 +28,56 @@ forge.reset();
 const up = async () => { await wait(); if (forge.down) throw new Error('storage is down'); };
 
 export const WhereConditions = { beginsWith: (prefix) => prefix };
+export const FilterConditions = { equalTo: (v) => (x) => x === v, notExists: () => (x) => x === undefined };
+export class Filter {
+  all = [];
+  and(field, test) { this.all.push([field, test]); return this; }
+  holds(record) { return this.all.every(([field, test]) => test(record?.[field])); }
+}
+const tableOf = (entityName) => {
+  if (!entityName) return forge.kv;
+  if (!forge.entities.has(entityName)) forge.entities.set(entityName, new Map());
+  return forge.entities.get(entityName);
+};
+// Forge refuses an entity number that does not fit 32 bits: a time in milliseconds has to be kept in seconds.
+const typed = (v) => { for (const [k, x] of Object.entries(v)) if (typeof x === 'number' && x !== (x | 0)) throw new Error(`INCORRECT_PROPERTY_TYPE: ${k}`); };
+const put = async (table, k, v, options) => {
+  await up();
+  if (options?.keyPolicy === 'FAIL_IF_EXISTS' && table().has(k)) throw new Error('KEY_CONFLICT');
+  if (table() !== forge.kv) typed(v);
+  table().set(k, copy(v));
+};
 export const kvs = {
   async get(k) { await up(); return copy(forge.kv.get(k)); },
-  async set(k, v, options) {
-    await up();
-    if (options?.keyPolicy === 'FAIL_IF_EXISTS' && forge.kv.has(k)) throw new Error('KEY_CONFLICT');
-    forge.kv.set(k, copy(v));
+  set: (k, v, options) => put(() => forge.kv, k, v, options),
+  entity: (name) => ({
+    async get(k) { await up(); return copy(tableOf(name).get(k)); },
+    set: (k, v, options) => put(() => tableOf(name), k, v, options),
+  }),
+  // All or nothing: every condition is looked at before anything is written.
+  transact() {
+    const steps = [];
+    const t = {
+      set(k, v, entity) { steps.push({ k, v, entity }); return t; },
+      delete(k, entity) { steps.push({ k, entity, gone: true }); return t; },
+      async execute() {
+        const stall = forge.beforeCommit;
+        forge.beforeCommit = null;
+        await stall?.();
+        await up();
+        for (const { k, entity } of steps) if (entity?.conditions && !entity.conditions.holds(tableOf(entity.entityName).get(k))) throw new Error('CONDITION_NOT_MET');
+        for (const { v, entity } of steps) if (entity && v) typed(v);
+        for (const { k, v, entity, gone } of steps) { if (gone) tableOf(entity?.entityName).delete(k); else tableOf(entity?.entityName).set(k, copy(v)); }
+      },
+    };
+    return t;
   },
   async delete(k) { await up(); forge.kv.delete(k); },
   async batchGet(keys) {
     await up();
-    const has = keys.filter(({ key }) => forge.kv.has(key));
+    const has = keys.filter(({ key, entityName }) => tableOf(entityName).has(key));
     return {
-      successfulKeys: has.map(({ key }) => ({ key, value: copy(forge.kv.get(key)) })),
+      successfulKeys: has.map(({ key, entityName }) => ({ key, entityName, value: copy(tableOf(entityName).get(key)) })),
       failedKeys: keys.filter((k) => !has.includes(k)).map(({ key }) => ({ key, error: { code: 'KEY_NOT_FOUND' } })),
     };
   },

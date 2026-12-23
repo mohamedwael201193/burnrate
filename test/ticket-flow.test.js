@@ -46,13 +46,13 @@ const attr = (key, v) => ({ key, value: typeof v === 'number' ? { doubleValue: v
 let n = 0;
 const rec = (session, cost, id = `r${++n}`) => ({ body: { stringValue: 'claude_code.api_request' }, attributes: [attr('session.id', session), attr('request_id', id), attr('cost_usd', cost), attr('input_tokens', 10)] });
 const otlp = (records, issue = 'BURN-1') => ({ resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', issue)] }, scopeLogs: [{ logRecords: records }] }] });
-async function ingest(deps, records, { ticket, actor, issue } = {}) {
+async function ingest(deps, records, { ticket, actor = AGENT, issue } = {}) {
   const headers = { ...(ticket === undefined ? {} : { 'X-Burnrate-Ticket': ticket }), ...(actor ? { 'x-burnrate-actor': actor } : {}) };
   const res = await handleIngest(request(otlp(records, issue), headers), deps, SECRET);
   return { status: res.statusCode, ...JSON.parse(res.body) };
 }
 async function redeem(deps, body) {
-  const res = await handleMcpRequest(request({ issueKey: 'BURN-1', ...body }, {}, '/burnrate/ticket'), deps, SECRET);
+  const res = await handleMcpRequest(request({ issueKey: 'BURN-1', actor: AGENT, ...body }, {}, '/burnrate/ticket'), deps, SECRET);
   return { status: res.statusCode, ...JSON.parse(res.body) };
 }
 async function tool(deps, name, args) {
@@ -94,6 +94,7 @@ const BAD = {
   TICKET_REUSED: async (deps, t) => { assert.equal((await redeem(deps, { ticket: t, sessionId: 'first' })).ok, true); return t; },
   TICKET_NO_SESSION: async (deps, t) => t,
   TICKET_WRONG_ACTOR: async (deps, t) => t,
+  TICKET_NO_ACTOR: async (deps, t) => t,
 };
 for (const [name, spoil] of Object.entries(BAD)) {
   const code = name.split(' ')[0];
@@ -102,7 +103,7 @@ for (const [name, spoil] of Object.entries(BAD)) {
       const deps = mk({ tickets });
       const ticket = await spoil(deps, (await reserveT(deps, 1)).ticket);
       const session = code === 'TICKET_NO_SESSION' ? 'unknown' : 'thief';
-      const actor = code === 'TICKET_WRONG_ACTOR' ? 'acct-x' : undefined;
+      const actor = { TICKET_WRONG_ACTOR: 'acct-x', TICKET_NO_ACTOR: '' }[code] ?? AGENT;
       const before = copy(ledger(deps).reservations[0]);
       const direct = await redeem(deps, { ticket, sessionId: session, actor });
       assert.deepEqual([direct.status, direct.ok, direct.code, Boolean(direct.nextAction)], [403, false, code, true], `${name} ${tickets}`);
@@ -198,7 +199,7 @@ test('the site secret alone cannot add spend in required mode', async () => {
     assert.equal((await ingest(deps, [rec('a', 0.2)], extra)).status, 403);
   }
   assert.equal(ledger(deps).spentUsd, 0);
-  assert.deepEqual(ledger(deps).reservations.map((r) => r.usedUsd), [0, 0]);
+  assert.deepEqual(ledger(deps).reservations.map((r) => r.usedUsd), [0]);
 });
 
 test('settings unreadable: ingest answers 503 and writes nothing', async () => {
@@ -213,15 +214,24 @@ test('get_budget, spend_report and reserve_budget say whether tickets are requir
   for (const tickets of ['required', 'optional']) {
     const deps = mk({ tickets });
     for (const [name, args] of [['get_budget', {}], ['spend_report', {}], ['reserve_budget', { amountUsd: 1 }]]) {
-      assert.equal((await tool(deps, name, args)).ticketsRequired, tickets === 'required', name);
+      assert.equal((await act(deps, name, args)).ticketsRequired, tickets === 'required', name);
     }
+    assert.equal((await tool(deps, 'get_budget')).ticketsRequired, tickets === 'required');
     delete deps.getSettings;
     assert.ok(!('ticketsRequired' in await tool(deps, 'get_budget')));
   }
 });
 
-test('the backup MCP path gets no ticket, whatever the arguments say', async () => {
+test('the backup MCP path cannot reserve where tickets are required, and is told where to go', async () => {
   const deps = mk();
+  const out = await tool(deps, 'reserve_budget', { amountUsd: 1, via: 'atlassian' });
+  assert.deepEqual([out.ok, out.code, out.nextAction, 'ticket' in out], [false, 'ATLASSIAN_MCP_REQUIRED', 'use_atlassian_mcp', false]);
+  assert.equal(ledger(deps).reservations.length, 0);
+  assert.equal((await act(deps, 'reserve_budget', { amountUsd: 1 })).ok, true, 'rovo:mcp still reserves');
+});
+
+test('the backup MCP path gets no ticket, whatever the arguments say', async () => {
+  const deps = mk({ tickets: 'optional' });
   const out = await tool(deps, 'reserve_budget', { amountUsd: 1, via: 'atlassian' });
   assert.deepEqual([out.ok, 'ticket' in out, 'expiresAt' in out], [true, false, false]);
   assert.equal(ledger(deps).reservations[0].ticketHash, undefined);
@@ -332,7 +342,7 @@ test('a new install starts strict; an existing one, or one that cannot be read, 
   const fresh = mk({ tickets: null });
   fresh.secretStore = store();
   assert.equal((await rotateInstallSecret(admin({ projectKey: 'BURN' }), fresh)).ok, true);
-  assert.deepEqual([fresh.state.settings.tickets, fresh.state.settings.doneOnError, fresh.state.settings.doneProof, fresh.state.settings.updatedBy], ['required', 'block', 'agent-touched', 'acct-admin']);
+  assert.deepEqual([fresh.state.settings.tickets, fresh.state.settings.maxPointUsd, fresh.state.settings.doneProof, fresh.state.settings.updatedBy], ['required', 10000, 'agent-touched', 'acct-admin']);
   assert.deepEqual([...accountsIn(fresh.state.settings).keys()], ['acct-admin']);
   for (const opts of [{ rows: { BURN: { hash: 'a'.repeat(64) } } }, { rows: { OTHER: { hash: 'a'.repeat(64) } } }, { broken: true }]) {
     const deps = mk({ tickets: null });
@@ -358,15 +368,15 @@ test('site settings resolvers: verified site admin only, strict input, shown in 
   no.jira.canSiteAdmin = async () => false;
   assert.equal((await setSiteSettings(admin({ tickets: 'optional' }), no)).ok, false);
   assert.equal((await getSiteSettings(admin(), no)).ok, false);
-  for (const bad of [undefined, {}, { tickets: 'yes' }, { doneOnError: true }, { doneProof: 'never' }, { tickets: 'required', updatedBy: 'x' }, ['required']]) {
+  for (const bad of [undefined, {}, { tickets: 'yes' }, { doneOnError: 'allow' }, { doneOnError: 'block' }, { maxPointUsd: 5 }, { maxPointUsd: '10000' }, { maxPointUsd: 1e15 }, { doneProof: 'never' }, { tickets: 'required', updatedBy: 'x' }, ['required']]) {
     assert.equal((await setSiteSettings(admin(bad), deps)).ok, false, JSON.stringify(bad));
   }
   assert.equal(deps.state.settings, null);
   const set = await setSiteSettings(admin({ tickets: 'required' }), deps);
-  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneOnError: 'block', doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', explicit: true }]);
-  await setSiteSettings(admin({ doneOnError: 'allow', doneProof: 'every-issue', selfConfirm: 'allow' }), deps);
-  assert.deepEqual([deps.state.settings.tickets, deps.state.settings.doneOnError, deps.state.settings.doneProof, deps.state.settings.selfConfirm, deps.state.settings.updatedBy], ['required', 'allow', 'every-issue', 'allow', 'acct-admin']);
-  assert.equal((await getSiteSettings(admin(), deps)).settings.doneOnError, 'allow');
+  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneProof: 'agent-touched', spendProof: 'reported', selfConfirm: 'refuse', maxPointUsd: 10000, explicit: true }]);
+  await setSiteSettings(admin({ maxPointUsd: 100, doneProof: 'every-issue', selfConfirm: 'allow' }), deps);
+  assert.deepEqual([deps.state.settings.tickets, deps.state.settings.maxPointUsd, deps.state.settings.doneProof, deps.state.settings.selfConfirm, deps.state.settings.updatedBy], ['required', 100, 'every-issue', 'allow', 'acct-admin']);
+  assert.equal((await getSiteSettings(admin(), deps)).settings.maxPointUsd, 100);
   const info = await getConnectInfo(admin(), deps);
   assert.deepEqual([info.accountId, info.settings.ticketsRequired], ['acct-admin', true]);
   const dash = await getDashboard(admin(), deps);

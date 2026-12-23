@@ -164,13 +164,6 @@ const RULES = [
     ],
   },
   {
-    key: 'doneOnError', title: 'If Burnrate cannot check a budget at Done', value: (s) => s.doneOnError,
-    choices: [
-      ['block', 'Block it', 'Nothing moves to Done until Burnrate can check it again.'],
-      ['allow', 'Let it through', 'An outage does not stop work closing, so an issue can close unchecked.'],
-    ],
-  },
-  {
     key: 'doneProof', title: 'Which issues need a spend receipt at Done', value: (s) => s.doneProof,
     choices: [
       ['agent-touched', 'Where AI work was planned or done', 'A budget, a reservation, a request, reported or billed cost, or a stop makes an issue need one. Work only people did closes freely. On an issue with none of these, an agent that never contacted Burnrate goes unnoticed.'],
@@ -183,6 +176,10 @@ const RULES = [
       ['refuse', 'Another project admin', 'A project admin confirms, but not the account the agent worked under. A site needs two admins for this.'],
       ['allow', 'Single-user mode', 'A project admin may also confirm the cost of an agent that worked under their own account. The record says so each time.'],
     ],
+  },
+  {
+    key: 'maxPointUsd', title: 'The most one request may cost', value: (s) => s.maxPointUsd || 10000,
+    choices: [10000, 1000, 100].map((n) => [n, `$${n.toLocaleString('en-US')}`, `A report of more than $${n.toLocaleString('en-US')} for one request is not counted. Done on that issue then waits for a person.`]),
   },
   {
     key: 'spendProof', title: 'Whose word counts for the cost', value: (s) => s.spendProof || 'reported',

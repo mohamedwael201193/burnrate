@@ -68,7 +68,7 @@ export function EventMeta({ e }) {
     e.kind === 'spend' && e.unreservedUsd > 0 ? `${usd(e.unreservedUsd)} unreserved` : null,
     e.kind === 'expire' && e.count ? plural(e.count, 'reservation') : null,
     e.kind === 'ticket' ? 'a session took up its reservation' : null,
-    e.kind === 'held' ? `not counted: reported ${heldPhrase({ held: [{ code: e.code, usd: 1 }] })}` : null,
+    e.code === 'COST_OUT_OF_RANGE' ? 'not counted: more than one request can cost' : e.kind === 'held' ? `not counted: reported ${heldPhrase({ held: [{ code: e.code, usd: 1 }] })}` : null,
     e.kind === 'spend' && e.adopted ? 'held until the ticket arrived' : null,
     e.kind === 'provider' ? `${usd(e.reportedUsd)} had been reported` : null,
     e.kind === 'confirm' && e.gapUsd > 0 ? `${usd(e.gapUsd)} the provider billed had not been reported` : null,

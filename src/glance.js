@@ -1,5 +1,6 @@
 // The status badge in the issue's right-hand column (jira:issueContext). It answers one question without a click: would Done
-// be refused here, and why. Same rule as the validator (src/done.js); reads only.
+// be refused here, and why. Same rule as the validator (src/done.js). It writes nothing but
+// the issue's first JQL copy (ensureProperty), which the workflow condition needs.
 import { fmtUsd, isBudgetSet } from './budget.js';
 import { doneStatus, receiptWaived, doneRulesOf } from './done.js';
 
@@ -16,6 +17,7 @@ export async function glanceOf(payload, deps) {
   if (typeof issueKey !== 'string' || !KEY.test(issueKey)) return badge('No issue', 'default');
   try {
     const l = await deps.load(issueKey);
+    await deps.ensureProperty?.(l);
     const done = await doneStatus(l, deps);
     if (done.code) return badge(REFUSED[done.code] || 'Needs a person', done.code === 'PROVIDER_PENDING' ? 'inprogress' : 'removed');
     if (receiptWaived(l, await doneRulesOf(deps))) return badge('No AI work', 'default');

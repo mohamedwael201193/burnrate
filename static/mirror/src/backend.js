@@ -143,7 +143,7 @@ export function createMirror(storage) {
   // ---- the agent: a fixed list of calls, each put to the real hook ----
   const agentOf = (k) => (state.agent[k] ||= { next: 0, calls: 0, log: [] });
   const say = (k, entry) => { agentOf(k).log = [...agentOf(k).log, { ...entry, at: new Date().toISOString() }].slice(-40); changed(); };
-  const hookEnv = (k) => ({ BURNRATE_MCP_URL: HOST, BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: k });
+  const hookEnv = (k) => ({ BURNRATE_MCP_URL: HOST, BURNRATE_SECRET: SECRET, BURNRATE_ISSUE: k, BURNRATE_ACTOR: AGENT });
   const hook = (k, toolName) => decide({ input: { hook_event_name: 'PreToolUse', tool_name: toolName, session_id: sessionId(k) }, env: hookEnv(k), fetchImpl });
   const cents = (usd) => Math.floor(usd * 100 + 1e-6) / 100;
   // The agent's first step: reserve through the Atlassian path, then let the hook's PostToolUse code bind the ticket to the

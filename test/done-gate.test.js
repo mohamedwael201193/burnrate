@@ -20,6 +20,7 @@ const UNREPORTED = 'An agent reserved budget here, but no cost was reported. A p
 const BLOCKED = 'Burnrate could not check the AI budget of BURN-1, so Done is refused. Try again in a moment. If it keeps happening, a Jira site admin can see Burnrate Setup.';
 
 // fail: {load, lock, save, cap, settings} are switched on by a test to force that error.
+// doneOnError is a setting older versions stored; 'allow' let Done through during an outage. It must change nothing now.
 function mk({ budget = 10, cap = null, doneOnError } = {}) {
   const db = new Map(['BURN-1', 'BURN-2'].map((k) => [k, emptyLedger(k, budget)]));
   const state = { settings: doneOnError ? { tickets: 'optional', doneOnError } : null, writes: 0, comments: [] };
@@ -55,7 +56,7 @@ let n = 0;
 async function ingest(deps, session, cost, { issue = 'BURN-1', ticket } = {}) {
   const rec = { body: { stringValue: 'claude_code.api_request' }, attributes: [attr('session.id', session), attr('request_id', `g${++n}`), attr('cost_usd', cost)] };
   const body = { resourceLogs: [{ resource: { attributes: [attr('burnrate.issue', issue)] }, scopeLogs: [{ logRecords: [rec] }] }] };
-  return handleIngest(request(body, ticket ? { 'x-burnrate-ticket': ticket } : {}), deps, SECRET);
+  return handleIngest(request(body, { 'x-burnrate-actor': AGENT, ...(ticket ? { 'x-burnrate-ticket': ticket } : {}) }), deps, SECRET);
 }
 const dry = (deps, k = 'BURN-1') => trySampleRefusal(panel({ issueKey: k, kind: 'done' }, HUMAN, k), deps);
 
@@ -267,14 +268,12 @@ const FORCED = {
   'the project cap cannot be read': (deps) => { deps.fail.cap = true; },
 };
 for (const [name, force] of Object.entries(FORCED)) {
-  test(`${name}: refused by default, let through only when the site says so`, async () => {
-    for (const [mode, expected] of [[undefined, false], ['allow', true], ['block', false]]) {
+  test(`${name}: refused, whatever an older version stored`, async () => {
+    for (const mode of [undefined, 'allow', 'block']) {
       const deps = mk({ cap: 100, doneOnError: mode });
       assert.equal((await confirm(deps)).ok, true); // proven, so only the outage can refuse
       force(deps);
-      const out = await done(deps);
-      assert.equal(out.result, expected, String(mode));
-      if (!expected) assert.equal(out.errorMessage, BLOCKED);
+      assert.deepEqual(await done(deps), { result: false, errorMessage: BLOCKED }, String(mode));
     }
   });
 }
@@ -297,12 +296,7 @@ test('a ledger already read and refused stays refused in both modes', async () =
   }
 });
 
-test('unreadable settings: the last value this instance read wins; never read means refuse', async () => {
-  const seen = mk({ doneOnError: 'allow' });
-  await done(seen);
-  seen.fail.settings = true;
-  seen.fail.load = true;
-  assert.equal((await done(seen)).result, true);
+test('unreadable settings refuse too', async () => {
   const never = mk({ doneOnError: 'allow' });
   never.fail.settings = true;
   never.fail.load = true;
@@ -312,10 +306,10 @@ test('unreadable settings: the last value this instance read wins; never read me
 test('changing site settings needs a site admin', async () => {
   const deps = mk();
   deps.jira.canSiteAdmin = async () => false;
-  assert.equal((await setSiteSettings(panel({ doneOnError: 'block' }), deps)).ok, false);
+  assert.equal((await setSiteSettings(panel({ maxPointUsd: 1000 }), deps)).ok, false);
   assert.equal(deps.state.settings, null);
   deps.jira.canSiteAdmin = async () => true;
-  assert.equal((await setSiteSettings(panel({ doneOnError: 'block' }), deps)).settings.doneOnError, 'block');
+  assert.equal((await setSiteSettings(panel({ maxPointUsd: 1000 }), deps)).settings.maxPointUsd, 1000);
 });
 
 test('the dry run says what Jira is told, for every rule, and writes nothing', async () => {
@@ -328,8 +322,9 @@ test('the dry run says what Jira is told, for every rule, and writes nothing', a
     cap: async () => { const d = mk({ cap: 1 }); await ingest(d, 'a', 2); return d; },
     unreported: async () => { const d = mk(); await reserveT(d); return d; },
     held: async () => { const d = mk(); d.state.settings = { tickets: 'required' }; await ingest(d, 'a', 1); return d; },
-    'cap unreadable, block': async () => { const d = mk({ cap: 9, doneOnError: 'block' }); d.fail.cap = true; return d; },
-    'cap unreadable, allow': async () => { const d = mk({ cap: 9, doneOnError: 'allow' }); d.fail.cap = true; return d; },
+    'out of range': async () => { const d = mk(); await ingest(d, 'a', 1e15); return d; },
+    'cap unreadable': async () => { const d = mk({ cap: 9 }); d.fail.cap = true; return d; },
+    'cap unreadable, old setting': async () => { const d = mk({ cap: 9, doneOnError: 'allow' }); d.fail.cap = true; return d; },
   };
   for (const [name, make] of Object.entries(cases)) {
     const deps = await make();
@@ -374,7 +369,7 @@ test('the demo mirror keeps site settings in memory, tickets required to start',
   const invoke = async (name, payload) => JSON.parse(await mirror.invoke(name, JSON.stringify(payload ?? null)));
   await mirror.ready;
   assert.equal((await invoke('getSiteSettings')).settings.ticketsRequired, true);
-  assert.equal((await invoke('setSiteSettings', { tickets: 'optional', doneOnError: 'block' })).ok, true);
+  assert.equal((await invoke('setSiteSettings', { tickets: 'optional', maxPointUsd: 1000 })).ok, true);
   const { settings } = await invoke('getSiteSettings');
-  assert.deepEqual([settings.ticketsRequired, settings.doneOnError], [false, 'block']);
+  assert.deepEqual([settings.ticketsRequired, settings.maxPointUsd], [false, 1000]);
 });

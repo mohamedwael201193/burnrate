@@ -55,7 +55,7 @@
 //                          1, true, yes, on or any: an open reservation from either server counts. Off only for
 //                          0, false, no or off. Anything else is treated as "atlassian". Ignored where the site
 //                          requires spend tickets.
-//   BURNRATE_ACTOR         optional. The Atlassian account ID that reserves; a ticket reserved by another is not redeemed.
+//   BURNRATE_ACTOR         the Atlassian account ID that reserves. Without it, or with another account's, no ticket is redeemed.
 //   BURNRATE_MCP_SERVER    optional. Exact MCP server name if you registered Burnrate
 //                          under a name other than burnrate / burnrate-backup / atlassian / rovo.
 //
@@ -380,7 +380,8 @@ const TICKET_IN_TEXT = /brt\.([A-Z][A-Z0-9_]+-\d+)\.(res-\d+)\.[A-Za-z0-9_-]{43}
 const scrub = (text) => String(text ?? '').replace(new RegExp(TICKET_IN_TEXT, 'g'), '[ticket]');
 const RESERVE_AGAIN = 'Call reserve-budget again through the Atlassian MCP server with a new idempotencyKey.';
 const TICKET_HELP = {
-  TICKET_WRONG_ACTOR: 'The account that reserved is not the one in BURNRATE_ACTOR. A person has to fix or remove that setting.',
+  TICKET_WRONG_ACTOR: 'The account that reserved is not the one in BURNRATE_ACTOR. A person has to fix that setting.',
+  TICKET_NO_ACTOR: 'A person has to set BURNRATE_ACTOR to the Atlassian account ID that reserves; Burnrate Setup shows it.',
   TICKET_FORGED: RESERVE_AGAIN,
   TICKET_EXPIRED: RESERVE_AGAIN,
   TICKET_CLOSED: RESERVE_AGAIN,

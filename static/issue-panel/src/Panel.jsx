@@ -294,6 +294,7 @@ function ConfirmSpend({ x, onDone }) {
         {gap > 0 && `The provider billed ${usd(x.verified.usd)} for this issue and ${usd(x.verified.usd - gap)} was reported. The other ${usd(gap)} is filled in below. A smaller amount keeps Done blocked. `}
         {x.proof?.offLogUsd > 0 && `${usd(x.proof.offLogUsd)} was reported that the provider’s log does not show. Confirm 0 to accept it as it is. `}
         {x.proof?.unticketedUsd > 0 && `${usd(x.proof.unticketedUsd)} was reported with no reservation ticket. It is already counted. `}
+        {x.outOfRange && `${x.outOfRange.count === 1 ? 'A cost report' : `${x.outOfRange.count} cost reports`} named more than ${usd(x.outOfRange.limitUsd)} for one request and ${x.outOfRange.count === 1 ? 'was' : 'were'} not counted. `}
         {x.unreported && `${heldUsd > 0 ? `${usd(heldUsd)} was reported here ${heldPhrase(x)}${reservations.length ? ', and an agent reservation has no reported cost' : ''}` : 'An agent reserved budget here and no cost was reported'}. Type what that work cost in total, or 0 if nothing${open ? ' (the open reservation is then closed)' : ''}.`}
         {!x.unreported && !gap && why !== 'offlog' && (why === 'none' && !(x.spentUsd > 0)
           ? 'No agent reported any cost here. If no AI agent worked on this issue, confirm 0. If one did, type what it cost.'

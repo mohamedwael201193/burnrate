@@ -88,7 +88,7 @@ export async function runJudge({ log = console.log } = {}) {
     },
     listLedgers: async () => Promise.all([...store.keys()].map(load)),
     getProjectCap: async (projectKey) => (projectKey === CAP_PROJECT ? { capUsd: 3 } : null),
-    getSettings: async () => ({ ticketsRequired, doneOnError: 'block', doneProof: 'agent-touched', selfConfirm: 'refuse', explicit: ticketsRequired }),
+    getSettings: async () => ({ ticketsRequired, doneProof: 'agent-touched', selfConfirm: 'refuse', explicit: ticketsRequired }),
     claimOverComment,
     jira: {
       bulkFetch: async (keys) => keys.map((key) => ({ key, summary: `Judge issue ${key}`, status: 'In Progress' })),
@@ -142,6 +142,7 @@ export async function runJudge({ log = console.log } = {}) {
         BURNRATE_MCP_URL: `http://127.0.0.1:${server.address().port}/mcp`,
         BURNRATE_SECRET: SECRET,
         BURNRATE_ISSUE: issue,
+        BURNRATE_ACTOR: AGENT,
       },
       stdio: ['pipe', 'pipe', 'inherit'],
     });

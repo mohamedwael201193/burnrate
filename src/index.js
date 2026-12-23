@@ -1,5 +1,5 @@
 import api, { route, webTrigger, getAppContext, privacy } from '@forge/api';
-import { kvs, WhereConditions } from '@forge/kvs';
+import { kvs, Filter, FilterConditions, WhereConditions } from '@forge/kvs';
 import ResolverModule from '@forge/resolver';
 const Resolver = ResolverModule.default || ResolverModule;
 import { createTransact, createKvsLock, createMutex } from './transact.js';
@@ -73,9 +73,9 @@ const propertyReader = (as) => async (issueKey) => {
 };
 
 // Every ledger mutation goes through transact (src/transact.js): in-process chain plus a
-// cross-instance KVS lock via the conditional FAIL_IF_EXISTS write, so concurrent Forge
+// cross-instance lock and a revision checked by the write itself, so concurrent Forge
 // instances (ingest + MCP + panel + validator on one issue) cannot lose each other's
-// updates. Residual limits are documented in transact.js. The issue-property mirror is
+// updates. The issue-property mirror is
 // best-effort and runs after the lock is released, never inside the critical section.
 async function mirror(ledger) {
   try { await publisher.afterChange(ledger); } catch (e) { console.log('issue property sync failed', String(e)); } // the hourly sync repairs it
@@ -87,7 +87,17 @@ const receiptKey = createReceiptKey({
   getSecret: async () => (await kvs.getSecret(RECEIPT_KEY)) ?? null,
   createSecret: (value) => kvs.setSecret(RECEIPT_KEY, value, { keyPolicy: 'FAIL_IF_EXISTS' }),
 });
-const store = createLedgerStore({ read: (issueKey) => read(key(issueKey)), write: (l) => kvs.set(key(l.issueKey), l), key: receiptKey });
+// The two custom entities of manifest.yml. Forge applies a condition on them inside the write itself.
+const REVISION = 'ledger-revision';
+const LOCK = 'write-lock';
+const only = (entityName, field, value) => ({ entityName, conditions: new Filter().and(field, value === null ? FilterConditions.notExists() : FilterConditions.equalTo(value)) });
+const store = createLedgerStore({
+  read: (issueKey) => read(key(issueKey)),
+  revision: async (issueKey) => (await read(key(issueKey), REVISION))?.seq ?? null,
+  // The record and its counter in one transaction, and only while the counter is the one this ledger was read with.
+  write: (l, { from, to }) => kvs.transact().set(key(l.issueKey), l).set(key(l.issueKey), { seq: to }, only(REVISION, 'seq', from)).execute(),
+  key: receiptKey,
+});
 const loadLedger = store.load;
 const saveLedger = store.save;
 // Ledgers under a key prefix (cursor paged): all of them, or one project's.
@@ -98,7 +108,8 @@ async function queryLedgers(prefix, max = Infinity) {
     let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     if (cursor) q = q.cursor(cursor);
     const page = await q.getMany();
-    for (const r of page.results) if (r.value) out.push(await store.open(r.value, String(r.key).slice('ledger:'.length)));
+    const revisions = await readMany(page.results.map((r) => r.key), REVISION);
+    for (const r of page.results) if (r.value) out.push(await store.openRow(r.value, String(r.key).slice('ledger:'.length), revisions.get(r.key)?.seq ?? null));
     cursor = page.nextCursor;
   } while (cursor && out.length < max);
   return out;
@@ -119,10 +130,11 @@ async function rowsUnder(prefix) {
   } while (cursor);
   return out;
 }
-const kvsLock = (lockKeyOf) => createKvsLock({ // atomic create-if-absent with logical expiry (no KVS ttl: ghost keys)
-  get: read,
-  set: (k, v, o) => kvs.set(k, v, o),
-  del: (k) => kvs.delete(k),
+const kvsLock = (lockKeyOf) => createKvsLock({
+  get: (k) => read(k, LOCK),
+  create: (k, v) => kvs.entity(LOCK).set(k, v, { keyPolicy: 'FAIL_IF_EXISTS' }),
+  replace: (k, v, token) => kvs.transact().set(k, v, only(LOCK, 'token', token)).execute(),
+  remove: (k, token) => kvs.transact().delete(k, only(LOCK, 'token', token)).execute(),
   lockKey: lockKeyOf,
 });
 const project = createProjectStore({
@@ -219,6 +231,7 @@ const resolverDeps = {
     },
   },
   syncProject: (projectKey) => publisher.syncProject(projectKey),
+  ensureProperty: (l) => publisher.ensure(l),
   async setProjectCap(projectKey, capUsd, who) {
     if (capUsd === null) { await kvs.delete(projectCapKey(projectKey)); return; }
     await kvs.set(projectCapKey(projectKey), { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null });
@@ -273,7 +286,7 @@ resolverDeps.demo = {
     for (const as of [api.asUser(), api.asApp()]) if (await createJiraAdmin({ request: (path, init) => as.requestJira(path, init), route }).deleteIssue(issueKey)) return true;
     return false;
   },
-  removeLedger: (issueKey) => kvs.delete(key(issueKey)),
+  removeLedger: (issueKey) => kvs.transact().delete(key(issueKey)).delete(key(issueKey), { entityName: REVISION }).execute(),
   async rememberGate(projectId, on) {
     const rest = ((await read(GATES_KEY)) || []).filter((id) => id !== projectId);
     await kvs.set(GATES_KEY, on ? [...rest, projectId] : rest);
@@ -291,7 +304,8 @@ const secret = async (projectKey) => (await secretStore.get(projectKey))?.hash ?
 // --- Webtrigger 1: Claude Code OTel exporter POSTs OTLP http/json here.
 export const ingest = (request) => handleIngest(request, deps, secret);
 
-// --- Webtrigger 2: MCP Streamable-HTTP (stateless JSON-RPC) for `claude mcp add --transport http`.
+// --- Webtrigger 2: the hook's endpoint, not a second MCP product. The hook, a plain process with no Jira sign-in, reads the
+// budget, records a stop and redeems a ticket here, and the gateway job posts its receipts. rovo:mcp below is where agents reserve.
 // No Jira user here, so no permissions to check: the secret opens one project and nothing outside it (src/secret.js), and the
 // replies carry no account IDs.
 export const mcp = (request) => handleMcpRequest(request, deps, secret);
@@ -345,7 +359,7 @@ for (const [name, fn] of Object.entries({ ...resolverFns, ...demoFns })) resolve
 export const panelResolver = resolver.getDefinitions();
 
 // The badge beside "Burnrate" in the issue's right-hand column, before anybody opens anything (src/glance.js).
-export const issueGlance = (payload) => glanceOf(payload, deps);
+export const issueGlance = (payload) => glanceOf(payload, resolverDeps);
 
 // The dashboard gadget and the Confluence macro each get their own resolver with one read-only function (src/audit.js).
 const readOnly = (fns) => {
