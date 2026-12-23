@@ -26,3 +26,17 @@ A temporary project on burnrate.atlassian.net, the development install, 09:39 to
 **Scripted:** the people, their permissions, and the amounts. Panel, dashboard and agent functions were called through a temporary password-protected webtrigger that is in no committed version, as the app and not as a signed-in person. No model ran.
 
 **Not shown here:** the badge on Jira's own screen (this is the answer the app gives Jira), the condition attached to a workflow, a click by a person, an agent signed in over Atlassian MCP.
+
+## Production install, v4.0.0
+
+Deployed at 09:53 UTC and read at 09:54 UTC on 23 December 2026, over the webtriggers, Jira's REST API and the public site. No ticket was moved.
+
+| What was read | Answer |
+|---|---|
+| Cost and budget webtriggers, no secret and a made-up one | 401 each |
+| `https://mcp.atlassian.com/forge/bfc2dcf6-c831-47c2-8f4b-dc03349b1f7c` without signing in | 401 |
+| JQL `burnrateStatus = "over-budget"` | BURN-1, SAMPLE data |
+| The workflow condition's expression on BURN-1, evaluated by Jira | `false`: Done would be hidden |
+| The four files Setup downloads from the public site | Byte for byte the files in this repository |
+
+The refusals in the first table have not been repeated on production.
