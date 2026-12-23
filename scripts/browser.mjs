@@ -15,6 +15,12 @@ export function launch() {
   return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 }
 
+// Runs check(item) for every item, a few pages at a time: the checks mostly wait for animations. Any failure is thrown.
+export async function eachAtOnce(items, check, limit = 3) {
+  const left = [...items];
+  await Promise.all(Array.from({ length: limit }, async () => { while (left.length) await check(left.shift()); }));
+}
+
 export async function serve(dir) {
   const dist = path.join(ROOT, dir);
   const server = http.createServer((req, res) => {

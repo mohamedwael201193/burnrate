@@ -6,13 +6,13 @@
 //        env PW_DIR: playwright-core install dir with its browsers/ (default ~/.cache/burnrate-pw); SHOTS: folder for screenshots.
 import assert from 'node:assert';
 import path from 'node:path';
-import { launch, overlaps, serve } from './browser.mjs';
+import { eachAtOnce, launch, overlaps, serve } from './browser.mjs';
 
 const SHOTS = process.env.SHOTS;
 const { url, close } = process.argv[2] ? { url: process.argv[2], close() {} } : await serve('static/landing');
 const browser = await launch();
 try {
-  for (const [width, height] of [[1920, 842], [1440, 900], [1280, 720], [820, 1180], [390, 844], [360, 740]]) {
+  await eachAtOnce([[1920, 842], [1440, 900], [1280, 720], [820, 1180], [390, 844], [360, 740]], async ([width, height]) => {
     const page = await browser.newPage({ viewport: { width, height } });
     const shot = async (k) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `landing-${width}-${k}.png`) }); };
     await page.goto(url);
@@ -56,7 +56,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll at ${width}`);
     await page.close();
     console.log(`ok ${width}x${height}: ${anchors.join(' ')}`);
-  }
+  });
   console.log(`landing check passed: ${url}`);
 } finally {
   await browser.close();

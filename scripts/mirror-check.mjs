@@ -6,14 +6,14 @@
 //        env PW_DIR: playwright-core install dir with its browsers/ (default ~/.cache/burnrate-pw); SHOTS: folder for screenshots.
 import assert from 'node:assert';
 import path from 'node:path';
-import { launch, overlaps, serve } from './browser.mjs';
+import { eachAtOnce, launch, overlaps, serve } from './browser.mjs';
 
 const SHOTS = process.env.SHOTS;
 const { url, close } = process.argv[2] ? { url: process.argv[2], close() {} } : await serve('static/mirror/dist');
 const browser = await launch();
 const SIZES = { desktop: [1440, 900, 'light'], laptop: [1280, 720, 'dark'], tablet: [820, 1180, 'light'], phone: [390, 844, 'light'] };
 try {
-  for (const [name, [width, height, colorScheme]] of Object.entries(SIZES)) {
+  await eachAtOnce(Object.entries(SIZES), async ([name, [width, height, colorScheme]]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, colorScheme });
     const page = await ctx.newPage();
     const problems = [];
@@ -114,9 +114,9 @@ try {
     assert.deepEqual(problems, []);
     console.log(`ok ${name} ${width}x${height} ${colorScheme}`);
     await ctx.close();
-  }
+  });
   // The widths between: nothing on the road covers the readout or leaves the screen.
-  for (const [width, height] of [[320, 640], [360, 740], [821, 1100], [1024, 768], [1180, 820], [1920, 842], [1920, 1080], [2560, 1440]]) {
+  await eachAtOnce([[320, 640], [360, 740], [821, 1100], [1024, 768], [1180, 820], [1920, 842], [1920, 1080], [2560, 1440]], async ([width, height]) => {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.goto(url);
     await page.locator('.call-tag em').waitFor();
@@ -127,7 +127,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `no sideways scroll at ${width}`);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `width-${width}.png`) });
     await page.close();
-  }
+  });
   console.log('ok eight more widths');
   // Reduced motion: no opening drive, straight to the stop.
   const still = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
