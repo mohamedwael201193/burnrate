@@ -149,7 +149,7 @@ function Setup({ d, refresh }) {
   );
 }
 
-// The two site settings (src/settings.js). A site admin changes them; the backend refuses everyone else.
+// The site settings (src/settings.js). A site admin changes them; the backend refuses everyone else.
 const RULES = [
   {
     key: 'tickets', title: 'Spend tickets', value: (s) => (s.ticketsRequired ? 'required' : 'optional'),
@@ -161,8 +161,15 @@ const RULES = [
   {
     key: 'doneOnError', title: 'If Burnrate cannot check a budget at Done', value: (s) => s.doneOnError,
     choices: [
-      ['allow', 'Let it through', 'An outage does not stop work closing, so an issue can close unchecked.'],
       ['block', 'Block it', 'Nothing moves to Done until Burnrate can check it again.'],
+      ['allow', 'Let it through', 'An outage does not stop work closing, so an issue can close unchecked.'],
+    ],
+  },
+  {
+    key: 'doneProof', title: 'Which issues need a spend receipt at Done', value: (s) => s.doneProof,
+    choices: [
+      ['every-issue', 'Every issue', 'An agent that left no trace is still caught. On work no agent touched, a person confirms 0 once.'],
+      ['agent-work', 'Only where an agent worked', 'Issues with no reservation, cost or stop close freely. An agent that never contacted Burnrate goes unnoticed.'],
     ],
   },
 ];

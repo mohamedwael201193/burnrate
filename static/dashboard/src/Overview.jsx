@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { needsPerson } from '../../../src/budget.js';
 import { Display, Glyph, Journey, KIND, KIND_GLYPH, Chip, Lamps, Meter, Printer, Reading, SampleBadge, Seismo, StopBanner, clock, gateLastText, pctText, receipt, usd, when } from '../../shared/lib.jsx';
 import { byUse, decisions, focalKey, headline, KeyLink, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
@@ -114,7 +115,7 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
                       <span className="fleet-k"><b className="mono">{x.issueKey}</b><SampleBadge x={x} /><b className={`num ${x.verdict}`}>{pctText(x)}</b></span>
                       <span className="fleet-t">{x.title}</span>
                       <Meter {...x} size="sm" />
-                      {x.unreported && <span className="wait">Needs confirmation</span>}
+                      {needsPerson(x) && <span className="wait">Needs confirmation</span>}
                     </button>
                   </li>
                 ))}

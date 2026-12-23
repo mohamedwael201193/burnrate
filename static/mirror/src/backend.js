@@ -11,13 +11,14 @@
 // The hook runs with its defaults and the site requires spend tickets, so the agent reserves before it works and its cost
 // counts only against a reservation bound to its session.
 import { normalizeLedger, summary } from '../../../src/budget.js';
+import { createLedgerStore } from '../../../src/receipt.js';
 import { handleIngest, handleMcpRequest } from '../../../src/ingest.js';
 import { notifyOverBudget, resolverFns, runAction, validate } from '../../../src/resolvers.js';
 import { normalizeSettings } from '../../../src/settings.js';
 import { createTransact } from '../../../src/transact.js';
 import { decide, isOver, isWindDown, redeem, sessionTag } from '../../../hooks/burnrate-hook.mjs';
 
-export const STORE_KEY = 'burnrate-mirror-v2'; // v1 state has no ticket setting
+export const STORE_KEY = 'burnrate-mirror-v3'; // v2 state has no signed receipts
 export const PERSON = 'you-in-the-demo';
 const SECRET = 'mirror-page-only'; // opens nothing: hook and ledger are in the same page
 const HOST = 'https://mirror.invalid/mcp';
@@ -61,15 +62,20 @@ export function createMirror(storage) {
   });
 
   // ---- the edges Forge and Jira provide in production (see src/index.js) ----
-  const load = async (k) => normalizeLedger(state.ledgers[k] ? copy(state.ledgers[k]) : null, k);
-  const save = async (l) => { state.ledgers[l.issueKey] = copy(l); changed(); };
+  // Signed and checked as on Forge, with a key that protects nothing here: it is in the same page.
+  const store = createLedgerStore({
+    read: async (k) => (state.ledgers[k] ? copy(state.ledgers[k]) : null),
+    write: async (l) => { state.ledgers[l.issueKey] = copy(l); changed(); },
+    key: async () => 'mirror-page-only',
+  });
+  const { load, save } = store;
   const comment = async (k, text) => { if (!state.issues[k]) return false; state.issues[k].comments.push({ at: new Date().toISOString(), text }); changed(); return true; };
   const claimOverComment = async (k, at) => { const id = `${k}:${at}`; if (state.claims[id]) return false; state.claims[id] = true; return true; };
   const yes = async (k) => Boolean(state.issues[k]);
   const deps = {
     load, save, claimOverComment,
     transact: createTransact({ load, save, afterSave: (l) => notifyOverBudget({ jira: { comment }, claimOverComment }, l) }),
-    listLedgers: async () => Object.keys(state.ledgers).map((k) => normalizeLedger(copy(state.ledgers[k]), k)),
+    listLedgers: async () => Promise.all(Object.keys(state.ledgers).map(load)),
     getProjectCap: async (p) => state.caps[p] ?? null,
     listProjectCaps: async () => copy(state.caps),
     setProjectCap: async (projectKey, capUsd, who) => {

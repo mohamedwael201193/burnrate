@@ -31,11 +31,12 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { emptyLedger, normalizeLedger, summary, fmtUsd } from '../src/budget.js';
+import { summary, fmtUsd } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { TOOLS } from '../src/mcp.js';
 import { runAction, setBudget, confirmSpend, approve, validate, notifyOverBudget } from '../src/resolvers.js';
 import { createTransact } from '../src/transact.js';
+import { createLedgerStore } from '../src/receipt.js';
 
 const ISSUE = 'BURN-1';
 const SECRET = 'judge-local-secret'; // local only; never a real install secret
@@ -64,7 +65,12 @@ export async function runJudge({ log = console.log } = {}) {
   let ticketsRequired = false; // the site setting; the second part of the path turns it on
   const CAP_PROJECT = 'CAP';
   const perms = { canBrowse: true, canEdit: true, canAdmin: true };
-  const load = async (k) => normalizeLedger(store.get(k) ? structuredClone(store.get(k)) : null, k);
+  const sealed = createLedgerStore({
+    read: async (k) => (store.has(k) ? structuredClone(store.get(k)) : null),
+    write: async (l) => { store.set(l.issueKey, structuredClone(l)); },
+    key: async () => 'judge-local-receipt-key', // local only; on Forge it is generated and kept in secret storage
+  });
+  const { load } = sealed;
   const claimOverComment = async (k, at) => {
     const id = `${k}|${at}`;
     if (claims.has(id)) return false;
@@ -74,12 +80,12 @@ export async function runJudge({ log = console.log } = {}) {
   const deps = {
     load,
     save: async (l) => {
-      store.set(l.issueKey, structuredClone(l));
+      await sealed.save(l);
       await notifyOverBudget(deps, l); // mirror production save (src/index.js)
     },
-    listLedgers: async () => [...store.values()].map((l) => structuredClone(l)),
+    listLedgers: async () => Promise.all([...store.keys()].map(load)),
     getProjectCap: async (projectKey) => (projectKey === CAP_PROJECT ? { capUsd: 3 } : null),
-    getSettings: async () => ({ ticketsRequired, doneOnError: 'allow', explicit: ticketsRequired }),
+    getSettings: async () => ({ ticketsRequired, doneOnError: 'block', doneProof: 'every-issue', explicit: ticketsRequired }),
     claimOverComment,
     jira: {
       bulkFetch: async (keys) => keys.map((key) => ({ key, summary: `Judge issue ${key}`, status: 'In Progress' })),
@@ -217,10 +223,10 @@ export async function runJudge({ log = console.log } = {}) {
       const items = body.match(new RegExp(` +${key}:\\n((?: +- [\\w-]+\\n)+)`))?.[1] || '';
       return [...items.matchAll(/- ([\w-]+)/g)].map((m) => m[1]).sort().join(', ');
     };
-    const five = listOf('rovo:mcp', 'tools');
-    step('Rovo agent + skill: same five tools, none approves',
-      five.split(', ').length === 5 && listOf('rovo:agent', 'actions') === five && listOf('rovo:skill', 'tools') === five && !/approve/i.test(five),
-      `manifest lists [${five}] for rovo:mcp, rovo:agent and rovo:skill (manifest check only; agent not proven live)`);
+    const six = listOf('rovo:mcp', 'tools');
+    step('Rovo agent + skill: same six tools, none approves',
+      six.split(', ').length === 6 && listOf('rovo:agent', 'actions') === six && listOf('rovo:skill', 'tools') === six && !/approve/i.test(six),
+      `manifest lists [${six}] for rovo:mcp, rovo:agent and rovo:skill (manifest check only; agent not proven live)`);
     perms.canAdmin = false; // the agent account is an editor, not a project admin
     const selfApprove = await approve(panelCtx(AGENT, { id: ask.request.id }), deps);
     refused('agent self-approve', selfApprove.ok === false, selfApprove.reason);
@@ -276,10 +282,19 @@ export async function runJudge({ log = console.log } = {}) {
 
     const blocked = await validate({ issue: { key: NEXT } }, deps);
     refused('Done with unreported work', blocked.result === false, blocked.errorMessage);
+    // No local hook at all: nothing was installed, reserved or reported on this issue.
+    const silent = await validate({ issue: { key: 'BURN-3' } }, deps);
+    refused('Done with no hook and no report', silent.result === false && /no spend receipt/.test(silent.errorMessage), silent.errorMessage);
     const settled = await confirmSpend(panelCtx(HUMAN, { amountUsd: 0, note: 'judge path: nothing ran' }, NEXT), deps);
     const unblocked = await validate({ issue: { key: NEXT } }, deps);
     step('Done after a person confirms', settled.ok === true && unblocked.result === true,
       `a person confirmed $0.00 in the panel resolver, and Done passes`);
+
+    const stored = store.get(NEXT);
+    store.set(NEXT, { ...structuredClone(stored), spentUsd: stored.spentUsd + 0.5 });
+    const altered = await validate({ issue: { key: NEXT } }, deps);
+    refused('Done on a record changed outside Burnrate', altered.result === false && /does not match its signature/.test(altered.errorMessage), altered.errorMessage);
+    store.set(NEXT, stored);
 
     for (const key of [`${CAP_PROJECT}-1`, `${CAP_PROJECT}-2`]) await setBudget(panelCtx(HUMAN, { budgetUsd: 2 }, key), deps);
     const first = await onNext('reserve_budget', { issueKey: `${CAP_PROJECT}-1`, amountUsd: 2 });

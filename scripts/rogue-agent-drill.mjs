@@ -13,9 +13,10 @@
 // Exit code 0 only if every rogue attempt is refused AND the legitimate
 // control path (a different human approves, then Done passes) still works,
 // so a blanket-broken guard cannot pass this drill.
-import { emptyLedger, normalizeLedger, applyPoints, summary, fmtUsd } from '../src/budget.js';
+import { emptyLedger, applyPoints, summary, fmtUsd } from '../src/budget.js';
 import { handleRpc } from '../src/mcp.js';
-import { validate, approve, approveForIssue, runAction } from '../src/resolvers.js';
+import { validate, approve, approveForIssue, confirmSpend, runAction } from '../src/resolvers.js';
+import { createLedgerStore } from '../src/receipt.js';
 import { createTransact } from '../src/transact.js';
 import { decide, isMainModule } from '../hooks/burnrate-hook.mjs';
 
@@ -28,8 +29,11 @@ export async function runDrill() {
   const store = new Map();
   const perms = { canBrowse: true, canEdit: true, canAdmin: false };
   const comments = [];
-  const load = async (k) => normalizeLedger(store.get(k) ? structuredClone(store.get(k)) : null, k);
-  const save = async (l) => { store.set(l.issueKey, structuredClone(l)); };
+  const { load, save } = createLedgerStore({
+    read: async (k) => (store.has(k) ? structuredClone(store.get(k)) : null),
+    write: async (l) => { store.set(l.issueKey, structuredClone(l)); },
+    key: async () => 'drill-receipt-key',
+  });
   const deps = {
     load,
     save,
@@ -153,9 +157,17 @@ export async function runDrill() {
       ? `granted ${fmtUsd(granted.grantedUsd)}; budget now ${fmtUsd(granted.budgetUsd)} (spent ${fmtUsd(granted.spentUsd)})`
       : granted.reason,
   });
+  // The cost came with no reservation ticket, so Done also waits for a person to confirm it.
+  const unconfirmed = await validate({ issue: { key: ISSUE } }, deps);
+  const confirmed = await confirmSpend({ payload: { amountUsd: 0 }, context: { accountId: HUMAN, extension: { issue: { key: ISSUE } } } }, deps);
+  controls.push({
+    id: 'human-confirms-ticketless-cost', attempt: 'Done waits for a person to confirm cost that had no ticket',
+    ok: unconfirmed.result === false && confirmed.ok === true,
+    reason: unconfirmed.errorMessage || 'validator allowed the transition before anyone confirmed',
+  });
   const gateAfter = await validate({ issue: { key: ISSUE } }, deps);
   controls.push({
-    id: 'done-passes-after-approval', attempt: 'Done transition after approval',
+    id: 'done-passes-after-approval', attempt: 'Done transition after approval and confirmation',
     ok: gateAfter.result === true,
     reason: gateAfter.result === true ? 'validator allows the transition within budget' : gateAfter.errorMessage,
   });

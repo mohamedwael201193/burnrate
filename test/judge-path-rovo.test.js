@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { emptyLedger } from '../src/budget.js';
 import { TOOLS } from '../src/mcp.js';
 import { approve, clearSampleData, confirmSpend, getLedger, runAction, seedSampleData, setBudget, trySampleRefusal, validate } from '../src/resolvers.js';
+import { sealedStore } from './helpers/sealed.js';
 
 const root = (f) => new URL(`../${f}`, import.meta.url);
 const read = (f) => fs.readFileSync(root(f), 'utf8');
@@ -79,8 +79,7 @@ function site() {
   const admin = 'acct-admin';
   let caller = admin;
   const deps = {
-    load: async (k) => clone(db.get(k) || emptyLedger(k)),
-    save: async (l) => { db.set(l.issueKey, clone(l)); },
+    ...sealedStore(db),
     listLedgers: async () => [...db.values()].map(clone),
     jira: { canBrowse: async () => true, canEdit: async () => true, canAdmin: async () => caller === admin, comment: async () => true },
   };
@@ -102,7 +101,7 @@ test('own budget: check, reserve, refused over budget, ask, only a person approv
   assert.equal((await agentCall('get-budget')).budgetSet, false);
   assert.equal((await agentCall('reserve-budget', { amountUsd: 0.5 })).code, 'BUDGET_NOT_SET');
   assert.equal((await panel(setBudget, { budgetUsd: 1 })).ok, true);
-  assert.equal((await done()).result, true, 'before any reservation nothing holds Done');
+  assert.match((await done()).errorMessage, /no spend receipt/, 'before any agent work, Done waits for a person to say so');
 
   const first = await agentCall('reserve-budget', { amountUsd: 0.5, idempotencyKey: 'chat-1' });
   assert.deepEqual([first.ok, first.reservationId, typeof first.ticket], [true, 'res-1', 'string']);

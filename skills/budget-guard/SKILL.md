@@ -1,7 +1,7 @@
 ---
 name: budget-guard
 description: Check, reserve, release and request AI budget on a Jira issue before expensive agent work. Use when someone asks what is left, wants to reserve spend, or was refused. Cannot approve budget.
-allowed-tools: get-budget reserve-budget release-budget request-increase spend-report
+allowed-tools: get-budget reserve-budget release-budget request-increase spend-report reconcile-status
 ---
 Every call needs the issue key. If you do not have it, ask.
 
@@ -35,5 +35,9 @@ Only a person can approve: in the Burnrate panel on the issue. After they say so
 Say: "No cost was reported for this reservation, so Done will wait. A person must open the Burnrate panel on
 the issue and choose Confirm spend, typing what the work cost, or 0 if nothing."
 A reservation made from a chat has no cost report, so this always applies there. No tool can confirm spend.
+
+## 8. Why Done is refused
+Call `reconcile-status` and quote its reason. It reads the signed record on the server and says what is missing.
+An issue nobody reported cost on is refused too: a person confirms it, with 0 if no agent worked there.
 
 For history, call `spend-report`. Label sample spend as SAMPLE. Never invent or estimate a number.

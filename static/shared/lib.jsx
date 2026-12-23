@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { fmtUsd, heldPhrase } from '../../src/budget.js';
+import { fmtUsd, heldPhrase, needsPerson, waitsFor } from '../../src/budget.js';
 import { Glyph } from './Glyphs.jsx';
 import hookSource from '../../hooks/burnrate-hook.mjs?raw';
 
 export { Glyph, Logo, KIND_GLYPH } from './Glyphs.jsx';
+export { enableTheme } from './theme.js';
 export { default as BurnCurve } from './BurnCurve.jsx';
 export { default as Meter, Scale, usedPct, pctText, costUnknown } from './Meter.jsx';
 export { default as Display, Reading, Lamps } from './Display.jsx';
@@ -251,12 +252,6 @@ export function ConnectBlocks({ issueKey, info, pickIssue }) {
   );
 }
 
-export async function enableTheme(view) {
-  try {
-    await view.theme.enable();
-  } catch { /* not in Forge (dev) */ }
-}
-
 // Where the figure's numbers come from. One tag per stage.
 export function sourceTag(at, stale) {
   const t = at ? ` ${clock(at)}` : '';
@@ -295,15 +290,17 @@ export function receipt(out) {
 }
 
 // The gate sentence, from verdict and doneGate. "Done is blocked" only when the validator has run here.
-export function gateText({ verdict, doneGate, unreported }) {
+export function gateText(x) {
+  const { verdict, doneGate } = x;
   if (verdict === 'unconfigured') return 'No budget set. Reservations are refused until a person sets one.';
   if (verdict === 'over') {
     return doneGate === 'attached'
       ? 'Done is blocked: spend is over budget. A human must approve an increase.'
       : 'Over budget. A person must approve more before the agent can continue.';
   }
-  if (unreported) return doneGate === 'attached' ? 'Done is blocked until a person confirms what the agent spent.' : 'A person must confirm what the agent spent.';
+  if (needsPerson(x)) return doneGate === 'attached' ? 'Done is blocked until a person confirms what the agent spent.' : 'A person must confirm what the agent spent.';
   if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
+  if (waitsFor(x) === 'none') return 'Inside budget. No spend receipt yet, so Done waits for an agent’s reported cost or a person.';
   return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget.';
 }
 

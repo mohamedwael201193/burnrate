@@ -1,5 +1,3 @@
-# Jira-only app on purpose: no Confluence modules. rovo:mcp tools are blocked for
-# Jira+Confluence apps (staff-confirmed bug), and Jira-only keeps install simple.
 modules:
   jira:issuePanel:
     - key: burnrate-panel
@@ -16,8 +14,8 @@ modules:
       title: Burnrate+
       icon: resource:dashboard-ui;icon.svg
   jira:entityProperty:
-    # Index the `burnrate` issue property (written by the app on every ledger change) so JQL can search it,
-    # e.g. burnrateVerdict = over, burnrateSpentUsd > 1, burnrateRemainingUsd < 0.
+    # Index the `burnrate` issue property (written by the app on every ledger change, src/property.js) so JQL can search
+    # it, e.g. burnrateStatus = "unreported", burnrateOverCap = "yes", burnrateSpendUsd > 1.
     - key: burnrate-property
       entityType: issue
       propertyKey: burnrate
@@ -34,10 +32,25 @@ modules:
         - path: budgetUsd
           type: number
           searchAlias: burnrateBudgetUsd
+        # What the Done validator would answer now: ready, over-budget, over-project-cap, unreported, held, no-ticket,
+        # no-receipt, record-altered or cannot-check.
+        - path: search.status
+          type: string
+          searchAlias: burnrateStatus
+        - path: search.spendUsd
+          type: number
+          searchAlias: burnrateSpendUsd
+        # yes or no: Jira cannot index a boolean.
+        - path: search.overCap
+          type: string
+          searchAlias: burnrateOverCap
+        - path: search.unreported
+          type: string
+          searchAlias: burnrateUnreported
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
-      description: Refuses the transition while the issue is over its AI budget, its project is over its AI cap and an agent worked on the issue, an agent reserved budget but no cost was reported, or spend reported without a valid ticket awaits a person's confirmation. If Burnrate cannot check, the site setting decides - let it through (default) or block it.
+      description: Refuses the transition while the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check, unless a site admin chose otherwise.
       function: validate
       projectTypes:
         - company-managed
@@ -47,6 +60,10 @@ modules:
     - key: privacy-cycle
       function: privacyCycle
       interval: week
+    # Brings the JQL properties up to date where time alone changed the answer, or a write failed.
+    - key: property-sync
+      function: propertySync
+      interval: hour
   webtrigger:
     - key: otel-ingest
       function: ingest
@@ -67,6 +84,7 @@ modules:
         - release-budget
         - request-increase
         - spend-report
+        - reconcile-status
   rovo:agent:
     - key: burnrate-budget-desk
       name: Burnrate budget desk
@@ -76,6 +94,7 @@ modules:
         If no issue key is given, ask for it.
         1. Check. Call get-budget first, every time. Report budget, spent, reserved and remaining.
         If no cost has been reported, say the spend is unknown, not zero.
+        If the user asks why Done is refused, call reconcile-status and quote its reason.
         2. Reserve. A chat reservation has no cost report, so Done will wait until a person confirms
         what it cost. Say that, confirm the amount with the user, then call reserve-budget with a new
         idempotencyKey. Repeat that key only when retrying the same call.
@@ -103,6 +122,7 @@ modules:
         - release-budget
         - request-increase
         - spend-report
+        - reconcile-status
       skills:
         - budget-guard
   rovo:skill:
@@ -116,6 +136,7 @@ modules:
           - release-budget
           - request-increase
           - spend-report
+          - reconcile-status
   action:
     - key: get-budget
       name: Get AI budget
@@ -133,13 +154,9 @@ modules:
       name: Reserve AI budget
       function: reserveBudget
       actionVerb: CREATE
-      description: Reserve part of an issue AI budget before spending it. Refused when
-        the amount exceeds the unreserved remainder, or when no human has set a
-        budget for the issue yet. Reservations expire after 2 hours. The reply
-        carries a one-time ticket that binds the reservation to the session that
-        presents it. A retry with the same idempotencyKey returns the same
-        reservation instead of holding the money twice. Never show the ticket to
-        anyone.
+      description: Reserve part of an issue AI budget before spending it. Refused above what is
+        left or with no budget set. Expires after 2 hours. The reply carries a one-time ticket for
+        this session. Never show the ticket to anyone. Retry with the same idempotencyKey.
       inputs:
         issueKey:
           title: Issue key
@@ -209,6 +226,18 @@ modules:
           type: string
           required: true
           description: Jira issue key, for example BURN-1
+    - key: reconcile-status
+      name: Check the spend record
+      function: reconcileStatus
+      actionVerb: GET
+      description: Says whether Done would be allowed on a Jira issue and why not. Checks the
+        signed spend record and compares it with the copy on the issue. Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example BURN-1
   function:
     - key: ingest
       handler: index.ingest
@@ -230,16 +259,21 @@ modules:
       handler: index.panelResolver
     - key: privacyCycle
       handler: index.privacyCycle
+    - key: propertySync
+      handler: index.propertySync
+      timeoutSeconds: 300
+    - key: reconcileStatus
+      handler: index.reconcileStatus
 resources:
   - key: panel-ui
     path: static/issue-panel/dist
   - key: dashboard-ui
     path: static/dashboard/dist
 permissions:
-  # Minimal scopes, each used: storage:app = KVS ledgers + per-issue lock keys.
-  # read:jira-work = asUser bulkfetch (visibility filter, titles) and mypermissions
-  # (Browse/Edit/Administer-projects checks). write:jira-work = asApp PUT of the
-  # `burnrate` issue property and asApp issue comments (over budget, approve,
+  # Minimal scopes, each used: storage:app = KVS ledgers, lock keys and the encrypted receipt key.
+  # read:jira-work = asUser bulkfetch (visibility filter, titles), mypermissions
+  # (Browse/Edit/Administer-projects checks) and reading the `burnrate` issue property.
+  # write:jira-work = asApp PUT of that property and asApp issue comments (over budget, approve,
   # reject). No Confluence, user, or configuration scopes.
   scopes:
     - storage:app

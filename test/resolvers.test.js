@@ -1,19 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { emptyLedger, applyPoints, reserve, release, requestIncrease, rejectIncrease, approveIncrease, fmtUsd, summary } from '../src/budget.js';
-import { getLedger, setBudget, approve, getConnectInfo, getDashboard, validate, runAction } from '../src/resolvers.js';
+import { getLedger, setBudget, approve, confirmSpend, getConnectInfo, getDashboard, validate, runAction } from '../src/resolvers.js';
 import { handleMcpBody } from '../src/mcp.js';
+import { sealedStore } from './helpers/sealed.js';
 
 const logPt = (o) => ({ source: 'logs', sessionId: 's1', requestId: 'req_1', costUsd: 0.01, tokens: 100, model: 'haiku', ...o });
 // In-memory deps. `visible` = issues the calling user can browse; `editable` = issues with EDIT_ISSUES.
 function mk({ visible = ['BURN-1', 'BURN-2'], editable = ['BURN-1', 'BURN-2'], browsable = ['BURN-1', 'BURN-2'], budget = 2, jiraFails = false, listFails = false, delay = 0 } = {}) {
   const db = new Map();
+  const store = sealedStore(db, { missing: (k) => emptyLedger(k, budget) });
   const calls = { bulk: [], canEdit: [], canBrowse: [], load: [] };
   const tick = () => (delay ? new Promise((r) => setTimeout(r, delay)) : Promise.resolve());
   const deps = {
     db, calls,
-    load: async (k) => { calls.load.push(k); await tick(); return JSON.parse(JSON.stringify(db.get(k) || emptyLedger(k, budget))); },
-    save: async (l) => { await tick(); db.set(l.issueKey, JSON.parse(JSON.stringify(l))); },
+    load: async (k) => { calls.load.push(k); await tick(); return store.load(k); },
+    save: async (l) => { await tick(); await store.save(l); },
     listLedgers: async () => { if (listFails) throw new Error('kvs down'); return [...db.values()]; },
     jira: {
       bulkFetch: async (keys) => { calls.bulk.push(keys); if (jiraFails) throw new Error('HTTP 500'); return keys.filter((k) => visible.includes(k)).map((k) => ({ key: k, summary: `Title of ${k}`, status: 'In Progress' })); },
@@ -46,8 +48,10 @@ test('validator message and reserve refusal use the shared formatter', async () 
   assert.equal(v.result, false);
   assert.match(v.errorMessage, /spent \$0\.0123 of its \$0\.005 AI budget/);
   assert.doesNotMatch(v.errorMessage, /\$0\.00 of/);
+  assert.match((await validate({ issue: { key: 'BURN-2' } }, deps)).errorMessage, /no spend receipt for BURN-2/);
+  assert.equal((await confirmSpend({ payload: { amountUsd: 0 }, ...ctx('BURN-2') }, deps)).ok, true);
   assert.deepEqual(await validate({ issue: { key: 'BURN-2' } }, deps), { result: true });
-  assert.deepEqual(await validate({}, deps), { result: true });
+  assert.equal((await validate({}, deps)).result, false);
   const l2 = emptyLedger('BURN-3', 0.003);
   assert.match(reserve(l2, 0.0045).reason, /requested \$0\.0045 but only \$0\.003 is unreserved/);
 });

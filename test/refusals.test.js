@@ -63,12 +63,12 @@ test('the rovo:mcp and Rovo agent path returns the same code', async () => {
   assert.deepEqual([out.ok, out.code, out.nextAction], [false, 'INSUFFICIENT_REMAINING', 'request_increase']);
 });
 
-test('tool annotations: titled, closed-world, only the two reads are read-only', () => {
+test('tool annotations: titled, closed-world, only the three reads are read-only', () => {
   for (const t of TOOLS) {
     assert.ok(t.title, t.name);
     assert.equal(t.annotations.openWorldHint, false, t.name);
   }
-  assert.deepEqual(TOOLS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name).sort(), ['get_budget', 'spend_report']);
+  assert.deepEqual(TOOLS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name).sort(), ['get_budget', 'reconcile_status', 'spend_report']);
   assert.equal(TOOLS.find((t) => t.name === 'release_budget').annotations.idempotentHint, true);
   assert.equal(TOOLS.find((t) => t.name === 'reserve_budget').annotations.idempotentHint, false); // each call holds more money
 });

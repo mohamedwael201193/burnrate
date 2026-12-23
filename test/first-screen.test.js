@@ -7,6 +7,7 @@ import { emptyLedger, reserve, summary } from '../src/budget.js';
 import { validate } from '../src/resolvers.js';
 import { isOver, isWindDown } from '../hooks/burnrate-hook.mjs';
 import { runJudge } from '../scripts/judge.mjs';
+import { proven } from './helpers/sealed.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const landing = read('static/landing/index.html');
@@ -19,6 +20,7 @@ test('landing dial: every position matches the ledger, the hook and the Done val
     const spent = Number((i * step).toFixed(2));
     const l = emptyLedger('BURN-1', 2);
     l.spentUsd = spent;
+    proven(l); // the dial shows the budget rule; whether the cost has a receipt is a separate one
     const s = summary(l);
     const done = await validate({ issue: { key: 'BURN-1' } }, { load: async () => structuredClone(l), save: async () => {}, jira: {} });
     assert.deepEqual(dialRules(spent), {

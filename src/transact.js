@@ -4,7 +4,7 @@
 //  1. an in-process promise chain per issue (same instance never races itself), and
 //  2. a cross-instance KVS lock: `kvs.set(lockKey, {token, expiresAt}, {keyPolicy:'FAIL_IF_EXISTS'})`
 //     is an atomic create-if-absent, so exactly one instance wins; losers retry with
-//     backoff until a deadline, then throw (callers decide: validator fails open, ingest
+//     backoff until a deadline, then throw (callers decide: the validator refuses, ingest
 //     asks the exporter to retry, panel/MCP surface an error).
 //
 // No KVS ttl on the lock key: expired-but-unswept keys still block FAIL_IF_EXISTS
@@ -46,28 +46,38 @@ export class LockTimeoutError extends Error {
 // fn(ledger) returns {value, save?} or a plain value. The ledger is saved when fn
 // mutated it (snapshot compare — this also persists reservation expiry on a refused
 // operation) or when fn returns save:true. If fn throws, nothing is saved.
-export function createTransact({ load, save, afterSave, tryLock, releaseLock, deadlineMs = 5000, token }) {
-  const chains = new Map();
-  const newToken = token || (() => globalThis.crypto.randomUUID());
-
-  async function acquire(issueKey) {
-    if (!tryLock) return null;
-    const tok = newToken();
-    const deadline = Date.now() + deadlineMs;
-    let delay = 25;
-    let lastErr;
-    for (;;) {
-      try {
-        if (await tryLock(issueKey, tok)) return tok;
-      } catch (e) { lastErr = e; }
-      if (Date.now() >= deadline) throw lastErr && lastErr.code !== 'BURNRATE_LOCK_TIMEOUT' && delay > 200 ? lastErr : new LockTimeoutError(issueKey);
-      await sleep(delay + Math.random() * delay);
-      delay = Math.min(250, delay * 2);
-    }
+const uuid = () => globalThis.crypto.randomUUID();
+// Take `name` with tryLock, retrying with backoff until the deadline. Without tryLock there is nothing to take.
+async function acquire({ tryLock, deadlineMs, token }, name) {
+  if (!tryLock) return null;
+  const tok = token();
+  const deadline = Date.now() + deadlineMs;
+  let delay = 25;
+  let lastErr;
+  for (;;) {
+    try {
+      if (await tryLock(name, tok)) return tok;
+    } catch (e) { lastErr = e; }
+    if (Date.now() >= deadline) throw lastErr && lastErr.code !== 'BURNRATE_LOCK_TIMEOUT' && delay > 200 ? lastErr : new LockTimeoutError(name);
+    await sleep(delay + Math.random() * delay);
+    delay = Math.min(250, delay * 2);
   }
+}
+
+// One holder at a time per name, for work that is not one ledger's transaction (the project cap, src/project.js).
+export function createMutex({ tryLock, releaseLock, deadlineMs = 10000, token = uuid }) {
+  return async function withLock(name, fn) {
+    const tok = await acquire({ tryLock, deadlineMs, token }, name);
+    try { return await fn(); }
+    finally { if (tok && releaseLock) { try { await releaseLock(name, tok); } catch { /* logical expiry frees it */ } } }
+  };
+}
+
+export function createTransact({ load, save, afterSave, tryLock, releaseLock, deadlineMs = 5000, token = uuid }) {
+  const chains = new Map();
 
   async function runLocked(issueKey, fn) {
-    const tok = await acquire(issueKey);
+    const tok = await acquire({ tryLock, deadlineMs, token }, issueKey);
     let ledger;
     let saved = false;
     try {

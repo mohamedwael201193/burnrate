@@ -133,6 +133,9 @@ export function emptyLedger(issueKey, budgetUsd) {
     incSeq: 0,
     confirmations: [], // a person's word on unreported work: {id, by, at, amountUsd, heldUsd, reservations, note, sameAccount}
     confSeq: 0,
+    unticketedUsd: 0, // counted as spend with no ticket behind it, since a person last confirmed
+    proofBasis: null, // what stands behind the spend figure: 'metered' | 'confirmed' | 'sample' (see proofOf)
+    receipt: null, // {v, seq, at, sig}, written by src/receipt.js on every save
     updatedAt: null,
     gateSeenAt: null, // first time the workflow validator actually ran
     gateLastSeenAt: null, // most recent validator run (proves it ran then, not that it is still attached)
@@ -158,6 +161,10 @@ export function normalizeLedger(l, issueKey) {
   if (!out.sampleSpendUsd) {
     out.sampleSpendUsd = round(out.events.filter((e) => e.kind === 'spend' && isSampleSpend(e)).reduce((sum, e) => sum + (Number.isFinite(e.deltaUsd) ? e.deltaUsd : 0), 0));
   }
+  // Spend from before tickets were counted apart has nothing behind it, so a person has to confirm it once.
+  if (!Number.isFinite(l.unticketedUsd) || l.unticketedUsd < 0) out.unticketedUsd = Math.max(0, round(out.spentUsd - out.sampleSpendUsd));
+  if (!PROOF_BASES.includes(out.proofBasis)) out.proofBasis = null;
+  if (!out.receipt || typeof out.receipt !== 'object' || Array.isArray(out.receipt)) out.receipt = null;
   if (!out.sampleSeed || typeof out.sampleSeed !== 'object' || Array.isArray(out.sampleSeed)) out.sampleSeed = null;
   for (const k of ['gateSeenAt', 'gateLastSeenAt']) if (typeof out[k] !== 'string') out[k] = null;
   if (!out.gateLastSeenAt && out.gateSeenAt) out.gateLastSeenAt = out.gateSeenAt;
@@ -221,8 +228,34 @@ function adoptSampleLedger(l, planIndex) {
   const fresh = emptyLedger(l.issueKey);
   Object.assign(fresh, { gateSeenAt: l.gateSeenAt, gateLastSeenAt: l.gateLastSeenAt });
   seedSampleLedger(fresh, planIndex, SAMPLE_SCRIPT, l.events[0].at);
+  fresh.proofBasis = null; // no person pressed Load sample here, so it proves nothing at Done
   return fresh;
 }
+
+// --- Proof at Done -------------------------------------------------------------
+// Done needs something behind the spend figure, so that an agent leaving no trace (hook deleted, telemetry off) is refused
+// for the missing trace. Three things count: cost a session reported against its own ticket, a person's confirmation, and
+// the labelled sample an admin loaded. Cost sent with the shared secret alone does not: anyone holding the secret can send it.
+export const PROOF_BASES = ['metered', 'confirmed', 'sample'];
+// sealCheck is set when a ledger is read (src/receipt.js) and never stored: 'valid' | 'none' | 'altered' | 'unchecked'.
+export function proofOf(l) {
+  const basis = PROOF_BASES.includes(l?.proofBasis) ? l.proofBasis : null;
+  const unticketedUsd = round(l?.unticketedUsd || 0);
+  const altered = l?.sealCheck === 'altered';
+  return { proven: Boolean(basis) && !altered && !(unticketedUsd > 0), basis, unticketedUsd, altered, seq: l?.receipt?.seq ?? null, at: l?.receipt?.at ?? null };
+}
+
+// What a summary still needs from a person before Done, or null. 'none' is an issue with nothing behind it yet: a person
+// confirms it once, unless the site only asks for proof where an agent worked.
+export function waitsFor(x) {
+  if (!x) return null;
+  if (x.proof?.altered) return 'altered';
+  if (x.unreported) return 'unreported';
+  if (x.proof?.unticketedUsd > 0) return 'unticketed';
+  return x.proof && !x.proof.proven && !x.proof.waived ? 'none' : null;
+}
+// The same, when it is about cost somebody reported or an agent reserved: worth a badge in a list.
+export const needsPerson = (x) => { const w = waitsFor(x); return w !== null && (w !== 'none' || x.spentUsd > 0); };
 
 export const RESERVATION_TTL_MS = 2*60*60*1000;
 // How long after a reservation closes its bound session may still report against it: the last requests of a session
@@ -348,6 +381,7 @@ export function summary(l, projectOpts = null) {
     held: (l.held || []).filter((h) => h.usd > 0).map((h) => ({ code: h.code, usd: h.usd, lastAt: h.lastAt })), // no session tag
     unreported: unreportedSummary(l),
     lastConfirmation: lastConfirmation(l),
+    proof: proofOf(l),
     tokens: l.tokens,
     verdict: verdict(l),
     pctUsed: pct(l.spentUsd),
@@ -564,7 +598,8 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   if (text === null || text.length > MAX_CONFIRM_NOTE) return no(`The note must be text of at most ${MAX_CONFIRM_NOTE} characters.`);
   const rows = unreportedReservations(l);
   const held = heldUsd(l);
-  if (!rows.length && !(held > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
+  const proof = proofOf(l);
+  if (!rows.length && !(held > 0) && proof.proven) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
   const at = now();
   const sameAccount = rows.some((r) => r.who === who);
   for (const r of rows) {
@@ -575,7 +610,10 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   }
   l.held = [];
   l.spentUsd = round(l.spentUsd + amount);
-  const entry = { id: nextId(l, 'conf', l.confirmations), by: who, at, amountUsd: round(amount), heldUsd: held, reservations: rows.map((r) => r.id), note: text, sameAccount };
+  l.unticketedUsd = 0;
+  l.proofBasis = 'confirmed';
+  if (proof.altered) l.sealCheck = 'none'; // a person has looked at the record, so the next save signs it again
+  const entry = { id: nextId(l, 'conf', l.confirmations), by: who, at, amountUsd: round(amount), heldUsd: held, reservations: rows.map((r) => r.id), note: text, sameAccount, ...(proof.altered ? { recordAltered: true } : {}), ...(proof.unticketedUsd > 0 ? { unticketedUsd: proof.unticketedUsd } : {}) };
   l.confirmations = [...(l.confirmations || []), entry].slice(-MAX_CONFIRMATIONS);
   pushEvent(l, { at, kind: 'confirm', who, amountUsd: entry.amountUsd, heldUsd: held, sameAccount });
   l.updatedAt = at;
@@ -643,7 +681,7 @@ export function adoptHeld(l, r, sessionId, at = now()) {
   if (!(usd > 0) && !(tokens > 0)) return 0;
   l.held = l.held.filter((h) => h.usd > 0 || h.tokens > 0);
   charge(r, usd, at);
-  if (usd > 0) stampSession(l, r.session, at);
+  if (usd > 0) { stampSession(l, r.session, at); l.proofBasis = 'metered'; }
   l.sessions = l.sessions || {};
   const s = (l.sessions[sessionId] = l.sessions[sessionId] || { costUsd: 0, tokens: 0, model: null, at, src: l.sessionSrc?.[sessionId] || 'logs' });
   s.at = at;
@@ -743,7 +781,7 @@ export function applyPoints(l, points, at = now(), policy = {}) {
         const take = charge(r, left, at);
         if (take > 0) { r.reportedAt = at; left = round(left - take); }
       }
-      if (left < incUsd) stampSession(l, tag, at);
+      if (left < incUsd) { stampSession(l, tag, at); l.proofBasis = 'metered'; }
       if (left > 0) {
         const none = left >= incUsd;
         hold(tag, 'TICKET_OVER_AMOUNT', left, none ? incTok : 0, sample);
@@ -789,6 +827,7 @@ export function applyPoints(l, points, at = now(), policy = {}) {
   l.updatedAt = at;
   openUsd = round(openUsd);
   if (openUsd > 0) {
+    l.unticketedUsd = round((l.unticketedUsd || 0) + openUsd);
     consumeReservations(l, openUsd, at);
     // Cost no ticket separates may be any unclaimed reservation's, so each one made by now counts as reported.
     for (const r of l.reservations) if (!r.session && !r.reportedAt && Date.parse(r.at) <= Date.parse(at)) r.reportedAt = at;
@@ -1229,6 +1268,7 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
   };
   l.budgetUsd = plan.budgetUsd;
   l.budgetSet = true;
+  l.proofBasis = 'sample'; // loaded by an admin and badged SAMPLE; the first real cost needs its own proof
   const ago = (min) => new Date(Date.parse(at) - min * 60000).toISOString();
   pushEvent(l, { at: ago(SAMPLE_START_MIN), kind: 'budget', who: actor, amountUsd: plan.budgetUsd, sample: true });
   pushEvent(l, { at: ago(SAMPLE_START_MIN - 2), kind: 'reserve', who: SAMPLE_AGENT, amountUsd: plan.reserveUsd, sample: true });
@@ -1287,6 +1327,8 @@ export function clearSampleLedger(l, actor, at = now()) {
   l.unreservedUsd = Math.max(0, round((l.unreservedUsd || 0) - sampleEvents.reduce((n, e) => n + (e.unreservedUsd || 0), 0)));
   l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
   l.sampleSpendUsd = 0;
+  l.unticketedUsd = Math.min(l.unticketedUsd || 0, l.spentUsd);
+  if (l.proofBasis === 'sample') l.proofBasis = null;
   const sampleStops = (l.events || []).filter((e) => e.kind === 'stop' && e.sample === true).length;
   l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === SAMPLE_AGENT || isSampleSpend(e)));
   // A stop recorded against sample money goes with the sample; a real stop stays.

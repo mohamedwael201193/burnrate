@@ -4,7 +4,7 @@ import {
   Ask, BurnCurve, Chip, ConnectBlocks, Display, EventMeta, Glyph, KIND, KIND_GLYPH, Lamps, Logo, Meter, MoneyField, Printer, Reading, SampleBadge, ShimBanner, StopBanner, TryChecks,
   eventAmount, gateLastText, gateText, receipt, sourceTag, usd, when,
 } from '../../shared/lib.jsx';
-import { MAX_CONFIRM_NOTE, heldPhrase } from '../../../src/budget.js';
+import { MAX_CONFIRM_NOTE, heldPhrase, needsPerson, waitsFor } from '../../../src/budget.js';
 import { useLive } from '../../shared/motion.jsx';
 
 const SHORT = 5;
@@ -183,7 +183,7 @@ export default function Panel() {
       {deciding && <StopBanner x={l} usd={usd} when={when} />}
       {deciding && foot}
       {msg && msg.at !== 'budget' && <p className={`say${msg.bad ? ' bad' : ''}`} role="status">{msg.text}</p>}
-      {l.unreported && <ConfirmSpend x={l} onDone={load} />}
+      {needsPerson(l) && <ConfirmSpend x={l} onDone={load} />}
       {l.lastConfirmation && <Confirmed c={l.lastConfirmation} />}
 
       {untouched && (
@@ -193,6 +193,8 @@ export default function Panel() {
           <p><button type="button" className="btn primary" disabled={busy} onClick={() => sample('seedSampleData')}>Load sample</button></p>
         </section>
       )}
+
+      {waitsFor(l) === 'none' && !needsPerson(l) && <ConfirmSpend x={l} onDone={load} />}
 
       {l.sampleSeeded && (
         <section className="card">
@@ -244,12 +246,13 @@ export default function Panel() {
 
 // A person says what work with no usable report cost. No agent tool can do this.
 function ConfirmSpend({ x, onDone }) {
-  const { reservations, heldUsd } = x.unreported;
+  const { reservations, heldUsd } = x.unreported || { reservations: [], heldUsd: 0 };
+  const why = waitsFor(x);
   const [typed, setTyped] = useState(null); // null: nothing typed, so the held amount is offered
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const amount = typed ?? (heldUsd > 0 ? String(heldUsd) : '');
+  const amount = typed ?? (heldUsd > 0 ? String(heldUsd) : why === 'unticketed' ? '0' : '');
   const open = reservations.some((r) => r.status === 'open');
 
   const submit = async () => {
@@ -276,8 +279,12 @@ function ConfirmSpend({ x, onDone }) {
     <section className="card">
       <h3>Confirm spend</h3>
       <p className="muted">
-        {heldUsd > 0 ? `${usd(heldUsd)} was reported here ${heldPhrase(x)}${reservations.length ? ', and an agent reservation has no reported cost' : ''}` : 'An agent reserved budget here and no cost was reported'}
-        : type what that work cost in total, or 0 if nothing{open ? ' (the open reservation is then closed)' : ''}.
+        {x.proof?.altered && 'This record does not match its signature, so something other than Burnrate changed it. Check the figures above first. '}
+        {x.proof?.unticketedUsd > 0 && `${usd(x.proof.unticketedUsd)} was reported with no reservation ticket. It is already counted. `}
+        {x.unreported && `${heldUsd > 0 ? `${usd(heldUsd)} was reported here ${heldPhrase(x)}${reservations.length ? ', and an agent reservation has no reported cost' : ''}` : 'An agent reserved budget here and no cost was reported'}. Type what that work cost in total, or 0 if nothing${open ? ' (the open reservation is then closed)' : ''}.`}
+        {!x.unreported && (why === 'none' && !(x.spentUsd > 0)
+          ? 'No agent reported any cost here. If no AI agent worked on this issue, confirm 0. If one did, type what it cost.'
+          : `Type what is missing from the ${usd(x.spentUsd)} counted so far, or 0 if nothing is.`)}
       </p>
       <MoneyField value={amount} onChange={setTyped} onSubmit={submit} disabled={busy} ariaLabel="What the unreported work cost in total, in USD" placeholder="What it cost" />
       <input className="note-in" value={note} maxLength={MAX_CONFIRM_NOTE} disabled={busy} onChange={(e) => setNote(e.target.value)} aria-label="Note, optional" placeholder="Note (optional)" />
@@ -310,7 +317,7 @@ function Fold({ title, open = false, children }) {
 function approvedText(r, before, out) {
   const tail = out.verdict === 'over'
     ? (out.doneGate === 'attached' ? ' Still over budget: Done stays blocked.' : ' Still over budget.')
-    : out.unreported
+    : needsPerson(out)
       ? ' Back inside budget, so the agent can continue. Done waits until a person confirms spend.'
       : ' Back inside budget, so the agent can continue and Done is allowed.';
   return `Approved +${usd(out.grantedUsd ?? r.amountUsd)}: budget ${usd(before)} to ${usd(out.budgetUsd)}.${tail}`;

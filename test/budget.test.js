@@ -122,7 +122,7 @@ test('MCP: initialize, notifications, tools/list, tools/call over the transport'
   const note = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), deps);
   assert.equal(note.status, 202);
   const list = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), deps);
-  assert.deepEqual(list.body.result.tools.map((t) => t.name).sort(), ['get_budget', 'release_budget', 'request_increase', 'reserve_budget', 'spend_report']);
+  assert.deepEqual(list.body.result.tools.map((t) => t.name).sort(), ['get_budget', 'reconcile_status', 'release_budget', 'request_increase', 'reserve_budget', 'spend_report']);
   const call = await handleMcpBody(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'reserve_budget', arguments: { issueKey: 'BURN-1', amountUsd: 1.5 } } }), deps);
   const out = JSON.parse(call.body.result.content[0].text);
   assert.equal(out.ok, true);

@@ -1,4 +1,4 @@
-// The Rovo agent and skill add a second surface over the same five tools. They
+// The Rovo agent and skill add a second surface over the same six tools. They
 // are in the manifest but not proven live; these tests only pin the shape.
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -12,9 +12,9 @@ const list = (text, key) => [...text.match(new RegExp(`\\n +${key}:\\n((?: +- .+
 const field = (text, key) => text.match(new RegExp(`(?:^|\\n) *(?:- )?${key}: (.+)`))[1];
 const agent = block('rovo:agent');
 
-test('agent actions, skill tools, allowed-tools and MCP tools are the same five, none approves', () => {
+test('agent actions, skill tools, allowed-tools and MCP tools are the same six, none approves', () => {
   const mcp = list(`\n${block('rovo:mcp')}`, 'tools').sort();
-  assert.equal(mcp.length, 5);
+  assert.equal(mcp.length, 6);
   assert.deepEqual(list(agent, 'actions').sort(), mcp);
   assert.deepEqual(list(block('rovo:skill'), 'tools').sort(), mcp);
   assert.deepEqual(field(skill, 'allowed-tools').split(' ').sort(), mcp);

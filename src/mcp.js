@@ -1,7 +1,12 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd, projectCapInfo, projectCapValue, projectKeyOf, holdsSample, refusal, heldPhrase, MAX_IDEMPOTENCY_KEY } from './budget.js';
+import { summary, reserve, release, requestIncrease, forecast, fmtUsd, holdsSample, refusal, heldPhrase, MAX_IDEMPOTENCY_KEY } from './budget.js';
 import { mintTicket } from './ticket.js';
+import { inProject, loadProjectCapInfo } from './project.js';
+import { doneStatus } from './done.js';
+import { compareProperty } from './property.js';
+
+export { loadProjectCapInfo };
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 export const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -50,6 +55,13 @@ export const TOOLS = [
     description: 'Full AI spend report for the issue: totals, open reservations, recent events and increase requests.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp }, required: ['issueKey'] },
   },
+  {
+    name: 'reconcile_status',
+    title: 'Check the spend record',
+    annotations: READ,
+    description: 'Ask the server whether Done would be allowed on a Jira issue and why not. Checks the signed spend record in Forge storage, and compares it with the copy on the Jira issue property, which anyone who can edit the issue can change. Read-only: it repairs and confirms nothing.',
+    inputSchema: { type: 'object', properties: { issueKey: issueKeyProp }, required: ['issueKey'] },
+  },
 ];
 
 // The same payload twice: as text for older clients, as structuredContent for clients that read it.
@@ -66,27 +78,8 @@ const text = (obj, isError = false) => {
 // in get_budget/spend_report summaries; without them behaviour is unchanged.
 // A successful request_increase posts one Jira comment when wired (index.js asApp),
 // fail-soft: a comment failure never fails the tool call.
-const READONLY = new Set(['get_budget', 'spend_report']);
+export const READONLY = new Set(['get_budget', 'spend_report', 'reconcile_status']);
 
-// Project-cap snapshot for one issue, or {project:null} when caps are not wired /
-// no cap is set. {error} when wired but unreadable: reserve and get_budget then
-// fail closed (a cap that cannot be checked must not silently stop applying, and
-// the hook treats an error reply as "cannot check"). The current ledger, when the
-// caller has the fresh copy, replaces its row in the list.
-export async function loadProjectCapInfo(deps, issueKey, currentLedger = null) {
-  if (typeof deps?.listLedgers !== 'function' || typeof deps?.getProjectCap !== 'function') return { project: null };
-  const projectKey = projectKeyOf(issueKey);
-  if (!projectKey) return { project: null };
-  try {
-    const cap = await deps.getProjectCap(projectKey);
-    if (projectCapValue(cap) === null) return { project: null }; // no cap set: nothing to enforce or report
-    const ledgers = await deps.listLedgers();
-    const current = currentLedger || (ledgers || []).find((l) => l?.issueKey === issueKey) || null;
-    return { project: projectCapInfo(ledgers, projectKey, cap, current) };
-  } catch (error) {
-    return { project: null, error };
-  }
-}
 const capCheckFailed = (error) => text(refusal('PROJECT_CAP_UNREADABLE',
   `Could not verify the project cap (${String(error?.message || error)}), so this was refused rather than risk passing the cap. Retry.`), true);
 
@@ -101,6 +94,7 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
   if (typeof deps.getSettings === 'function' && (READONLY.has(name) || name === 'reserve_budget')) {
     try { extra = { ticketsRequired: (await deps.getSettings())?.ticketsRequired === true }; } catch { /* left out */ }
   }
+  if (name === 'reconcile_status') return text(await reconcileStatus(await deps.load(issueKey), deps));
   const run = (l, project) => dispatch(name, args, l, who, opts, project, extra);
   let out;
   if (READONLY.has(name)) {
@@ -108,14 +102,14 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
     const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
     out = error ? capCheckFailed(error) : run(l, project);
   } else if (deps.transact) {
-    // Cap snapshot taken inside the per-issue transaction so it is as fresh as
-    // this issue's ledger. (Other issues' concurrent reserves are bounded by
-    // their own checks; there is no cross-issue lock — see transact.js limits.)
-    out = await deps.transact(issueKey, async (l) => {
+    // Cap snapshot taken inside the per-issue transaction so it is as fresh as this issue's ledger.
+    // With a cap set, a reserve also waits its turn in the project: two issues must not both take the last of it.
+    const work = () => deps.transact(issueKey, async (l) => {
       const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
       if (error && name === 'reserve_budget') return { value: capCheckFailed(error) };
       return { value: run(l, project) };
     });
+    out = name === 'reserve_budget' ? await inProject(deps, issueKey, work) : await work();
   } else {
     const l = await deps.load(issueKey);
     const { project, error } = await loadProjectCapInfo(deps, issueKey, l);
@@ -136,6 +130,23 @@ export async function callTool(name, args, deps, who = 'mcp-agent', opts = {}) {
     } catch { /* comment is best-effort */ }
   }
   return out;
+}
+
+// What Done would answer, where that rests, and whether Jira's copy of the figures still says the same.
+async function reconcileStatus(l, deps) {
+  const { project, ...done } = await doneStatus(l, deps);
+  const s = summary(l);
+  let property = { state: 'unreadable', differs: [] };
+  if (typeof deps.jira?.getProperty === 'function') {
+    try { property = compareProperty(await deps.jira.getProperty(l.issueKey), l); } catch { /* unreadable */ }
+  }
+  const signature = l.sealCheck === 'none' ? 'unsigned' : l.sealCheck || 'unchecked';
+  return {
+    ok: true, issueKey: l.issueKey, ...done,
+    receipt: { signature, basis: s.proof.basis, proven: s.proof.proven && signature === 'valid', seq: s.proof.seq, at: s.proof.at },
+    spentUsd: s.spentUsd, budgetUsd: s.budgetUsd, heldUsd: s.heldUsd, unticketedUsd: s.proof.unticketedUsd, unreportedReservations: s.unreported?.reservations.length || 0,
+    property,
+  };
 }
 
 // Pure mutation/read on an already-loaded ledger. Never saves: the caller owns persistence.

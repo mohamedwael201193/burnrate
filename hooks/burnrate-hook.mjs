@@ -72,7 +72,7 @@ import crypto from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const ALLOWLISTED_RE = /^(get[-_]budget|spend[-_]report|request[-_]increase|release[-_]budget)(_(development|production))?$/;
+const ALLOWLISTED_RE = /^(get[-_]budget|spend[-_]report|request[-_]increase|release[-_]budget|reconcile[-_]status)(_(development|production))?$/;
 // Exact server names only. 'burnrate' is the rovo:mcp registration in the docs,
 // 'burnrate-backup' the fallback registration; 'atlassian'/'rovo' cover clients
 // that name the Forge MCP server that way. Anything else must be named
@@ -107,7 +107,7 @@ export function loadsAllowlistedTools(input = {}, extraServer) {
 }
 
 // Only for the reservation rule: a call that makes a reservation, or a ToolSearch that loads one (with or without
-// the four above). It is not on the allowlist, so over budget it is denied like any other tool.
+// the tools above). It is not on the allowlist, so over budget it is denied like any other tool.
 export function isReserveCall(input = {}, extraServer) {
   const reserves = (name) => isBurnrateTool(name, RESERVE_RE, extraServer);
   if (input.tool_name !== 'ToolSearch') return reserves(input.tool_name);

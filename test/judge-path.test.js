@@ -16,17 +16,18 @@ import {
   runAction, seedSampleData, trySampleRefusal, validate,
 } from '../src/resolvers.js';
 import { decide, isAllowlistedTool, isMainModule } from '../hooks/burnrate-hook.mjs';
+import { resign, sealedStore } from './helpers/sealed.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 // save mirrors like production (src/index.js): every durable write may post the over-budget comment.
 function mk({ recent = ['BURN-1', 'BURN-2', 'BURN-3'], ...jira } = {}) {
-  const db = new Map(); const comments = []; const claims = new Set(); let saves = 0;
+  const db = new Map(); const store = sealedStore(db); const comments = []; const claims = new Set(); let saves = 0;
   const comment = async (k, t) => { comments.push([k, t]); return true; };
   const claimOverComment = async (k, at) => { const id = `${k}|${at}`; if (claims.has(id)) return false; claims.add(id); return true; };
   return {
     db, comments, saves: () => saves,
-    load: async (k) => clone(db.get(k) || emptyLedger(k)),
-    save: async (l) => { saves++; db.set(l.issueKey, clone(l)); await notifyOverBudget({ jira: { comment }, claimOverComment }, l); },
+    load: store.load,
+    save: async (l) => { saves++; await store.save(l); await notifyOverBudget({ jira: { comment }, claimOverComment }, l); },
     listLedgers: async () => [...db.values()].map(clone),
     claimOverComment,
     jira: {
@@ -113,7 +114,7 @@ test('sample data never comments in Jira; real overspend left after a clear stil
   await reject(ctx('BURN-1', { id: 'inc-1' }), deps);
   assert.equal(deps.comments.length, 0);
 
-  const l = deps.db.get('BURN-1'); l.spentUsd += 1; deps.db.set('BURN-1', l); // real spend landed meanwhile
+  const l = deps.db.get('BURN-1'); l.spentUsd += 1; deps.db.set('BURN-1', l); await resign(deps.db, 'BURN-1'); // real spend landed meanwhile
   await clearSampleData(ctx('BURN-1', { issueKeys: ['BURN-1'] }), deps);
   assert.equal(deps.db.get('BURN-1').spentUsd, 1);
   assert.equal(deps.comments.length, 1);
@@ -181,8 +182,8 @@ test('CSV export neutralises formulas in text cells and leaves numbers alone', (
   assert.match(row('ok'), /,-0\.37,/); // remainingUsd stays a number, not text
 });
 
-test('hook: the four tools that cannot spend pass, reserve and lookalikes are checked', async () => {
-  for (const tool of ['get-budget', 'spend-report', 'request-increase', 'release-budget', 'release_budget', 'spend_report']) {
+test('hook: the five tools that cannot spend pass, reserve and lookalikes are checked', async () => {
+  for (const tool of ['get-budget', 'spend-report', 'request-increase', 'release-budget', 'reconcile-status', 'release_budget', 'spend_report', 'reconcile_status']) {
     for (const suffix of ['', '_development', '_production']) assert.equal(isAllowlistedTool(`mcp__burnrate__${tool}${suffix}`), true, tool + suffix);
     assert.equal(isAllowlistedTool(`mcp__burnrate-evil__${tool}`), false);
     assert.equal(isAllowlistedTool(`mcp__burnrate__${tool}_evil`), false);

@@ -41,7 +41,7 @@ Without the Atlassian MCP server, the agent's first tool call is refused. With i
 | Status | What |
 |---|---|
 | **Live** | Production: Jira refused Done on sample data (captured up to v2.23.0). On v2.25.0: [OAuth calls](docs/evidence/PRODUCTION-MCP.md) by our own script, and the hook's earlier opt-in reservation rule on hand-fed payloads. Development: real Claude Code sessions stopped, approved and finished, on v2.7.0 |
-| **Tested locally** | `npm test`: 324/324. `npm run judge`: 23/23 steps. Tickets, Done rules, Confirm spend and the gate run on a local stand-in for Jira |
+| **Tested locally** | `npm test`: 324/324. `npm run judge`: 25/25 steps. Tickets, Done rules, Confirm spend and the gate run on a local stand-in for Jira |
 | **Not tested** | A Claude Code session on the production install, and its cost there. A ticket passing through Atlassian's own MCP gateway. The Rovo agent. The weekly privacy job. A click on Approve in the live panel |
 
 What ran where, row by row: [docs/EVIDENCE.md](docs/EVIDENCE.md).
@@ -65,7 +65,7 @@ REFUSED  tool call without a reservation — hook denied Bash on BURN-2: RESERVA
 PASS     same call runs after reserving — reserved $0.50 (res-1), the hook bound its ticket to the session, and Bash is no longer denied
 REFUSED  spend added with the secret alone — TICKET_MISSING: $0.25 is on hold, $0.00 counted as spend
 PASS     Done after a person confirms — a person confirmed $0.00 in the panel resolver, and Done passes
-JUDGE PATH PASS — 23/23 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
+JUDGE PATH PASS — 25/25 steps: reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 ```
 
 More ways in, and the judge FAQ: [JUDGES.md](JUDGES.md).

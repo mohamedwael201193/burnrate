@@ -10,21 +10,23 @@ import { accountsIn, eraseAccounts } from '../src/privacy.js';
 import { normalizeSettings } from '../src/settings.js';
 import { createTransact, LockTimeoutError } from '../src/transact.js';
 import { createMirror } from '../static/mirror/src/backend.js';
+import { resign, sealedStore } from './helpers/sealed.js';
 
 const SECRET = 'gate-secret';
 const AGENT = 'acct-agent';
 const HUMAN = 'acct-human';
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const UNREPORTED = 'An agent reserved budget here, but no cost was reported. A person must confirm. Open the Burnrate panel on BURN-1 and choose Confirm spend.';
-const BLOCKED = 'Burnrate could not check the AI budget of BURN-1, and this site is set to block when that happens. Try again, or ask a Jira site admin to change it in Burnrate Setup.';
+const BLOCKED = 'Burnrate could not check the AI budget of BURN-1, so Done is refused. Try again in a moment. If it keeps happening, a Jira site admin can see Burnrate Setup.';
 
 // fail: {load, lock, save, cap, settings} are switched on by a test to force that error.
 function mk({ budget = 10, cap = null, doneOnError } = {}) {
   const db = new Map(['BURN-1', 'BURN-2'].map((k) => [k, emptyLedger(k, budget)]));
   const state = { settings: doneOnError ? { tickets: 'optional', doneOnError } : null, writes: 0, comments: [] };
   const fail = {};
-  const load = async (k) => { if (fail.load) throw new Error('kvs down'); return normalizeLedger(db.has(k) ? copy(db.get(k)) : null, k); };
-  const save = async (l) => { if (fail.save) throw new Error('write refused'); state.writes += 1; db.set(l.issueKey, copy(l)); };
+  const store = sealedStore(db);
+  const load = async (k) => { if (fail.load) throw new Error('kvs down'); return store.load(k); };
+  const save = async (l) => { if (fail.save) throw new Error('write refused'); state.writes += 1; await store.save(l); };
   const queue = createTransact({ load, save });
   return {
     db, state, fail, load, save,
@@ -42,7 +44,9 @@ function mk({ budget = 10, cap = null, doneOnError } = {}) {
 const ledger = (deps, k = 'BURN-1') => deps.db.get(k);
 const done = (deps, k = 'BURN-1') => validate({ issue: { key: k } }, deps);
 const panel = (payload, accountId = HUMAN, k = 'BURN-1') => ({ payload, context: { accountId, extension: { issue: { key: k } } } });
-const confirm = (deps, payload = { amountUsd: 0 }, accountId = HUMAN) => confirmSpend(panel(payload, accountId), deps);
+const confirm = (deps, payload = { amountUsd: 0 }, accountId = HUMAN, k = 'BURN-1') => confirmSpend(panel(payload, accountId, k), deps);
+const UNTICKETED = /was reported here with no reservation ticket behind it\. A person must confirm\./;
+const NO_RECEIPT = /^Burnrate has no spend receipt for /;
 const act = (deps, name, args = {}, k = 'BURN-1') => runAction(name, { issueKey: k, ...args }, deps, { principal: { accountId: AGENT } });
 const reserveT = async (deps, amountUsd = 1, k = 'BURN-1') => { const out = await act(deps, 'reserve_budget', { amountUsd }, k); assert.equal(out.ok, true, out.reason); return out; };
 const request = (body, headers = {}, userPath = '') => ({ method: 'POST', body: JSON.stringify(body), userPath, queryParameters: {}, headers: Object.fromEntries(Object.entries({ 'x-burnrate-secret': SECRET, ...headers }).map(([k, v]) => [k, [v]])) });
@@ -55,9 +59,10 @@ async function ingest(deps, session, cost, { issue = 'BURN-1', ticket } = {}) {
 }
 const dry = (deps, k = 'BURN-1') => trySampleRefusal(panel({ issueKey: k, kind: 'done' }, HUMAN, k), deps);
 
-test('project cap: two issues that each pass but together pass the cap are both refused; an untouched one closes', async () => {
+test('project cap: two issues that each pass but together pass the cap are both refused; an untouched one closes once a person says so', async () => {
   const deps = mk({ cap: 5 });
   await ingest(deps, 'a', 3);
+  assert.equal((await confirm(deps)).ok, true);
   assert.deepEqual(await done(deps), { result: true });
   await ingest(deps, 'b', 3, { issue: 'BURN-2' });
   for (const k of ['BURN-1', 'BURN-2']) {
@@ -66,6 +71,8 @@ test('project cap: two issues that each pass but together pass the cap are both 
     assert.equal(out.errorMessage, `Burnrate: project BURN has spent $6.00 of its $5.00 AI cap, so ${k} cannot move on. A project admin must raise the cap in the Burnrate dashboard.`);
     assert.equal((await dry(deps, k)).code, 'PROJECT_CAP');
   }
+  assert.match((await done(deps, 'BURN-3')).errorMessage, NO_RECEIPT);
+  assert.equal((await confirm(deps, { amountUsd: 0 }, HUMAN, 'BURN-3')).ok, true);
   assert.deepEqual(await done(deps, 'BURN-3'), { result: true });
   assert.equal(deps.state.comments.length, 0, 'no comment for a cap refusal');
 });
@@ -85,7 +92,7 @@ test('telemetry never arrives: Done is refused with the exact message, and no co
   assert.deepEqual(summary(ledger(deps)).unreported.reservations.map((r) => [r.id, r.amountUsd, r.status]), [['res-1', 1, 'open']]);
 });
 
-test('a released or expired reservation with no cost still refuses; reporting cost clears it', async () => {
+test('a released or expired reservation with no cost still refuses; cost with no ticket clears that but needs a person', async () => {
   const released = mk();
   await reserveT(released);
   await act(released, 'release_budget', { reservationId: 'res-1' });
@@ -97,15 +104,20 @@ test('a released or expired reservation with no cost still refuses; reporting co
   assert.equal(ledger(expired).reservations[0].status, 'expired');
   await ingest(released, 's', 0.1);
   // Released before the cost landed, so nothing open to consume; the report still stamps it.
+  assert.match((await done(released)).errorMessage, UNTICKETED);
+  assert.equal((await confirm(released)).ok, true);
   assert.deepEqual(await done(released), { result: true });
 });
 
-test('reservations from before this version and the in-app sample never trigger the rule', async () => {
+test('reservations from before this version and the in-app sample are not unreported work', async () => {
   const deps = mk();
   ledger(deps).reservations.push({ id: 'res-1', who: AGENT, amountUsd: 1, remainingUsd: 0, status: 'released', at: new Date().toISOString() });
-  assert.deepEqual(await done(deps), { result: true });
+  assert.match((await done(deps)).errorMessage, NO_RECEIPT);
   assert.equal(summary(ledger(deps)).unreported, null);
+  assert.equal((await confirm(deps)).ok, true);
+  assert.deepEqual(await done(deps), { result: true });
   ledger(deps).reservations.push({ id: 'res-2', who: SAMPLE_AGENT, amountUsd: 1, remainingUsd: 1, status: 'open', at: new Date().toISOString(), reportedAt: null });
+  await resign(deps.db, 'BURN-1');
   assert.deepEqual(await done(deps), { result: true });
   const sample = mk();
   sample.db.set('BURN-2', emptyLedger('BURN-2'));
@@ -165,8 +177,10 @@ test('confirm is refused without Edit permission, without a verified account, an
 
 test('confirm refuses bad input, and refuses when nothing is waiting, writing nothing', async () => {
   const deps = mk();
+  assert.equal((await confirm(deps)).ok, true);
+  const { writes } = deps.state;
   assert.match((await confirm(deps)).reason, /nothing was changed/i);
-  assert.equal(deps.state.writes, 0);
+  assert.equal(deps.state.writes, writes);
   await reserveT(deps);
   const before = JSON.stringify(ledger(deps));
   for (const amountUsd of [undefined, null, '', -1, 'x', Infinity, 10001, true]) assert.equal((await confirm(deps, { amountUsd })).ok, false, String(amountUsd));
@@ -239,9 +253,10 @@ const FORCED = {
   'the project cap cannot be read': (deps) => { deps.fail.cap = true; },
 };
 for (const [name, force] of Object.entries(FORCED)) {
-  test(`${name}: let through by default, blocked when the site says so`, async () => {
-    for (const [mode, expected] of [[undefined, true], ['allow', true], ['block', false]]) {
+  test(`${name}: refused by default, let through only when the site says so`, async () => {
+    for (const [mode, expected] of [[undefined, false], ['allow', true], ['block', false]]) {
       const deps = mk({ cap: 100, doneOnError: mode });
+      assert.equal((await confirm(deps)).ok, true); // proven, so only the outage can refuse
       force(deps);
       const out = await done(deps);
       assert.equal(out.result, expected, String(mode));
@@ -268,16 +283,16 @@ test('a ledger already read and refused stays refused in both modes', async () =
   }
 });
 
-test('unreadable settings: the last value this instance read wins; never read means allow', async () => {
-  const seen = mk({ doneOnError: 'block' });
+test('unreadable settings: the last value this instance read wins; never read means refuse', async () => {
+  const seen = mk({ doneOnError: 'allow' });
   await done(seen);
   seen.fail.settings = true;
   seen.fail.load = true;
-  assert.equal((await done(seen)).errorMessage, BLOCKED);
-  const never = mk({ doneOnError: 'block' });
+  assert.equal((await done(seen)).result, true);
+  const never = mk({ doneOnError: 'allow' });
   never.fail.settings = true;
   never.fail.load = true;
-  assert.equal((await done(never)).result, true);
+  assert.equal((await done(never)).errorMessage, BLOCKED);
 });
 
 test('changing site settings needs a site admin', async () => {
@@ -291,13 +306,16 @@ test('changing site settings needs a site admin', async () => {
 
 test('the dry run says what Jira is told, for every rule, and writes nothing', async () => {
   const cases = {
-    pass: async () => mk(),
+    pass: async () => { const d = mk(); await confirm(d); return d; },
+    'no receipt': async () => mk(),
+    unticketed: async () => { const d = mk(); await ingest(d, 'a', 1); return d; },
+    'agent-work only': async () => { const d = mk(); d.state.settings = { tickets: 'optional', doneProof: 'agent-work' }; return d; },
     over: async () => { const d = mk({ budget: 1 }); await ingest(d, 'a', 2); return d; },
     cap: async () => { const d = mk({ cap: 1 }); await ingest(d, 'a', 2); return d; },
     unreported: async () => { const d = mk(); await reserveT(d); return d; },
     held: async () => { const d = mk(); d.state.settings = { tickets: 'required' }; await ingest(d, 'a', 1); return d; },
     'cap unreadable, block': async () => { const d = mk({ cap: 9, doneOnError: 'block' }); d.fail.cap = true; return d; },
-    'cap unreadable, allow': async () => { const d = mk({ cap: 9 }); d.fail.cap = true; return d; },
+    'cap unreadable, allow': async () => { const d = mk({ cap: 9, doneOnError: 'allow' }); d.fail.cap = true; return d; },
   };
   for (const [name, make] of Object.entries(cases)) {
     const deps = await make();

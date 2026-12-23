@@ -1,4 +1,4 @@
-// Browser stand-in for the three node:crypto calls src/secret.js makes. Synchronous, because the code that calls it is.
+// Browser stand-in for the node:crypto calls the app's code makes. Synchronous, because the code that calls it is.
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
   0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -16,8 +16,9 @@ class Bytes extends Uint8Array {
   }
 }
 
-export function sha256(text) {
-  const src = new TextEncoder().encode(text);
+const utf8 = (x) => (typeof x === 'string' ? new TextEncoder().encode(x) : x);
+export function sha256(input) {
+  const src = utf8(input);
   const buf = new Uint8Array(((src.length + 8) >> 6) * 64 + 64);
   buf.set(src);
   buf[src.length] = 0x80;
@@ -47,8 +48,17 @@ export function sha256(text) {
   return out;
 }
 
+const join = (a, b) => { const out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out; };
+export function hmac(key, text) {
+  const k = new Uint8Array(64);
+  const raw = utf8(key);
+  k.set(raw.length > 64 ? sha256(raw) : raw);
+  return sha256(join(k.map((b) => b ^ 0x5c), sha256(join(k.map((b) => b ^ 0x36), utf8(text)))));
+}
+
 export default {
   randomBytes: (n) => globalThis.crypto.getRandomValues(new Bytes(n)),
   createHash: () => { let s = ''; return { update(x) { s += x; return this; }, digest: (enc) => (enc ? sha256(s).toString(enc) : sha256(s)) }; },
+  createHmac: (_, key) => { let s = ''; return { update(x) { s += x; return this; }, digest: (enc) => (enc ? hmac(key, s).toString(enc) : hmac(key, s)) }; },
   timingSafeEqual: (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i += 1) d |= a[i] ^ b[i]; return d === 0; },
 };

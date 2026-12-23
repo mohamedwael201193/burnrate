@@ -1,5 +1,5 @@
 import React from 'react';
-import { heldPhrase } from '../../src/budget.js';
+import { heldPhrase, waitsFor } from '../../src/budget.js';
 import Meter, { Scale, costUnknown, pctText } from './Meter.jsx';
 
 // The device face: always ink, the same in light and dark Jira.
@@ -39,7 +39,7 @@ export function Lamps({ x, usd, brief = false }) {
   const none = x.verdict === 'unconfigured';
   const attached = x.doneGate === 'attached';
   // The Done rule refuses for more than the budget: unconfirmed work, or a passed project cap on an issue an agent touched.
-  const waiting = Boolean(x.unreported);
+  const waiting = waitsFor(x) !== null;
   const capped = x.projectOverCap === true && (x.spentUsd > 0 || x.heldUsd > 0);
   const done = !attached ? 'Not checked yet' : over || capped ? 'Refused' : waiting ? 'Needs confirmation' : 'Open';
   return (

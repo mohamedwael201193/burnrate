@@ -8,11 +8,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { decide, redeem, sessionTag } from '../hooks/burnrate-hook.mjs';
 import { GATE_URL, HOOK_URL, fromShell, parseArgs, setup } from '../hooks/burnrate-setup.mjs';
-import { emptyLedger, normalizeLedger, setBudget, summary } from '../src/budget.js';
+import { emptyLedger, setBudget, summary } from '../src/budget.js';
 import { handleIngest, handleMcpRequest } from '../src/ingest.js';
 import { runAction, validate } from '../src/resolvers.js';
 import { normalizeSettings } from '../src/settings.js';
 import { createTransact } from '../src/transact.js';
+import { sealedStore } from './helpers/sealed.js';
 
 const ENV = { BURNRATE_MCP_URL: 'https://example.invalid/mcp/', BURNRATE_SECRET: 'test-secret', BURNRATE_ISSUE: 'BURN-3' };
 const TICKET = `brt.BURN-3.res-1.${'a1_-'.repeat(10)}xyz`;
@@ -81,8 +82,7 @@ test('site requires tickets: a local off is ignored, and only a reservation boun
 // Production handlers behind a real local server, the files setup() writes, and the installed hook as Claude Code runs it.
 test('a new install, end to end: setup, denied, reserve, redeem, allowed, cost accepted, Done', async (t) => {
   const db = new Map();
-  const load = async (k) => normalizeLedger(db.has(k) ? structuredClone(db.get(k)) : null, k);
-  const save = async (l) => { db.set(l.issueKey, structuredClone(l)); };
+  const { load, save } = sealedStore(db);
   const deps = {
     load, save, transact: createTransact({ load, save }), listLedgers: async () => [...db.values()],
     getSettings: async () => normalizeSettings({ tickets: 'required' }), // what installing writes (src/index.js)

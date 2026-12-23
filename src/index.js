@@ -2,8 +2,10 @@ import api, { route, webTrigger, getAppContext, privacy } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import ResolverModule from '@forge/resolver';
 const Resolver = ResolverModule.default || ResolverModule;
-import { emptyLedger, summary, normalizeLedger } from './budget.js';
-import { createTransact, createKvsLock } from './transact.js';
+import { createTransact, createKvsLock, createMutex } from './transact.js';
+import { createLedgerStore, createReceiptKey, RECEIPT_KEY } from './receipt.js';
+import { createProjectStore } from './project.js';
+import { createPublisher } from './property.js';
 import { handleIngest, handleMcpRequest } from './ingest.js';
 import { resolverFns, runAction, budgetAdmin, validate as validateTransition, notifyOverBudget, SAMPLE_TARGET_JQL } from './resolvers.js';
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
@@ -11,7 +13,7 @@ import { createReader } from './storage.js';
 import { runPrivacyCycle } from './privacy.js';
 import { SETTINGS_KEY, normalizeSettings } from './settings.js';
 
-const { read } = createReader(kvs); // null when the key does not exist, never a 404
+const { read, readMany } = createReader(kvs); // null when the key does not exist, never a 404
 
 const key = (issueKey) => `ledger:${issueKey}`;
 const lockKey = (issueKey) => `lock:ledger:${issueKey}`;
@@ -41,49 +43,85 @@ async function claimOverComment(issueKey, overBudgetAt) {
   } catch { return false; } // already claimed (or KVS down: skip rather than spam)
 }
 
+// The app writes and reads its copy of the figures on the Jira issue. Fail-soft on write: false, never a throw.
+const setProperty = async (issueKey, value) => {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/properties/burnrate`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value),
+    });
+    if (!res.ok) console.log('issue property write failed, HTTP', res.status); // requestJira does not throw on 4xx/5xx
+    return res.ok;
+  } catch (e) {
+    console.log('issue property write failed', String(e));
+    return false;
+  }
+};
+const propertyReader = (as) => async (issueKey) => {
+  const res = await as().requestJira(route`/rest/api/3/issue/${issueKey}/properties/burnrate`, { headers: { Accept: 'application/json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Jira issue property returned HTTP ${res.status}`);
+  return (await res.json())?.value ?? null;
+};
+
 // Every ledger mutation goes through transact (src/transact.js): in-process chain plus a
 // cross-instance KVS lock via the conditional FAIL_IF_EXISTS write, so concurrent Forge
 // instances (ingest + MCP + panel + validator on one issue) cannot lose each other's
 // updates. Residual limits are documented in transact.js. The issue-property mirror is
 // best-effort and runs after the lock is released, never inside the critical section.
 async function mirror(ledger) {
-  try {
-    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${ledger.issueKey}/properties/burnrate`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(summary(ledger)),
-    });
-    if (!res.ok) console.log('issue property mirror failed, HTTP', res.status); // requestJira does not throw on 4xx/5xx
-  } catch (e) {
-    console.log('issue property mirror failed', String(e));
-  }
+  try { await publisher.afterChange(ledger); } catch (e) { console.log('issue property sync failed', String(e)); } // the hourly sync repairs it
   // Over-budget crossing comment (once per crossing via the KVS claim; fail-soft).
   await notifyOverBudget({ jira: { comment: jiraComment }, claimOverComment }, ledger);
 }
-const loadLedger = async (issueKey) => normalizeLedger(await read(key(issueKey)), issueKey);
-const saveLedger = async (ledger) => { await kvs.set(key(ledger.issueKey), ledger); };
-// All ledgers (cursor paged) + project caps. Wired into the MCP deps below as well
-// as the resolver deps: reserve_budget enforces the project cap and get_budget
-// reports it, on the secret-authenticated MCP path too, not only in the panel.
-async function listLedgers(max = 1000) {
+// Reads check a ledger's signature and writes sign it (src/receipt.js). The key never leaves this file.
+const receiptKey = createReceiptKey({
+  getSecret: async () => (await kvs.getSecret(RECEIPT_KEY)) ?? null,
+  createSecret: (value) => kvs.setSecret(RECEIPT_KEY, value, { keyPolicy: 'FAIL_IF_EXISTS' }),
+});
+const store = createLedgerStore({ read: (issueKey) => read(key(issueKey)), write: (l) => kvs.set(key(l.issueKey), l), key: receiptKey });
+const loadLedger = store.load;
+const saveLedger = store.save;
+// Ledgers under a key prefix (cursor paged): all of them, or one project's.
+async function queryLedgers(prefix, max = Infinity) {
   const out = [];
   let cursor;
   do {
-    let q = kvs.query().where('key', WhereConditions.beginsWith('ledger:')).limit(100);
+    let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     if (cursor) q = q.cursor(cursor);
     const page = await q.getMany();
-    for (const r of page.results) if (r.value) out.push(normalizeLedger(r.value, r.value.issueKey || String(r.key).slice('ledger:'.length)));
+    for (const r of page.results) if (r.value) out.push(await store.open(r.value, String(r.key).slice('ledger:'.length)));
     cursor = page.nextCursor;
   } while (cursor && out.length < max);
   return out;
 }
+// Wired into the MCP deps below as well as the resolver deps: reserve_budget enforces the project cap and get_budget
+// reports it, on the secret-authenticated MCP path too, not only in the panel.
+const listLedgers = (max = 1000) => queryLedgers('ledger:', max);
+const kvsLock = (lockKeyOf) => createKvsLock({ // atomic create-if-absent with logical expiry (no KVS ttl: ghost keys)
+  get: read,
+  set: (k, v, o) => kvs.set(k, v, o),
+  del: (k) => kvs.delete(k),
+  lockKey: lockKeyOf,
+});
+const project = createProjectStore({
+  get: read,
+  set: (k, v) => kvs.set(k, v),
+  query: (projectKey) => queryLedgers(`ledger:${projectKey}-`),
+  load: loadLedger,
+  lock: createMutex(kvsLock((projectKey) => `lock:project:${projectKey}`)),
+});
 // Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
 const getProjectCap = async (projectKey) => read(projectCapKey(projectKey));
 const deps = {
   load: loadLedger,
   listLedgers,
   getProjectCap,
-  jira: { comment: jiraComment }, // request_increase (MCP/Rovo) + validator over-budget comments
+  listProjectLedgers: project.listProjectLedgers,
+  withProjectLock: project.withProjectLock,
+  // request_increase (MCP/Rovo) + validator over-budget comments; reconcile_status reads the issue property
+  jira: { comment: jiraComment, getProperty: propertyReader(() => api.asApp()) },
   claimOverComment,
   // read() throws on a real failure, so an unreadable record is never taken for "no record".
   getSettings: async () => normalizeSettings(await read(SETTINGS_KEY)),
@@ -94,15 +132,10 @@ const deps = {
     load: loadLedger,
     save: saveLedger,
     afterSave: mirror,
-    // Atomic create-if-absent lock with logical expiry (no KVS ttl: ghost keys).
-    ...createKvsLock({
-      get: read,
-      set: (k, v, o) => kvs.set(k, v, o),
-      del: (k) => kvs.delete(k),
-      lockKey,
-    }),
+    ...kvsLock(lockKey),
   }),
 };
+const publisher = createPublisher({ deps, setProperty, getMarks: readMany, setMark: (k, v) => kvs.set(k, v) });
 
 // Jira's own answer for the calling user: {PERMISSION: {havePermission}}. Non-2xx -> {} (fail closed).
 const permissionsOf = async (path) => {
@@ -133,7 +166,9 @@ const resolverDeps = {
     canAdminProject: async (projectKey) => budgetAdmin(await permissionsOf(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${ADMIN}`)),
     canBrowse: (issueKey) => hasPermission(issueKey, 'BROWSE_PROJECTS'),
     comment: jiraComment,
+    getProperty: propertyReader(() => api.asUser()),
   },
+  syncProject: (projectKey) => publisher.syncProject(projectKey),
   async setProjectCap(projectKey, capUsd, who) {
     if (capUsd === null) { await kvs.delete(projectCapKey(projectKey)); return; }
     await kvs.set(projectCapKey(projectKey), { projectKey, capUsd, updatedAt: new Date().toISOString(), updatedBy: who || null });
@@ -208,6 +243,7 @@ export const reserveBudget = viaAction('reserve_budget');
 export const releaseBudget = viaAction('release_budget');
 export const requestIncreaseAction = viaAction('request_increase');
 export const spendReport = viaAction('spend_report');
+export const reconcileStatus = viaAction('reconcile_status');
 
 export const validate = (args) => validateTransition(args, deps);
 
@@ -229,6 +265,11 @@ export async function privacyCycle() {
     saveRun: (at) => kvs.set(PRIVACY_RUN_KEY, at),
   });
   console.log('Burnrate privacy cycle', JSON.stringify(out)); // counts only, never an account ID
+}
+
+// --- Hourly: write the JQL properties that time or a failed write left out of date (src/property.js).
+export async function propertySync() {
+  console.log('Burnrate property sync', JSON.stringify(await publisher.syncAll(await listLedgers(Infinity)))); // counts only
 }
 
 // --- Resolver shared by the issue panel and the dashboard (Custom UI).

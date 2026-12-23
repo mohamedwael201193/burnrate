@@ -1,5 +1,6 @@
 import React from 'react';
 import { router } from '@forge/bridge';
+import { needsPerson } from '../../../src/budget.js';
 import { gateText, usedPct } from '../../shared/lib.jsx';
 import { pendingRequests } from './Queue.jsx';
 
@@ -64,7 +65,7 @@ export function headline(rows, focal, asks) {
   }
   if (asks) return [`${k} is asking for more`, focal.verdict === 'unconfigured' ? 'No budget is set on it yet.' : 'Spend is still inside the budget.'];
   if (focal.verdict === 'at-risk') return [`${k} is close to its limit`, 'Open reservations would take it past budget.'];
-  const unconfirmed = rows.find((x) => x.unreported);
+  const unconfirmed = rows.find(needsPerson);
   return ['Every ticket is under its limit', unconfirmed ? `${unconfirmed.issueKey} needs a person to confirm what the agent spent.` : 'No issue is waiting for a person.'];
 }
 

@@ -14,6 +14,7 @@ import { callTool } from '../src/mcp.js';
 import { decide, isOver } from '../hooks/burnrate-hook.mjs';
 import { accountsIn } from '../src/privacy.js';
 import { buildIngestPayload, PLAN } from '../scripts/seed-sample.mjs';
+import { proven } from './helpers/sealed.js';
 
 const logPt = (o) => ({ source: 'logs', sessionId: 's1', requestId: 'req-1', costUsd: 0.1, tokens: 10, model: 'm', ...o });
 const metPt = (o) => ({ source: 'metrics', sessionId: 's1', metric: 'cost', type: '', model: 'm', temporality: 'delta', value: 0, startNano: '', timeNano: '', ...o });
@@ -134,7 +135,7 @@ test('F-08: spent exactly at budget is over in verdict, hook and Done validator 
   assert.equal(v.result, false);
   assert.match(v.errorMessage, /spent \$2\.00 of its \$2\.00/);
   // Just under budget: within everywhere, Done passes.
-  const under = emptyLedger('BURN-1', 2); under.spentUsd = 1.99;
+  const under = proven(emptyLedger('BURN-1', 2)); under.spentUsd = 1.99;
   assert.equal(verdict(under), 'within');
   assert.equal((await validate({ issue: { key: 'BURN-1' } }, { load: async () => under, save: async () => {} })).result, true);
   // Committed exactly at budget (spent + reserved) is not over: reserved work
@@ -157,7 +158,7 @@ test('F-08: an explicit $0 budget is exhausted; the hook says so', async () => {
 });
 
 // --- F-05: no phantom budget -------------------------------------------------
-test('F-05: a fresh issue is unconfigured — $0, reserve refused, hook denies, Done passes with no spend', async () => {
+test('F-05: a fresh issue is unconfigured — $0, reserve refused, hook denies, Done waits for a person, then passes', async () => {
   const l = emptyLedger('BURN-9');
   assert.deepEqual([l.budgetUsd, l.budgetSet, verdict(l)], [0, false, 'unconfigured']);
   const s = summary(l);
@@ -171,8 +172,10 @@ test('F-05: a fresh issue is unconfigured — $0, reserve refused, hook denies, 
   const d = await decide({ input: { hook_event_name: 'PreToolUse', tool_name: 'Bash' }, env, fetchImpl: reply });
   assert.equal(d.action, 'deny');
   assert.match(d.reason, /no AI budget set/);
-  // No spend and no budget: Done is not blocked.
-  assert.equal((await validate({ issue: { key: 'BURN-9' } }, { load: async () => l, save: async () => {} })).result, true);
+  // No spend and no budget: Done needs no budget, only a person's word that no agent spent anything.
+  assert.match((await validate({ issue: { key: 'BURN-9' } }, { load: async () => l, save: async () => {} })).errorMessage, /no spend receipt for BURN-9/);
+  const confirmed = proven(emptyLedger('BURN-9'));
+  assert.equal((await validate({ issue: { key: 'BURN-9' } }, { load: async () => confirmed, save: async () => {} })).result, true);
   // Spend landing on an unconfigured issue is recorded (never dropped) and
   // then blocks Done until a human sets a budget.
   applyPoints(l, [logPt({ costUsd: 0.3 })]);

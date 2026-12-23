@@ -125,16 +125,16 @@ test('approval bypass: fresh-ledger raise above default needs admin; self-approv
   assert.equal(requestIncrease(emptyLedger('BURN-3', 5), 100000).ok, false); // per-request cap
 });
 
-test('validator: fail-open only when state unknown; over still refused if gateSeen write fails; bad key writes nothing', async () => {
+test('validator: refuses when state is unknown; over still refused if gateSeen write fails; bad key writes nothing', async () => {
   const over = emptyLedger('BURN-1', 1); over.spentUsd = 2;
   const saveFails = { load: async () => JSON.parse(JSON.stringify(over)), save: async () => { throw new Error('kvs down'); } };
   assert.equal((await validate({ issue: { key: 'BURN-1' } }, saveFails)).result, false);
   const loadFails = { load: async () => { throw new Error('kvs down'); }, save: async () => {} };
-  const open = await validate({ issue: { key: 'BURN-1' } }, loadFails);
-  assert.deepEqual([open.result, /unavailable/.test(open.warning)], [true, true]);
+  const unknown = await validate({ issue: { key: 'BURN-1' } }, loadFails);
+  assert.deepEqual([unknown.result, /could not check/.test(unknown.errorMessage)], [false, true]);
   let touched = false;
   const spy = { load: async () => { touched = true; }, save: async () => { touched = true; } };
-  assert.deepEqual(await validate({ issue: { key: 'not a key' } }, spy), { result: true });
+  assert.equal((await validate({ issue: { key: 'not a key' } }, spy)).result, false);
   assert.equal(touched, false); // no phantom ledger for a garbage key
 });
 

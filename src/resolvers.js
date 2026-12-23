@@ -19,14 +19,20 @@
 //   jira.canSiteAdmin?() -> boolean          caller has the global ADMINISTER permission (secret reveal/rotate)
 //   jira.listRecentIssues?(limit) -> [{key}] issues the caller can browse, newest first (sample seed targets)
 //   secretStore?: { getRecord(), getSecretValue(), put(secret, record), envConfigured }  per-install secret (src/secret.js)
-//   getSettings?() -> {ticketsRequired, doneOnError, explicit}   site settings (src/settings.js); throws when unreadable
-//   setSettings?(record)                                          stores {tickets, doneOnError, updatedAt, updatedBy}
+//   getSettings?() -> {ticketsRequired, doneOnError, doneProof, explicit}   site settings (src/settings.js); throws when unreadable
+//   setSettings?(record)                                          stores {tickets, doneOnError, doneProof, updatedAt, updatedBy}
+//   withProjectLock?(projectKey, issueKey, fn), listProjectLedgers?(projectKey)   src/project.js
+//   syncProject?(projectKey)                     republish the JQL properties of a project (src/property.js)
 // }
-import { callTool, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, unreportedReservations, isAgentReservation, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase } from './budget.js';
-import { TICKET_MODES, DONE_ON_ERROR } from './settings.js';
+import { callTool, ISSUE_KEY_RE, READONLY } from './mcp.js';
+import { inProject, loadProjectCapInfo } from './project.js';
+import { cannotCheckMessage, checkDone, doneDecision, doneRulesOf, receiptWaived } from './done.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase } from './budget.js';
+import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF } from './settings.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
+
+export { doneDecision };
 
 const PANEL_EVENTS = 20;
 export const SAMPLE_TARGET_JQL = 'created >= -3650d ORDER BY created DESC'; // bounded: see listRecentIssues in index.js
@@ -62,7 +68,6 @@ async function may(deps, fn, issueKey) {
   try { return (await deps.jira[fn](issueKey)) === true; } catch { return false; }
 }
 const mayEdit = (deps, k) => may(deps, 'canEdit', k);
-const READS = new Set(['get_budget', 'spend_report']);
 const NO_ACCESS = refusal('NO_ACCESS', 'Issue not found, or you do not have permission for this in Jira.');
 
 // rovo:mcp actions: the caller is a Jira user. Reads need Browse, writes need Edit; checked BEFORE any ledger load, fail closed,
@@ -83,7 +88,7 @@ export async function runAction(name, payload, deps, who) {
   const issueKey = ISSUE_KEY_RE.test(payload.issueKey || '') ? payload.issueKey
     : (typeof ctxKey === 'string' && ISSUE_KEY_RE.test(ctxKey) ? ctxKey : payload.issueKey);
   if (typeof issueKey === 'string' && ISSUE_KEY_RE.test(issueKey)) {
-    const allowed = await may(deps, READS.has(name) ? 'canBrowse' : 'canEdit', issueKey);
+    const allowed = await may(deps, READONLY.has(name) ? 'canBrowse' : 'canEdit', issueKey);
     if (!allowed) return NO_ACCESS;
   }
   const out = await callTool(name, { ...payload, issueKey }, deps, who, { identityVerified, via: 'atlassian' });
@@ -134,6 +139,8 @@ const denied = async (deps, issueKey) => {
 };
 const noIssue = { ok: false, reason: 'No issue in context.' };
 
+const withWaiver = (s, l, rules) => (receiptWaived(l, rules) ? { ...s, proof: { ...s.proof, waived: true } } : s);
+
 export async function getLedger({ context }, deps) {
   const issueKey = issueKeyOf(context);
   if (!issueKey) return noIssue;
@@ -143,7 +150,7 @@ export async function getLedger({ context }, deps) {
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
   const { project } = await loadProjectCapInfo(deps, issueKey, l); // fail-soft here: panel still shows the issue budget
-  const s = summary(l, project);
+  const s = withWaiver(summary(l, project), l, await doneRulesOf(deps));
   // Whether the caller is the one who confirmed is worked out here, so the summary itself names no account.
   const by = (l.confirmations || []).at(-1)?.by;
   const lastConfirmation = s.lastConfirmation && { ...s.lastConfirmation, byYou: Boolean(by) && by === accountIdOf(context) };
@@ -157,6 +164,9 @@ export async function setBudget({ payload, context }, deps) {
   if (!actor) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
   const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
+  return inProject(deps, issueKey, () => changeBudget(deps, issueKey, payload, actor, admin));
+}
+async function changeBudget(deps, issueKey, payload, actor, admin) {
   const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
   // Permission checks run before the transaction; the raising decision uses the fresh
   // ledger inside it, so a concurrent change cannot slip a raise past the admin rule.
@@ -185,9 +195,11 @@ export async function setBudget({ payload, context }, deps) {
 // approveIncrease also refuses self-approval (requester == approver). payload.amountUsd = partial grant.
 async function doApprove(deps, issueKey, payload, approver) {
   const admin = typeof deps.jira?.canAdmin === 'function' ? await may(deps, 'canAdmin', issueKey) : false;
-  const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
-  if (capError) return { ok: false, reason: 'Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry.' };
-  const out = await mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd, { approverIsAdmin: admin, project }));
+  const out = await inProject(deps, issueKey, async () => {
+    const { project, error: capError } = await loadProjectCapInfo(deps, issueKey);
+    if (capError) return { ok: false, reason: 'Could not verify the project cap, so approving was refused rather than risk passing the cap. Retry.' };
+    return mutate(deps, issueKey, (l) => approveIncrease(l, payload?.id || payload?.requestId, approver, payload?.amountUsd, { approverIsAdmin: admin, project }));
+  });
   if (out.ok && !holdsSample(out)) {
     await notify(deps, issueKey,
       `Burnrate: budget increase approved for ${issueKey} — granted ${fmtUsd(out.grantedUsd)}` +
@@ -263,6 +275,7 @@ export async function setProjectCap({ payload, context }, deps) {
   if (!admin) return { ok: false, reason: 'Setting a project cap needs project admin.' };
   try { await deps.setProjectCap(projectKey, capUsd, who(context)); }
   catch (e) { return { ok: false, reason: `Could not store the project cap: ${String(e?.message || e)}` }; }
+  if (typeof deps.syncProject === 'function') { try { await deps.syncProject(projectKey); } catch { /* the hourly sync repairs it */ } }
   return { ok: true, projectKey, capUsd };
 }
 
@@ -290,8 +303,8 @@ export async function confirmSpend({ payload, context }, deps) {
 async function settingsFor(deps) {
   if (typeof deps.getSettings !== 'function') return {};
   try {
-    const { ticketsRequired, doneOnError, explicit } = await deps.getSettings();
-    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, explicit: explicit === true } };
+    const { ticketsRequired, doneOnError, doneProof, explicit } = await deps.getSettings();
+    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, explicit: explicit === true } };
   } catch { return { settings: null }; }
 }
 
@@ -311,21 +324,29 @@ export async function getConnectInfo(req, deps) {
 
 // Finished in Jira's own terms: the status category works for any workflow. A payload without
 // one (the local harness) falls back to the literal status name.
-const isDoneIssue = (it) => (it?.statusCategory ? it.statusCategory === 'done' : it?.status === 'Done');
+export const isDoneIssue = (it) => (it?.statusCategory ? it.statusCategory === 'done' : it?.status === 'Done');
 
-// Dashboard (jira:globalPage). PRIVACY: a ledger is only returned when Jira (as the calling user) returns that issue from
-// bulkfetch, i.e. the user can browse it. If that call fails the whole call fails: never unfiltered data.
-export async function getDashboard(req, deps) {
-  let ledgers;
-  try { ledgers = (await deps.listLedgers()).slice(0, MAX_LEDGERS); } catch (e) { return { ok: false, error: `Could not read budgets: ${String(e?.message || e)}` }; }
+// PRIVACY: a ledger is only returned when Jira (as the calling user) returns that issue from bulkfetch, i.e. the user can
+// browse it. If that call fails the whole call fails: never unfiltered data. Used by the dashboard page, the dashboard
+// gadget and the Confluence macro. `all` is every ledger read, for sums that decide something; never return it.
+export async function visibleLedgers(deps, list) {
+  let all;
+  try { all = (await list()).slice(0, MAX_LEDGERS); } catch (e) { return { ok: false, error: `Could not read budgets: ${String(e?.message || e)}` }; }
   const visible = new Map();
   try {
-    const keys = ledgers.map((l) => l.issueKey);
+    const keys = all.map((l) => l.issueKey);
     for (let i = 0; i < keys.length; i += 100) for (const it of await deps.jira.bulkFetch(keys.slice(i, i + 100))) visible.set(it.key, it);
   } catch (e) {
     return { ok: false, error: `Jira did not confirm which issues you can see, so nothing is shown. ${String(e?.message || e)}` };
   }
-  const rows = ledgers.filter((l) => visible.has(l.issueKey));
+  return { ok: true, all, visible, rows: all.filter((l) => visible.has(l.issueKey)) };
+}
+
+// Dashboard (jira:globalPage).
+export async function getDashboard(req, deps) {
+  const found = await visibleLedgers(deps, deps.listLedgers);
+  if (!found.ok) return found;
+  const { visible, rows } = found;
   const events = rows
     .flatMap((l) => (l.events || []).map((e) => ({ issueKey: l.issueKey, ...e })))
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -343,8 +364,9 @@ export async function getDashboard(req, deps) {
       for (const pk of wanted) { const c = capOf(await deps.getProjectCap(pk)); if (c !== null) projectCaps[pk] = c; }
     }
   } catch { /* caps unset */ }
+  const rules = await doneRulesOf(deps);
   const ledgerRows = rows.map((l) => ({
-    ...summary(l),
+    ...withWaiver(summary(l), l, rules),
     forecast: forecast(l),
     projectCapUsd: projectCaps[l.projectKey || projectKeyOf(l.issueKey)] ?? null,
     title: visible.get(l.issueKey).summary || null,
@@ -443,9 +465,9 @@ export async function setSiteSettings({ payload, context }, deps) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return NO_SETTINGS;
   const given = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   const keys = Object.keys(given).filter((k) => given[k] !== undefined);
-  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR };
+  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF };
   if (!keys.length || !keys.every((k) => Object.hasOwn(allowed, k) && allowed[k].includes(given[k]))) {
-    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}) and/or doneOnError (${DONE_ON_ERROR.join(' or ')}), nothing else` };
+    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}), doneOnError (${DONE_ON_ERROR.join(' or ')}) and/or doneProof (${DONE_PROOF.join(' or ')}), nothing else` };
   }
   try {
     // A setting left out keeps its value, so the current record has to be readable.
@@ -453,6 +475,7 @@ export async function setSiteSettings({ payload, context }, deps) {
     await deps.setSettings({
       tickets: given.tickets ?? (current.ticketsRequired ? 'required' : 'optional'),
       doneOnError: given.doneOnError ?? current.doneOnError,
+      doneProof: given.doneProof ?? current.doneProof,
       updatedAt: new Date().toISOString(), updatedBy: actor,
     });
   } catch (e) { return { ok: false, reason: `Could not store the settings: ${String(e?.message || e)}` }; }
@@ -465,7 +488,7 @@ async function startStrict(deps, actor) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return;
   try {
     if ((await deps.getSettings()).explicit) return;
-    await deps.setSettings({ tickets: 'required', doneOnError: 'allow', updatedAt: new Date().toISOString(), updatedBy: actor });
+    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'every-issue', updatedAt: new Date().toISOString(), updatedBy: actor });
   } catch (e) { console.log('Burnrate could not set the new-install settings', String(e)); }
 }
 
@@ -584,14 +607,15 @@ export async function trySampleRefusal({ payload, context }, deps) {
     };
   }
   if (kind === 'done') {
-    const { decision, capError } = await checkDone(copy, deps);
-    const blocked = Boolean(capError) && (await doneOnErrorOf(deps)) === 'block';
-    const passes = capError
-      ? 'Burnrate could not check the project cap, and this site lets Done through when that happens.'
+    const rules = await doneRulesOf(deps);
+    const { decision, error } = await checkDone(copy, deps, rules);
+    const blocked = Boolean(error) && rules.doneOnError !== 'allow';
+    const passes = error
+      ? 'Burnrate could not check this, and this site lets Done through when that happens.'
       : `No Burnrate rule refuses ${issueKey}, so Burnrate would let Done through.`;
     return {
       ok: true, kind, issueKey, dryRun: true, refused: decision.refused || blocked, verdict: decision.verdict, code: decision.code, doneGate,
-      reason: decision.refused ? decision.message : blocked ? blockedMessage(issueKey) : passes,
+      reason: decision.refused ? decision.message : blocked ? cannotCheckMessage(issueKey) : passes,
       note: `Dry run: the validator rule on a copy of the ledger. Nothing was written and no Jira transition ran.${doneGate === 'attached' ? '' : ' Jira enforces it once an admin attaches the validator to Done.'}`,
     };
   }
@@ -609,92 +633,36 @@ export async function trySampleRefusal({ payload, context }, deps) {
 
 export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, confirmSpend, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
 
-// --- Workflow validator: the Done rule.
-// Refused, in this order, while the issue is over budget; while its project is over its AI cap and an agent worked on
-// the issue; while an agent reservation has no reported cost; while spend reported without a valid ticket waits for a
-// person. When Burnrate cannot check (load, lock or project-cap failure) the site setting doneOnError decides: 'allow'
-// (default, so a Burnrate outage does not freeze Jira) or 'block'. A ledger already read and refused stays refused in
-// both. If Forge itself does not run this function, nothing here applies: that is outside the app's control.
+// --- Workflow validator: the Done rule (src/done.js), plus the record that it ran.
+// Refused, in this order: over budget; project over its AI cap and an agent worked here; the stored record does not match
+// its signature; an agent reservation with no reported cost; cost held for lack of a ticket; cost counted with no ticket
+// behind it; no receipt at all. So a deleted hook or silent telemetry is refused for what is missing, in Jira, whatever
+// the developer's machine did. A person's confirmation in the panel answers the last five.
+// When Burnrate cannot check (load, lock, key, save or project-cap failure) it refuses too, unless a site admin chose
+// 'allow'. A ledger already read and refused stays refused either way. If Forge itself does not run this function,
+// nothing here applies: that is outside the app's control.
 // Recording gateSeenAt goes through transact like every mutation, so the validator can never clobber spend that landed
 // concurrently. Exact-budget rule (see verdict): spent AT the budget refuses Done, same as the hook denies.
-// Sample money can hold a real issue at Done, so the refusal says how to undo that.
-const sampleTail = (seen) => (seen.sampleSpendUsd > 0
-  ? ` This includes ${fmtUsd(seen.sampleSpendUsd)} of SAMPLE data: clear the sample in the Burnrate panel to remove it.` : '');
-const overMessage = (issueKey, seen) => `${overReason(issueKey, seen)}${sampleTail(seen)}`;
-const heldNote = (seen) => (heldUsd(seen) > 0 ? `, and another ${fmtUsd(heldUsd(seen))} was reported ${heldPhrase(seen)}` : '');
-const overReason = (issueKey, seen) => (seen.budgetSet === false
-  ? `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} with no AI budget set${heldNote(seen)}. A human must set a budget in the Burnrate panel before this can move on.`
-  : `Burnrate: ${issueKey} has spent ${fmtUsd(seen.spentUsd)} of its ${fmtUsd(seen.budgetUsd)} AI budget${heldNote(seen)}. A human must approve a budget increase in the Burnrate panel before this can move on.`);
-const capMessage = (issueKey, p) => `Burnrate: project ${p.projectKey} has spent ${fmtUsd(p.projectSpentUsd)} of its ${fmtUsd(p.projectCapUsd)} AI cap${p.projectHeldUsd > 0 ? ` (and another ${fmtUsd(p.projectHeldUsd)} is held)` : ''}, so ${issueKey} cannot move on. A project admin must raise the cap in the Burnrate dashboard.`;
-const confirmHere = (issueKey) => `Open the Burnrate panel on ${issueKey} and choose Confirm spend.`;
-const heldSentence = (seen) => `An agent reported ${fmtUsd(heldUsd(seen))} here ${heldPhrase(seen)}. A person must confirm.`;
-const blockedMessage = (issueKey) => `Burnrate could not check the AI budget of ${issueKey}, and this site is set to block when that happens. Try again, or ask a Jira site admin to change it in Burnrate Setup.`;
-
-// The Done rule itself, no writes: shared by the workflow validator and the dry run, so what the panel shows is what
-// Jira would be told. ctx.project = projectCapInfo for this ledger, or null when there is no cap.
-export function doneDecision(l, ctx = {}) {
-  const seen = {
-    issueKey: l.issueKey, verdict: verdict(l), spentUsd: l.spentUsd,
-    budgetUsd: isBudgetSet(l) ? l.budgetUsd : 0, budgetSet: isBudgetSet(l), sampleSpendUsd: l.sampleSpendUsd || 0,
-    held: (l.held || []).map((h) => ({ code: h.code, usd: h.usd })),
-  };
-  const held = heldUsd(seen);
-  const unreported = unreportedReservations(l).length > 0;
-  const project = ctx.project;
-  const worked = seen.spentUsd > 0 || held > 0 || (l.reservations || []).some(isAgentReservation);
-  // Over only because of held money: confirming it, not raising the budget, is what a person has to do first.
-  const heldOnly = seen.verdict === 'over' && seen.budgetSet && held > 0 && seen.spentUsd < seen.budgetUsd;
-  let code = null;
-  let message = null;
-  if (seen.verdict === 'over' && !heldOnly) [code, message] = ['OVER_BUDGET', overMessage(l.issueKey, seen)];
-  else if (!heldOnly && project?.projectOverCap && worked) [code, message] = ['PROJECT_CAP', `${capMessage(l.issueKey, project)}${sampleTail(seen)}`];
-  else if (!heldOnly && unreported) {
-    code = 'UNREPORTED_SPEND';
-    message = ['An agent reserved budget here, but no cost was reported. A person must confirm.', held > 0 ? heldSentence(seen) : null, confirmHere(l.issueKey)].filter(Boolean).join(' ');
-  } else if (held > 0) [code, message] = ['HELD_SPEND', `${heldSentence(seen)} ${confirmHere(l.issueKey)}`];
-  return { ...seen, refused: code !== null, code, message };
-}
-
-// The decision with the project cap read for this ledger. capError: the cap is set up but could not be read, and nothing
-// already on the ledger refuses, so this check could not be completed.
-async function checkDone(l, deps) {
-  const { project, error } = await loadProjectCapInfo(deps, l.issueKey, l);
-  const decision = doneDecision(l, { project });
-  return { decision, capError: decision.refused ? null : error };
-}
-
-// The setting as this running instance last read it, per deps. The store that holds it is the one most likely to have
-// failed, so an unreadable setting falls back to that, and to 'allow' only if it was never read here (a documented limit).
-const lastDoneOnError = new WeakMap();
-async function doneOnErrorOf(deps) {
-  try {
-    if (typeof deps.getSettings === 'function') {
-      const mode = (await deps.getSettings())?.doneOnError === 'block' ? 'block' : 'allow';
-      lastDoneOnError.set(deps, mode);
-      return mode;
-    }
-  } catch { /* fall back */ }
-  return lastDoneOnError.get(deps) || 'allow';
-}
-
 export async function validate(args, deps) {
   const issueKey = args?.issue?.key;
-  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) return { result: true };
-  await doneOnErrorOf(deps); // read while the store answers, so the catch path has it
+  if (typeof issueKey !== 'string' || !ISSUE_KEY_RE.test(issueKey)) {
+    return { result: false, errorMessage: 'Burnrate was not told which issue this is, so it cannot check its AI budget and refuses. This validator belongs on a transition of an existing issue, such as Done, not on Create.' };
+  }
+  const rules = await doneRulesOf(deps); // read while the store answers, so the catch path has them
   let seen = null;
   try {
-    let capError = null;
+    let checkError = null;
     const out = await mutate(deps, issueKey, async (l) => {
       const ranAt = new Date().toISOString();
       if (!l.gateSeenAt) l.gateSeenAt = ranAt;
       l.gateLastSeenAt = ranAt; // every run, so the UI can say when the gate last ran
       syncOverBudget(l); // stamp the crossing if spend landed before this field existed
-      const checked = await checkDone(l, deps);
-      capError = checked.capError;
+      const checked = await checkDone(l, deps, rules);
+      checkError = checked.error;
       seen = { ...checked.decision, issueKey, sampleSeed: l.sampleSeed, overBudgetAt: l.overBudgetAt, overBudgetCommentedAt: l.overBudgetCommentedAt };
       return seen.refused ? { result: false, errorMessage: seen.message } : { result: true };
     });
-    if (capError) throw capError; // after the write, so the gate is still recorded as run
+    if (checkError) throw checkError; // after the write, so the gate is still recorded as run
     if (seen?.verdict === 'over') {
       // One Jira comment per crossing, fail-soft: it never changes the validator verdict.
       const commented = await notifyOverBudget(deps, seen);
@@ -705,11 +673,11 @@ export async function validate(args, deps) {
     return out;
   } catch (e) {
     if (seen?.refused) return { result: false, errorMessage: seen.message };
-    if ((await doneOnErrorOf(deps)) === 'block') {
-      console.log('Burnrate validator error, blocking transition as this site is set to', String(e));
-      return { result: false, errorMessage: blockedMessage(issueKey) };
+    if (rules.doneOnError !== 'allow') {
+      console.log('Burnrate validator could not check, refusing the transition', String(e));
+      return { result: false, errorMessage: cannotCheckMessage(issueKey) };
     }
-    console.log('Burnrate validator error, allowing transition', String(e));
+    console.log('Burnrate validator could not check, allowing the transition as this site is set to', String(e));
     return { result: true, warning: 'Burnrate gate unavailable; transition allowed.' };
   }
 }

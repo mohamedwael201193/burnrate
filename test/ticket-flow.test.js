@@ -10,6 +10,7 @@ import { getConnectInfo, getDashboard, getLedger, getSiteSettings, resolverFns, 
 import { accountsIn } from '../src/privacy.js';
 import { normalizeSettings } from '../src/settings.js';
 import { createTransact } from '../src/transact.js';
+import { sealedStore } from './helpers/sealed.js';
 
 const SECRET = 'flow-secret';
 const AGENT = 'acct-agent';
@@ -19,8 +20,9 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 function mk({ tickets = 'required', budget = 10, unreadable = false } = {}) {
   const db = new Map([['BURN-1', emptyLedger('BURN-1', budget)], ['BURN-2', emptyLedger('BURN-2', budget)]]);
   const state = { settings: tickets ? { tickets } : null, writes: 0, comments: [], mirrored: [] };
-  const load = async (k) => normalizeLedger(db.has(k) ? copy(db.get(k)) : null, k);
-  const save = async (l) => { state.writes += 1; db.set(l.issueKey, copy(l)); };
+  const store = sealedStore(db);
+  const { load } = store;
+  const save = async (l) => { state.writes += 1; await store.save(l); };
   const deps = {
     db, state, load, save,
     transact: createTransact({ load, save, afterSave: async (l) => { state.mirrored.push(JSON.stringify(summary(l))); } }),
@@ -330,7 +332,7 @@ test('a new install starts strict; an existing one, or one that cannot be read, 
   const fresh = mk({ tickets: null });
   fresh.secretStore = store();
   assert.equal((await rotateInstallSecret(admin(), fresh)).ok, true);
-  assert.deepEqual([fresh.state.settings.tickets, fresh.state.settings.doneOnError, fresh.state.settings.updatedBy], ['required', 'allow', 'acct-admin']);
+  assert.deepEqual([fresh.state.settings.tickets, fresh.state.settings.doneOnError, fresh.state.settings.doneProof, fresh.state.settings.updatedBy], ['required', 'block', 'every-issue', 'acct-admin']);
   assert.deepEqual([...accountsIn(fresh.state.settings).keys()], ['acct-admin']);
   for (const opts of [{ record: { hash: 'a'.repeat(64) } }, { env: true }, { broken: true }]) {
     const deps = mk({ tickets: null });
@@ -356,15 +358,15 @@ test('site settings resolvers: verified site admin only, strict input, shown in 
   no.jira.canSiteAdmin = async () => false;
   assert.equal((await setSiteSettings(admin({ tickets: 'optional' }), no)).ok, false);
   assert.equal((await getSiteSettings(admin(), no)).ok, false);
-  for (const bad of [undefined, {}, { tickets: 'yes' }, { doneOnError: true }, { tickets: 'required', updatedBy: 'x' }, ['required']]) {
+  for (const bad of [undefined, {}, { tickets: 'yes' }, { doneOnError: true }, { doneProof: 'never' }, { tickets: 'required', updatedBy: 'x' }, ['required']]) {
     assert.equal((await setSiteSettings(admin(bad), deps)).ok, false, JSON.stringify(bad));
   }
   assert.equal(deps.state.settings, null);
   const set = await setSiteSettings(admin({ tickets: 'required' }), deps);
-  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneOnError: 'allow', explicit: true }]);
-  await setSiteSettings(admin({ doneOnError: 'block' }), deps);
-  assert.deepEqual([deps.state.settings.tickets, deps.state.settings.doneOnError, deps.state.settings.updatedBy], ['required', 'block', 'acct-admin']);
-  assert.equal((await getSiteSettings(admin(), deps)).settings.doneOnError, 'block');
+  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneOnError: 'block', doneProof: 'every-issue', explicit: true }]);
+  await setSiteSettings(admin({ doneOnError: 'allow', doneProof: 'agent-work' }), deps);
+  assert.deepEqual([deps.state.settings.tickets, deps.state.settings.doneOnError, deps.state.settings.doneProof, deps.state.settings.updatedBy], ['required', 'allow', 'agent-work', 'acct-admin']);
+  assert.equal((await getSiteSettings(admin(), deps)).settings.doneOnError, 'allow');
   const info = await getConnectInfo(admin(), deps);
   assert.deepEqual([info.accountId, info.settings.ticketsRequired], ['acct-admin', true]);
   const dash = await getDashboard(admin(), deps);

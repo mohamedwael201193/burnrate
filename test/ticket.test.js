@@ -253,8 +253,8 @@ test('summary and stored rows: session tags only, no hash; old and damaged ledge
   assert.deepEqual([old.spentUsd, old.reservations[0].remainingUsd, old.reservations[0].usedUsd], [0.25, 0.75, 0.25]);
 });
 
-test('settings: no record is the old behaviour', () => {
-  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneOnError: 'allow', explicit: false });
-  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'block' }), { ticketsRequired: true, doneOnError: 'block', explicit: true });
-  assert.deepEqual(normalizeSettings({ tickets: 'optional' }), { ticketsRequired: false, doneOnError: 'allow', explicit: true });
+test('settings: no record keeps tickets optional and Done strict; both Done rules can be relaxed', () => {
+  assert.deepEqual(normalizeSettings(null), { ticketsRequired: false, doneOnError: 'block', doneProof: 'every-issue', explicit: false });
+  assert.deepEqual(normalizeSettings({ tickets: 'required', doneOnError: 'allow', doneProof: 'agent-work' }), { ticketsRequired: true, doneOnError: 'allow', doneProof: 'agent-work', explicit: true });
+  assert.deepEqual(normalizeSettings({ tickets: 'optional', doneOnError: 'x' }), { ticketsRequired: false, doneOnError: 'block', doneProof: 'every-issue', explicit: true });
 });
