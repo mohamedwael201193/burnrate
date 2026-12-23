@@ -41,7 +41,8 @@ export function Lamps({ x, usd, brief = false }) {
   // The Done rule refuses for more than the budget: unconfirmed work, or a passed project cap on an issue an agent touched.
   const waiting = waitsFor(x) !== null;
   const capped = x.projectOverCap === true && (x.spentUsd > 0 || x.heldUsd > 0);
-  const done = !attached ? 'Not checked yet' : over || capped ? 'Refused' : waiting ? 'Needs confirmation' : 'Open';
+  const wait = waitsFor(x);
+  const done = !attached ? 'Not checked yet' : over || capped || wait === 'gap' ? 'Refused' : wait === 'provider' ? 'Waits for the provider' : waiting ? 'Needs confirmation' : 'Open';
   return (
     <>
     <div className="lamps">
@@ -50,6 +51,7 @@ export function Lamps({ x, usd, brief = false }) {
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.reservedUsd > 0 ? 'hold' : ''}`}><span>Held by the agent</span><b className="num">{usd(x.reservedUsd || 0)}</b></p>}
       {(!brief || x.reservedUsd > 0) && <p className={`lamp ${x.remainingUsd < 0 ? 'stop' : x.remainingUsd > 0 ? 'go' : ''}`}><span>Left to spend</span><b className="num">{usd(x.remainingUsd)}</b></p>}
     </div>
+    {x.gapUsd > 0 && <p className="held-line num"><b>{usd(x.gapUsd)} was billed and never reported.</b> The provider’s receipt says {usd(x.verified.usd)}{x.verified.sample ? ' (SAMPLE)' : ''}.</p>}
     {x.heldUsd > 0 && <p className="held-line num">{usd(x.heldUsd)} held: reported {heldPhrase(x)}</p>}
     </>
   );

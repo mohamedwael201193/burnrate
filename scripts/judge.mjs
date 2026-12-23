@@ -6,6 +6,7 @@
 //   reserve -> measure -> hook deny + stop record -> human approve -> Done gate
 // Then, on a site that requires spend tickets, what an agent meets on fresh issues: no work without a reservation,
 // no forged ticket, no spend added with the secret alone, no Done on unreported work, no passing a project cap.
+// Last, an agent that reports one cent for work the provider billed at $4.50.
 // Every step prints PASS or REFUSED and the script exits non-zero if any step
 // does not do exactly what the line claims, so a broken guard cannot pass.
 //
@@ -37,6 +38,8 @@ import { TOOLS } from '../src/mcp.js';
 import { runAction, setBudget, confirmSpend, approve, validate, notifyOverBudget } from '../src/resolvers.js';
 import { createTransact } from '../src/transact.js';
 import { createLedgerStore } from '../src/receipt.js';
+import { keyRecord } from '../src/provider.js';
+import { newKey, signReceipt } from '../connectors/provider-receipt.mjs';
 
 const ISSUE = 'BURN-1';
 const SECRET = 'judge-local-secret'; // local only; never a real install secret
@@ -97,6 +100,10 @@ export async function runJudge({ log = console.log } = {}) {
     connect: { webTriggerUrl: async (k) => `http://127.0.0.1/${k}`, appId: () => 'judge-local' },
   };
   deps.transact = createTransact({ load, save: deps.save });
+  // The organisation's gateway job signs with the private half; the app holds the public half.
+  const gateway = newKey();
+  let coverage = null;
+  deps.provider = { getKey: async () => keyRecord(gateway.publicKey, HUMAN), getCoverage: async () => coverage, setCoverage: async (c) => { coverage = c; }, lock: (fn) => fn() };
 
   const panelCtx = (accountId, payload = {}, issueKey = ISSUE) => ({
     payload,
@@ -300,6 +307,20 @@ export async function runJudge({ log = console.log } = {}) {
     const first = await onNext('reserve_budget', { issueKey: `${CAP_PROJECT}-1`, amountUsd: 2 });
     const second = await onNext('reserve_budget', { issueKey: `${CAP_PROJECT}-2`, amountUsd: 2 });
     refused('two issues over one project cap', first.ok === true && second.code === 'PROJECT_CAP', second.reason);
+
+    // --- 8. The agent lies about its cost; the provider's signed receipt says so. ---
+    const LIAR = 'BURN-4';
+    await setBudget(panelCtx(HUMAN, { budgetUsd: 5 }, LIAR), deps);
+    await confirmSpend(panelCtx(HUMAN, { amountUsd: 0.01, note: 'judge path: the cent the agent admits to' }, LIAR), deps);
+    const bill = (usd, pem) => signReceipt({ v: 1, source: 'litellm', through: new Date().toISOString(), issues: [{ issueKey: LIAR, usd }] }, pem);
+    const fake = await post(handleMcpRequest, '/burnrate/receipt', bill(0.01, newKey().pem));
+    refused('provider receipt signed by somebody else', fake.status === 401 && fake.code === 'BAD_SIGNATURE', `${fake.code}: ${fake.reason}`);
+    await post(handleMcpRequest, '/burnrate/receipt', bill(4.5, gateway.pem));
+    const lied = await validate({ issue: { key: LIAR } }, deps);
+    refused('Done on under-reported cost', lied.result === false && /reported \$0\.01 vs verified provider usage \$4\.50/.test(lied.errorMessage), lied.errorMessage);
+    const counted = await confirmSpend(panelCtx(HUMAN, { amountUsd: 4.49, note: 'judge path: counted what the provider billed' }, LIAR), deps);
+    const honest = await validate({ issue: { key: LIAR } }, deps);
+    step('Done after a person counts it', counted.ok === true && honest.result === true, `a person counted $4.49 in the panel resolver, ${fmtUsd(counted.spentUsd)} is on the ledger, and Done passes`);
   } finally {
     server.close();
     server.closeAllConnections();

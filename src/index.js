@@ -13,7 +13,11 @@ import { resolverFns, runAction, budgetAdmin, validate as validateTransition, no
 import { INSTALL_SECRET_KEY, INSTALL_SECRET_HASH_KEY } from './secret.js';
 import { createReader } from './storage.js';
 import { runPrivacyCycle } from './privacy.js';
+import { demoFns, removeGates } from './demo.js';
+import { createJiraAdmin } from './jira-admin.js';
+import { createGate, validatorKey } from './workflow.js';
 import { SETTINGS_KEY, normalizeSettings } from './settings.js';
+import { PROVIDER_COVERAGE, PROVIDER_KEY, coverageOf } from './provider.js';
 
 const { read, readMany } = createReader(kvs); // null when the key does not exist, never a 404
 
@@ -114,6 +118,7 @@ const project = createProjectStore({
   load: loadLedger,
   lock: createMutex(kvsLock((projectKey) => `lock:project:${projectKey}`)),
 });
+const receiptLock = createMutex(kvsLock(() => 'lock:provider-receipt'));
 // Project caps in KVS under project-cap:<KEY> -> {projectKey, capUsd, updatedAt, updatedBy}.
 const getProjectCap = async (projectKey) => read(projectCapKey(projectKey));
 const deps = {
@@ -128,6 +133,18 @@ const deps = {
   // read() throws on a real failure, so an unreadable record is never taken for "no record".
   getSettings: async () => normalizeSettings(await read(SETTINGS_KEY)),
   setSettings: (record) => kvs.set(SETTINGS_KEY, record),
+  // How far the provider's signed log has been read (src/provider.js). Throws when storage does.
+  async getProviderCoverage() {
+    const rows = await readMany([PROVIDER_KEY, PROVIDER_COVERAGE]);
+    return coverageOf(rows.get(PROVIDER_KEY), rows.get(PROVIDER_COVERAGE));
+  },
+  provider: {
+    getKey: () => read(PROVIDER_KEY),
+    getCoverage: () => read(PROVIDER_COVERAGE),
+    setKey: (record) => (record ? kvs.set(PROVIDER_KEY, record) : kvs.delete(PROVIDER_KEY)),
+    setCoverage: (stored) => kvs.set(PROVIDER_COVERAGE, stored),
+    lock: (fn) => receiptLock('provider', fn),
+  },
   // Non-transactional save (fallback paths only): durable write + mirror.
   async save(ledger) { await saveLedger(ledger); await mirror(ledger); },
   transact: createTransact({
@@ -234,6 +251,32 @@ const secretStore = {
 };
 resolverDeps.secretStore = secretStore;
 
+// The Done gate and the guided demo (src/workflow.js, src/demo.js). Jira is asked as the calling user.
+const GATES_KEY = 'gates'; // project ids whose gate this app attached
+const gateFor = (as) => createGate({
+  request: (path, init) => as().requestJira(path, init), route,
+  key: () => { const { appAri, environmentAri } = getAppContext(); return validatorKey(appAri.appId, environmentAri.environmentId); },
+});
+resolverDeps.gate = gateFor(() => api.asUser());
+resolverDeps.demo = {
+  ...createJiraAdmin({ request: (path, init) => api.asUser().requestJira(path, init), route }),
+  // A site admin often has no Delete permission. src/demo.js only gets here with a ticket the demo made, for a project admin.
+  async deleteIssue(issueKey) {
+    for (const as of [api.asUser(), api.asApp()]) if (await createJiraAdmin({ request: (path, init) => as.requestJira(path, init), route }).deleteIssue(issueKey)) return true;
+    return false;
+  },
+  removeLedger: (issueKey) => kvs.delete(key(issueKey)),
+  async rememberGate(projectId, on) {
+    const rest = ((await read(GATES_KEY)) || []).filter((id) => id !== projectId);
+    await kvs.set(GATES_KEY, on ? [...rest, projectId] : rest);
+  },
+};
+export async function beforeUninstall() {
+  const admin = createJiraAdmin({ request: (path, init) => api.asApp().requestJira(path, init), route });
+  const out = await removeGates({ gates: (await read(GATES_KEY)) || [], issueTypes: async (id) => (await admin.issueTypes(id)).map((t) => t.id), gate: gateFor(() => api.asApp()) });
+  console.log('Burnrate before uninstall', JSON.stringify(out)); // counts only
+}
+
 // Shared secret: the in-app per-install secret (Setup tab, hash in KVS) and/or
 // the legacy BURNRATE_SECRET Forge variable. Either is accepted; neither
 // configured fails closed (503 with the Setup instruction).
@@ -280,7 +323,8 @@ export async function privacyCycle() {
       const caps = Object.entries(await resolverDeps.listProjectCaps()).map(([k, value]) => ({ key: projectCapKey(k), value }));
       const secretRecord = await read(INSTALL_SECRET_HASH_KEY);
       const settings = await read(SETTINGS_KEY);
-      return [...caps, ...(secretRecord ? [{ key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : []), ...(settings ? [{ key: SETTINGS_KEY, value: settings }] : [])];
+      const providerKey = await read(PROVIDER_KEY);
+      return [...caps, ...(providerKey ? [{ key: PROVIDER_KEY, value: providerKey }] : []), ...(secretRecord ? [{ key: INSTALL_SECRET_HASH_KEY, value: secretRecord }] : []), ...(settings ? [{ key: SETTINGS_KEY, value: settings }] : [])];
     },
     saveRecord: (k, value) => kvs.set(k, value),
     report: (accounts) => privacy.reportPersonalData(accounts),
@@ -297,7 +341,7 @@ export async function propertySync() {
 
 // --- Resolver shared by the issue panel and the dashboard (Custom UI).
 const resolver = new Resolver();
-for (const [name, fn] of Object.entries(resolverFns)) resolver.define(name, (req) => fn(req, resolverDeps));
+for (const [name, fn] of Object.entries({ ...resolverFns, ...demoFns })) resolver.define(name, (req) => fn(req, resolverDeps));
 export const panelResolver = resolver.getDefinitions();
 
 // The dashboard gadget and the Confluence macro each get their own resolver with one read-only function (src/audit.js).

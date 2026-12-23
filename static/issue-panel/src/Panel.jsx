@@ -252,7 +252,9 @@ function ConfirmSpend({ x, onDone }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const amount = typed ?? (heldUsd > 0 ? String(heldUsd) : why === 'unticketed' ? '0' : '');
+  const gap = x.gapUsd || 0;
+  const missing = Math.round((heldUsd + gap) * 1e8) / 1e8; // confirming replaces what is held, so both are in the amount
+  const amount = typed ?? (missing > 0 ? String(missing) : why === 'unticketed' || why === 'offlog' ? '0' : '');
   const open = reservations.some((r) => r.status === 'open');
 
   const submit = async () => {
@@ -280,9 +282,11 @@ function ConfirmSpend({ x, onDone }) {
       <h3>Confirm spend</h3>
       <p className="muted">
         {x.proof?.altered && 'This record does not match its signature, so something other than Burnrate changed it. Check the figures above first. '}
+        {gap > 0 && `The provider billed ${usd(x.verified.usd)} for this issue and ${usd(x.verified.usd - gap)} was reported. The other ${usd(gap)} is filled in below. A smaller amount keeps Done blocked. `}
+        {x.proof?.offLogUsd > 0 && `${usd(x.proof.offLogUsd)} was reported that the provider’s log does not show. Confirm 0 to accept it as it is. `}
         {x.proof?.unticketedUsd > 0 && `${usd(x.proof.unticketedUsd)} was reported with no reservation ticket. It is already counted. `}
         {x.unreported && `${heldUsd > 0 ? `${usd(heldUsd)} was reported here ${heldPhrase(x)}${reservations.length ? ', and an agent reservation has no reported cost' : ''}` : 'An agent reserved budget here and no cost was reported'}. Type what that work cost in total, or 0 if nothing${open ? ' (the open reservation is then closed)' : ''}.`}
-        {!x.unreported && (why === 'none' && !(x.spentUsd > 0)
+        {!x.unreported && !gap && why !== 'offlog' && (why === 'none' && !(x.spentUsd > 0)
           ? 'No agent reported any cost here. If no AI agent worked on this issue, confirm 0. If one did, type what it cost.'
           : `Type what is missing from the ${usd(x.spentUsd)} counted so far, or 0 if nothing is.`)}
       </p>

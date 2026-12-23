@@ -52,6 +52,7 @@ export const KIND_GLYPH = {
   ticket: 'issues',
   held: 'reserve',
   confirm: 'approve',
+  provider: 'issues',
 };
 
 // The mark: ticks run, the post stops them, and the plus is the one thing only a person can add.

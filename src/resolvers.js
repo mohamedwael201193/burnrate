@@ -26,9 +26,10 @@
 // }
 import { callTool, ISSUE_KEY_RE, READONLY } from './mcp.js';
 import { inProject, loadProjectCapInfo } from './project.js';
-import { cannotCheckMessage, checkDone, doneDecision, doneRulesOf, receiptWaived } from './done.js';
-import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase } from './budget.js';
-import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF } from './settings.js';
+import { cannotCheckMessage, checkDone, coverageGap, doneDecision, doneRulesOf, providerFor, receiptWaived } from './done.js';
+import { summary, verdict, isBudgetSet, fmtUsd, setBudget as applyBudget, approveIncrease, rejectIncrease, release, seedSampleLedger, clearSampleLedger, forecast, projectTotals, receiptTotals, outcomeTotals, refusal, projectKeyOf, exportCsv, syncOverBudget, isGenericIdentity, increaseIdentityVerified, holdsSample, confirmSpend as applyConfirm, DEFAULT_BUDGET_USD, MAX_PROJECT_CAP_USD, heldUsd, heldPhrase, gapUsd, offLog } from './budget.js';
+import { TICKET_MODES, DONE_ON_ERROR, DONE_PROOF, SPEND_PROOF } from './settings.js';
+import { isPublicKey, keyRecord } from './provider.js';
 import { generateInstallSecret, hashSecret, secretRecord, secretStatus } from './secret.js';
 import { mutate } from './transact.js';
 
@@ -51,11 +52,11 @@ export function accountIdOf(context) {
   return typeof id === 'string' && id.trim() ? id : null;
 }
 const who = (context) => accountIdOf(context) || 'unknown';
-const verifiedActor = (context) => {
+export const verifiedActor = (context) => {
   const id = accountIdOf(context);
   return id && !isGenericIdentity(id) ? id : null;
 };
-const NO_ACTOR = { ok: false, reason: 'This needs a verified Jira account; no account identity was provided, so it was refused.' };
+export const NO_ACTOR = { ok: false, reason: 'This needs a verified Jira account; no account identity was provided, so it was refused.' };
 
 // Who counts as "project admin" everywhere in Burnrate, from Jira's mypermissions answer: the project's own
 // administrators, or a Jira administrator who can see the project (they can make themselves project admin at any
@@ -64,7 +65,7 @@ export const budgetAdmin = (p) => p?.ADMINISTER_PROJECTS?.havePermission === tru
   || (p?.ADMINISTER?.havePermission === true && p?.BROWSE_PROJECTS?.havePermission === true);
 
 // Fail closed: any error or a missing answer means "no".
-async function may(deps, fn, issueKey) {
+export async function may(deps, fn, issueKey) {
   try { return (await deps.jira[fn](issueKey)) === true; } catch { return false; }
 }
 const mayEdit = (deps, k) => may(deps, 'canEdit', k);
@@ -120,14 +121,16 @@ export async function notifyOverBudget(deps, ledger) {
   const held = heldUsd(ledger);
   const unticketed = held > 0 ? `, and another ${fmtUsd(held)} was reported ${heldPhrase(ledger)}` : '';
   // Over only because of held money: a person can settle that by confirming it.
-  const heldOnly = held > 0 && ledger.budgetSet !== false && ledger.spentUsd < ledger.budgetUsd;
+  const gap = gapUsd(ledger);
+  const billed = gap > 0 ? `, and the provider billed another ${fmtUsd(gap)} that nobody reported` : '';
+  const heldOnly = held + gap > 0 && ledger.budgetSet !== false && ledger.spentUsd < ledger.budgetUsd;
   const ask = heldOnly
     ? `A person can confirm the spend: open the Burnrate panel on ${ledger.issueKey} and choose Confirm spend. If it is still over budget after that, a human must approve a budget increase before this issue can move to Done.`
     : 'A human must approve a budget increase in the Burnrate panel before this issue can move to Done.';
   const ok = await notify(deps, ledger.issueKey,
-    (ledger.budgetUsd === 0 && ledger.budgetSet && !(ledger.spentUsd > 0) && !(held > 0)
+    (ledger.budgetUsd === 0 && ledger.budgetSet && !(ledger.spentUsd > 0) && !(held + gap > 0)
       ? `Burnrate: the AI budget on ${ledger.issueKey} is ${fmtUsd(0)}, so an agent may not spend on it. `
-      : `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}${unticketed}. `) +
+      : `Burnrate: ${ledger.issueKey} is over its AI budget — spent ${fmtUsd(ledger.spentUsd)} of ${fmtUsd(ledger.budgetUsd)}${unticketed}${billed}. `) +
     ask);
   if (ok && typeof deps.claimOverComment !== 'function') ledger.overBudgetCommentedAt = new Date().toISOString();
   return ok;
@@ -139,7 +142,16 @@ const denied = async (deps, issueKey) => {
 };
 const noIssue = { ok: false, reason: 'No issue in context.' };
 
-const withWaiver = (s, l, rules) => (receiptWaived(l, rules) ? { ...s, proof: { ...s.proof, waived: true } } : s);
+// What this site's rules add to the record's own proof: no receipt needed here, or on a strict site what the provider's log
+// still leaves open.
+const withRules = (s, l, rules, provider) => {
+  const wait = provider ? coverageGap(l, provider) : null;
+  return { ...s, proof: { ...s.proof, ...(receiptWaived(l, rules) ? { waived: true } : {}), ...(wait ? { providerWait: wait } : {}), ...(provider && !wait && offLog(l) > 0 ? { offLogUsd: offLog(l) } : {}) } };
+};
+const rulesFor = async (deps) => {
+  const rules = await doneRulesOf(deps);
+  try { return [rules, await providerFor(deps, rules)]; } catch { return [rules, undefined]; } // the gate itself then refuses as "cannot check"
+};
 
 export async function getLedger({ context }, deps) {
   const issueKey = issueKeyOf(context);
@@ -150,7 +162,7 @@ export async function getLedger({ context }, deps) {
   if (typeof deps.jira?.canBrowse === 'function' && !(await may(deps, 'canBrowse', issueKey))) return NO_ACCESS;
   const l = await deps.load(issueKey);
   const { project } = await loadProjectCapInfo(deps, issueKey, l); // fail-soft here: panel still shows the issue budget
-  const s = withWaiver(summary(l, project), l, await doneRulesOf(deps));
+  const s = withRules(summary(l, project), l, ...await rulesFor(deps));
   // Whether the caller is the one who confirmed is worked out here, so the summary itself names no account.
   const by = (l.confirmations || []).at(-1)?.by;
   const lastConfirmation = s.lastConfirmation && { ...s.lastConfirmation, byYou: Boolean(by) && by === accountIdOf(context) };
@@ -296,15 +308,28 @@ export async function confirmSpend({ payload, context }, deps) {
   const actor = verifiedActor(context);
   if (!actor) return NO_ACTOR;
   if (!(await mayEdit(deps, issueKey))) return denied(deps, issueKey);
-  return mutate(deps, issueKey, (l) => applyConfirm(l, { amountUsd: payload?.amountUsd, note: payload?.note }, actor));
+  return doConfirm(deps, issueKey, payload, actor);
+}
+async function doConfirm(deps, issueKey, payload, actor) {
+  const { spendProof } = await doneRulesOf(deps);
+  return mutate(deps, issueKey, (l) => applyConfirm(l, { amountUsd: payload?.amountUsd, note: payload?.note }, actor, { strict: spendProof === 'provider' }));
+}
+// The same from the dashboard, where the payload names the issue. Checked like approveForIssue.
+export async function confirmForIssue({ payload, context }, deps) {
+  const issueKey = queueIssueKey(payload);
+  if (!issueKey) return { ok: false, reason: 'issueKey must look like BURN-1' };
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  if (!(await mayEdit(deps, issueKey))) return EDIT_DENIED;
+  return doConfirm(deps, issueKey, payload, actor);
 }
 
 // Current settings for a payload, without who changed them. Absent when not wired; null when unreadable.
 async function settingsFor(deps) {
   if (typeof deps.getSettings !== 'function') return {};
   try {
-    const { ticketsRequired, doneOnError, doneProof, explicit } = await deps.getSettings();
-    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, explicit: explicit === true } };
+    const { ticketsRequired, doneOnError, doneProof, spendProof, explicit } = await deps.getSettings();
+    return { settings: { ticketsRequired: ticketsRequired === true, doneOnError, doneProof, spendProof: spendProof || 'reported', explicit: explicit === true } };
   } catch { return { settings: null }; }
 }
 
@@ -364,9 +389,9 @@ export async function getDashboard(req, deps) {
       for (const pk of wanted) { const c = capOf(await deps.getProjectCap(pk)); if (c !== null) projectCaps[pk] = c; }
     }
   } catch { /* caps unset */ }
-  const rules = await doneRulesOf(deps);
+  const rules = await rulesFor(deps);
   const ledgerRows = rows.map((l) => ({
-    ...withWaiver(summary(l), l, rules),
+    ...withRules(summary(l), l, ...rules),
     forecast: forecast(l),
     projectCapUsd: projectCaps[l.projectKey || projectKeyOf(l.issueKey)] ?? null,
     title: visible.get(l.issueKey).summary || null,
@@ -390,10 +415,12 @@ export async function getDashboard(req, deps) {
     connect: await getConnectInfo(req, deps),
     secret: await secretStatusFor(deps, req?.context),
     ...(await settingsFor(deps)),
+    provider: await providerInfo(deps),
     sample: {
       // Scenario order (over-budget issue first), so a reset puts each role back where it was.
-      seededIssueKeys: rows.filter((l) => l.sampleSeed).sort((a, b) => (a.sampleSeed.planIndex ?? 0) - (b.sampleSeed.planIndex ?? 0)).map((l) => l.issueKey),
+      seededIssueKeys: rows.filter((l) => l.sampleSeed && !l.sampleSeed.demo).sort((a, b) => (a.sampleSeed.planIndex ?? 0) - (b.sampleSeed.planIndex ?? 0)).map((l) => l.issueKey),
       tryIssueKey: rows.find((l) => l.sampleSeed?.planIndex === 0)?.issueKey ?? null,
+      demoIssueKey: rows.find((l) => l.sampleSeed?.demo)?.issueKey ?? null,
       hasSampleSpend: rows.some((l) => (l.sampleSpendUsd || 0) > 0),
     },
   };
@@ -465,21 +492,47 @@ export async function setSiteSettings({ payload, context }, deps) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return NO_SETTINGS;
   const given = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   const keys = Object.keys(given).filter((k) => given[k] !== undefined);
-  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF };
+  const allowed = { tickets: TICKET_MODES, doneOnError: DONE_ON_ERROR, doneProof: DONE_PROOF, spendProof: SPEND_PROOF };
   if (!keys.length || !keys.every((k) => Object.hasOwn(allowed, k) && allowed[k].includes(given[k]))) {
-    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}), doneOnError (${DONE_ON_ERROR.join(' or ')}) and/or doneProof (${DONE_PROOF.join(' or ')}), nothing else` };
+    return { ok: false, reason: `send tickets (${TICKET_MODES.join(' or ')}), doneOnError (${DONE_ON_ERROR.join(' or ')}), doneProof (${DONE_PROOF.join(' or ')}) and/or spendProof (${SPEND_PROOF.join(' or ')}), nothing else` };
   }
   try {
+    if (given.spendProof === 'provider' && !(await deps.provider?.getKey())?.publicKey) return { ok: false, reason: 'Add the provider key first. Without one no receipt can be checked, and nothing could move to Done.' };
     // A setting left out keeps its value, so the current record has to be readable.
     const current = await deps.getSettings();
     await deps.setSettings({
       tickets: given.tickets ?? (current.ticketsRequired ? 'required' : 'optional'),
       doneOnError: given.doneOnError ?? current.doneOnError,
       doneProof: given.doneProof ?? current.doneProof,
+      spendProof: given.spendProof ?? current.spendProof,
       updatedAt: new Date().toISOString(), updatedBy: actor,
     });
   } catch (e) { return { ok: false, reason: `Could not store the settings: ${String(e?.message || e)}` }; }
   return { ok: true, ...(await settingsFor(deps)) };
+}
+
+// The public half of the key that signs provider receipts (src/provider.js). null takes it off, which also ends strict
+// verification: with no key it would refuse every issue.
+export async function setProviderKey({ payload, context }, deps) {
+  const actor = verifiedActor(context);
+  if (!actor) return NO_ACTOR;
+  if (!(await isSiteAdmin(deps))) return { ok: false, reason: 'Only a site admin can change the provider key.' };
+  if (!deps.provider?.setKey) return { ok: false, reason: 'Provider receipts are not available on this installation.' };
+  const given = payload?.publicKey;
+  if (given !== null && !isPublicKey(given)) return { ok: false, reason: 'Paste the line that starts with brk_, as printed by provider-receipt.mjs new-key. The private key stays on your server.' };
+  try {
+    if (given === null) {
+      const off = await setSiteSettings({ payload: { spendProof: 'reported' }, context }, deps);
+      if (!off.ok) return off;
+    }
+    await deps.provider.setKey(given === null ? null : keyRecord(given, actor));
+  } catch (e) { return { ok: false, reason: `Could not store the key: ${String(e?.message || e)}` }; }
+  return { ok: true, provider: await providerInfo(deps) };
+}
+// For Setup: whether a key is set and how far its receipts reach. Absent when not wired, null when unreadable.
+async function providerInfo(deps) {
+  if (typeof deps.getProviderCoverage !== 'function') return undefined;
+  try { return await deps.getProviderCoverage(); } catch { return null; }
 }
 
 // A new install starts strict. New means: no in-app secret before, none from a Forge variable, and no settings record.
@@ -488,7 +541,7 @@ async function startStrict(deps, actor) {
   if (typeof deps.getSettings !== 'function' || typeof deps.setSettings !== 'function') return;
   try {
     if ((await deps.getSettings()).explicit) return;
-    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'every-issue', updatedAt: new Date().toISOString(), updatedBy: actor });
+    await deps.setSettings({ tickets: 'required', doneOnError: 'block', doneProof: 'every-issue', spendProof: 'reported', updatedAt: new Date().toISOString(), updatedBy: actor });
   } catch (e) { console.log('Burnrate could not set the new-install settings', String(e)); }
 }
 
@@ -561,7 +614,7 @@ export async function clearSampleData({ payload, context }, deps) {
   let candidates = candidateKeys(payload);
   if (!candidates) {
     if (typeof deps.listLedgers !== 'function') return { ok: false, reason: 'Pass issueKeys to clear.' };
-    try { candidates = (await deps.listLedgers()).filter((l) => l.sampleSeed || (l.sampleSpendUsd || 0) > 0).map((l) => l.issueKey); }
+    try { candidates = (await deps.listLedgers()).filter((l) => !l.sampleSeed?.demo && (l.sampleSeed || (l.sampleSpendUsd || 0) > 0)).map((l) => l.issueKey); }
     catch (e) { return { ok: false, reason: `Could not read budgets: ${String(e?.message || e)}` }; }
   }
   const cleared = [];
@@ -631,7 +684,7 @@ export async function trySampleRefusal({ payload, context }, deps) {
   };
 }
 
-export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, confirmSpend, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
+export const resolverFns = { getLedger, setBudget, approve, reject, approveForIssue, rejectForIssue, setProjectCap, releaseReservation, confirmSpend, confirmForIssue, setProviderKey, getConnectInfo, getDashboard, getCsvExport, getSecretStatus, revealInstallSecret, rotateInstallSecret, seedSampleData, clearSampleData, trySampleRefusal, getSiteSettings, setSiteSettings };
 
 // --- Workflow validator: the Done rule (src/done.js), plus the record that it ran.
 // Refused, in this order: over budget; project over its AI cap and an agent worked here; the stored record does not match

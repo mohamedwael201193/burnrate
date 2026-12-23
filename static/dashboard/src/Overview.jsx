@@ -4,6 +4,7 @@ import { Display, Glyph, Journey, KIND, KIND_GLYPH, Chip, Lamps, Meter, Printer,
 import { byUse, decisions, focalKey, headline, KeyLink, waiting } from './data.jsx';
 import { DecisionDock } from './Queue.jsx';
 import { SampleControls } from './Sample.jsx';
+import Demo from './Demo.jsx';
 import { Totals } from './Insights.jsx';
 
 const OTHERS = 5;
@@ -18,6 +19,7 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
     return (
       <>
         <header className="page-head"><h1>No ticket is on the meter yet</h1><p>Set a budget on an issue, connect Claude Code, and its cost runs here.</p></header>
+        <Demo d={d} refresh={refresh} />
         <div className="duo">
           <Display>
             <div className="dp-read"><p className="dp-big none">Waiting for a first budget</p></div>
@@ -93,6 +95,8 @@ export default function Overview({ d, goSetup, goIssues, refresh }) {
           )}
         </section>
       </div>
+
+      <Demo d={d} refresh={refresh} />
 
       {stopped && <StopBanner x={stopped} issueKey={stopped.issueKey} usd={usd} when={when} />}
 

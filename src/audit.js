@@ -1,7 +1,7 @@
 // Two read-only views outside the app's own pages: the Jira dashboard gadget and the Confluence macro.
 // Both show only issues Jira returns for the person looking (visibleLedgers), name no account, and can change nothing.
 import { fmtUsd, projectCapInfo, projectKeyOf, projectTotals, summary } from './budget.js';
-import { doneDecision, doneRulesOf } from './done.js';
+import { doneDecision, doneRulesOf, providerFor } from './done.js';
 import { statusOf } from './property.js';
 import { isDoneIssue, visibleLedgers } from './resolvers.js';
 
@@ -16,11 +16,13 @@ async function capsFor(deps, rows) {
   return caps;
 }
 // What Done would say per issue. The project's sum counts every ledger, as the validator's does; only the answer is shown.
-function decisions(rows, all, caps, rules) {
+async function decisions(rows, all, caps, deps) {
+  const rules = await doneRulesOf(deps);
+  const provider = await providerFor(deps, rules);
   return new Map(rows.map((l) => {
     const pk = projectKeyOf(l.issueKey);
     const project = projectCapInfo(all, pk, caps[pk] ?? null, l);
-    return [l.issueKey, doneDecision(l, { project, doneProof: rules.doneProof })];
+    return [l.issueKey, doneDecision(l, { project, doneProof: rules.doneProof, provider })];
   }));
 }
 const describe = (l, visible, d) => {
@@ -32,15 +34,15 @@ const describe = (l, visible, d) => {
     burnrate: statusOf(d), reason: d.message, sample: s.hasSampleSpend,
   };
 };
-const failed = (e) => ({ ok: false, error: `Burnrate could not read the project caps, so nothing is shown. ${String(e?.message || e)}` });
+const failed = (e) => ({ ok: false, error: `Burnrate could not read the project caps or site rules, so nothing is shown. ${String(e?.message || e)}` });
 
 export async function getGadget(req, deps) {
   const found = await visibleLedgers(deps, deps.listLedgers);
   if (!found.ok) return found;
   const { all, rows, visible } = found;
   let caps;
-  try { caps = await capsFor(deps, rows); } catch (e) { return failed(e); }
-  const said = decisions(rows, all, caps, await doneRulesOf(deps));
+  let said;
+  try { caps = await capsFor(deps, rows); said = await decisions(rows, all, caps, deps); } catch (e) { return failed(e); }
   const issues = rows.map((l) => describe(l, visible, said.get(l.issueKey)));
   const blocked = issues.filter((i) => i.burnrate !== 'ready' && !i.done).sort((a, b) => b.spentUsd - a.spentUsd);
   const pending = rows.flatMap((l) => (l.increaseRequests || []).filter((r) => r.status === 'pending')
@@ -67,6 +69,7 @@ const DECISIONS = {
   approve: (e) => `Approved ${fmtUsd(e.amountUsd)}${e.partial ? ` of ${fmtUsd(e.requestedUsd)}` : ''}${e.selfApproved ? ', by the admin who asked' : ''}`,
   reject: (e) => `Rejected ${fmtUsd(e.amountUsd)}`,
   confirm: (e) => `Spend confirmed: ${fmtUsd(e.amountUsd)}${e.sameAccount ? ', by the account the agent used' : ''}`,
+  provider: (e) => `Provider receipt: ${fmtUsd(e.amountUsd)} billed, ${fmtUsd(e.reportedUsd)} reported`,
   stop: (e) => `Agent stopped at ${fmtUsd(e.spentUsd)} of ${fmtUsd(e.budgetUsd)}`,
 };
 
@@ -86,8 +89,8 @@ export async function getAudit({ payload } = {}, deps) {
     } catch (e) { return { ok: false, error: `Jira could not list that sprint. ${String(e?.message || e)}` }; }
   }
   let caps;
-  try { caps = await capsFor(deps, rows); } catch (e) { return failed(e); }
-  const said = decisions(rows, found.all, caps, await doneRulesOf(deps));
+  let said;
+  try { caps = await capsFor(deps, rows); said = await decisions(rows, found.all, caps, deps); } catch (e) { return failed(e); }
   const issues = rows.map((l) => describe(l, found.visible, said.get(l.issueKey))).sort((a, b) => b.spentUsd - a.spentUsd);
   const log = rows.flatMap((l) => (l.events || []).filter((e) => DECISIONS[e.kind])
     .map((e) => ({ issueKey: l.issueKey, at: e.at, kind: e.kind, text: DECISIONS[e.kind](e), sample: e.sample === true })))

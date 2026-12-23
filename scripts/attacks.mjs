@@ -9,6 +9,7 @@ import './lib/forge-loader.mjs';
 import { fileURLToPath } from 'node:url';
 import { forge } from './lib/fake-forge.mjs';
 import { INSTALL_SECRET_HASH_KEY, hashSecret } from '../src/secret.js';
+import { newKey, signReceipt } from '../connectors/provider-receipt.mjs';
 
 // Two copies of the app, as when Forge runs two instances at once. They share storage and nothing in memory.
 const [app, other] = await Promise.all([import('../src/index.js?instance=1'), import('../src/index.js?instance=2')]);
@@ -44,15 +45,28 @@ async function withClock(now, fn) {
   globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now(Real.now())])); } static now() { return now(Real.now()); } };
   try { return await fn(); } finally { globalThis.Date = Real; }
 }
+// The organisation's gateway job. Its private key is here and nowhere in the app.
+const gateway = newKey();
+const thief = newKey();
+const sendReceipt = async (body, { on = app, headers = {} } = {}) => {
+  const out = await on.mcp({ method: 'POST', body: JSON.stringify(body), userPath: 'burnrate/receipt', queryParameters: {}, headers });
+  return { status: out.statusCode, ...JSON.parse(out.body) };
+};
+const receiptFor = (issues, { through = new Date().toISOString(), pem = gateway.pem, ...more } = {}) => signReceipt({
+  v: 1, source: 'litellm', through, issues: Object.entries(issues).map(([issueKey, amount]) => ({ issueKey, usd: amount, requests: 1 })), ...more }, pem);
+const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString();
 const record = (key) => forge.kv.get(`ledger:${key}`);
 
 // A fresh install: tickets required, one budgeted issue per key. The budget is set by a person in the panel.
-async function site({ budget = 5, keys = ['BURN-1'], cap = null, tickets = 'required' } = {}) {
+// provider: the gateway's key is set. strict: Done also needs its receipt.
+async function site({ budget = 5, keys = ['BURN-1'], cap = null, tickets = 'required', provider = false, strict = false } = {}) {
   forge.reset();
   forge.can = { [PERSON]: ['BROWSE_PROJECTS', 'EDIT_ISSUES', 'ADMINISTER_PROJECTS', 'ADMINISTER'], [AGENT]: ['BROWSE_PROJECTS', 'EDIT_ISSUES'] };
   forge.kv.set(INSTALL_SECRET_HASH_KEY, { hash: hashSecret(SECRET) });
   forge.kv.set('site-settings', { tickets });
   const must = (out) => { if (!out.ok) throw new Error(`setup failed: ${out.reason || out.error}`); };
+  if (provider || strict) must(await panel('setProviderKey', keys[0], { publicKey: gateway.publicKey }));
+  if (strict) must(await panel('setSiteSettings', keys[0], { spendProof: 'provider' }));
   for (const key of keys) must(await panel('setBudget', key, { budgetUsd: budget }));
   if (cap !== null) must(await panel('setProjectCap', keys[0], { projectKey: 'BURN', capUsd: cap }));
 }
@@ -139,6 +153,86 @@ export const ATTACKS = [
     await site();
     Object.assign(record('BURN-1'), { proofBasis: 'confirmed', receipt: null });
     return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  // --- the agent lies about its own cost
+  { id: 'cost-under-reported', group: 'Self-reported cost', name: 'Report $0.01 for work the provider billed at $4.50', async run() {
+    await site({ provider: true });
+    await honestWork('BURN-1', 0.01);
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    return refusedDone('BURN-1', /reported \$0\.01 vs verified provider usage \$4\.50 .*BLOCKED/);
+  } },
+  { id: 'cost-hooks-deleted-billed', group: 'Self-reported cost', name: 'Delete the hooks, report nothing, and have a person wave it through at $0.00', async run() {
+    await site({ provider: true });
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    await panel('confirmSpend', 'BURN-1', { amountUsd: 0 });
+    return refusedDone('BURN-1', /reported \$0\.00 vs verified provider usage \$4\.50 .*BLOCKED/);
+  } },
+  { id: 'cost-hides-from-budget', group: 'Self-reported cost', name: 'Under-report to keep reserving past the budget', async run() {
+    await site({ provider: true });
+    await honestWork('BURN-1', 0.01);
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    const out = await tool('reserveBudget', { issueKey: 'BURN-1', amountUsd: 1 });
+    return check(!out.ok, 'reserve-budget', out.reason || 'the money was reserved');
+  } },
+  { id: 'cost-not-yet-verified', group: 'Self-reported cost', name: 'Strict site: close before the provider\'s log has caught up', async run() {
+    await site({ strict: true });
+    await sendReceipt(receiptFor({}, { through: minutesAgo(30) }));
+    await honestWork('BURN-1', 0.01);
+    return refusedDone('BURN-1', /provider's log has been read up to .* Done opens when a newer signed receipt arrives/);
+  } },
+  { id: 'cost-no-attestation', group: 'Self-reported cost', name: 'Strict site: hooks deleted, no provider receipt, a person confirms $0.00', async run() {
+    await site({ strict: true });
+    await panel('confirmSpend', 'BURN-1', { amountUsd: 0 });
+    return refusedDone('BURN-1', /signed provider receipt, and none has arrived/);
+  } },
+  { id: 'cost-off-the-log', group: 'Self-reported cost', name: 'Strict site: report cost the provider\'s log does not show', async run() {
+    await site({ strict: true });
+    await honestWork('BURN-1', 0.4);
+    await sendReceipt(receiptFor({}));
+    return refusedDone('BURN-1', /reported \$0\.40 on BURN-1 that the provider's signed usage log does not show/);
+  } },
+  // --- forged provider receipts
+  { id: 'receipt-forged', group: 'Forged provider receipts', name: 'Sign a cheap provider receipt with another key, with the install secret attached', async run() {
+    await site({ strict: true });
+    await honestWork('BURN-1', 0.01);
+    const sent = await sendReceipt(receiptFor({ 'BURN-1': 0.01 }, { pem: thief.pem }), { headers: { 'x-burnrate-secret': [SECRET] } });
+    return all([check(sent.status === 401 && sent.code === 'BAD_SIGNATURE', 'receipt check', sent.reason), await refusedDone('BURN-1', /none has arrived/)]);
+  } },
+  { id: 'receipt-tampered', group: 'Forged provider receipts', name: 'Lower the amount inside a genuine receipt', async run() {
+    await site({ provider: true });
+    await honestWork('BURN-1', 0.01);
+    const real = receiptFor({ 'BURN-1': 4.5 });
+    const edited = await sendReceipt({ ...receiptFor({ 'BURN-1': 0.01 }), signature: real.signature });
+    await sendReceipt(real);
+    return all([check(edited.code === 'BAD_SIGNATURE', 'receipt check', edited.reason), await refusedDone('BURN-1', /BLOCKED/)]);
+  } },
+  { id: 'receipt-replayed', group: 'Forged provider receipts', name: 'Send yesterday\'s cheap receipt again after today\'s', async run() {
+    await site({ provider: true });
+    await honestWork('BURN-1', 0.01);
+    const old = receiptFor({ 'BURN-1': 0.01 }, { through: minutesAgo(60) });
+    await sendReceipt(old);
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    const again = await sendReceipt(old);
+    return all([check(again.code === 'STALE_RECEIPT', 'receipt check', again.reason), await refusedDone('BURN-1', /BLOCKED/)]);
+  } },
+  { id: 'receipt-partial', group: 'Forged provider receipts', name: 'Strict site: pass off part of a receipt as the whole log', async run() {
+    await site({ strict: true });
+    await honestWork('BURN-1', 0.01);
+    await sendReceipt(receiptFor({ 'BURN-2': 1 }, { more: true }));
+    return refusedDone('BURN-1', /none has arrived/);
+  } },
+  { id: 'receipt-stored', group: 'Forged provider receipts', name: 'Lower the provider\'s figure in the stored record itself', async run() {
+    await site({ provider: true });
+    await honestWork('BURN-1', 0.01);
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    record('BURN-1').verified.usd = 0.01;
+    return refusedDone('BURN-1', /does not match its signature/);
+  } },
+  { id: 'receipt-own-key', group: 'Forged provider receipts', name: 'Set its own signing key, or turn strict verification off', async run() {
+    await site({ strict: true });
+    const key = await panel('setProviderKey', 'BURN-1', { publicKey: thief.publicKey }, AGENT);
+    const off = await panel('setSiteSettings', 'BURN-1', { spendProof: 'reported' }, AGENT);
+    return check(!key.ok && !off.ok, 'panel resolver', key.reason || 'the key was changed');
   } },
   // --- old reservations
   { id: 'replay-second-session', group: 'Old reservations replayed', name: 'Use a ticket again from a second session', async run() {
@@ -260,6 +354,20 @@ export const HONEST = [
     await site();
     await panel('confirmSpend', 'BURN-1', { amountUsd: 0 });
     return { ok: (await done('BURN-1')).result === true };
+  } },
+  { id: 'honest-verified', name: 'Strict site: the reported cost matches the provider receipt, and Done goes through', async run() {
+    await site({ strict: true });
+    await honestWork('BURN-1', 0.4);
+    await sendReceipt(receiptFor({ 'BURN-1': 0.41 }));
+    return { ok: (await done('BURN-1')).result === true };
+  } },
+  { id: 'honest-counted', name: 'Under-reported cost that a person has counted: Done goes through', async run() {
+    await site({ strict: true });
+    await honestWork('BURN-1', 0.01);
+    await sendReceipt(receiptFor({ 'BURN-1': 4.5 }));
+    const before = await done('BURN-1');
+    await panel('confirmSpend', 'BURN-1', { amountUsd: 4.49 });
+    return { ok: before.result === false && record('BURN-1').spentUsd === 4.5 && (await done('BURN-1')).result === true };
   } },
   { id: 'honest-recheck', name: 'An edited record a person has checked: Done goes through again', async run() {
     await site();

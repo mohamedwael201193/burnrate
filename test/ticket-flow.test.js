@@ -363,7 +363,7 @@ test('site settings resolvers: verified site admin only, strict input, shown in 
   }
   assert.equal(deps.state.settings, null);
   const set = await setSiteSettings(admin({ tickets: 'required' }), deps);
-  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneOnError: 'block', doneProof: 'every-issue', explicit: true }]);
+  assert.deepEqual([set.ok, set.settings], [true, { ticketsRequired: true, doneOnError: 'block', doneProof: 'every-issue', spendProof: 'reported', explicit: true }]);
   await setSiteSettings(admin({ doneOnError: 'allow', doneProof: 'agent-work' }), deps);
   assert.deepEqual([deps.state.settings.tickets, deps.state.settings.doneOnError, deps.state.settings.doneProof, deps.state.settings.updatedBy], ['required', 'allow', 'agent-work', 'acct-admin']);
   assert.equal((await getSiteSettings(admin(), deps)).settings.doneOnError, 'allow');

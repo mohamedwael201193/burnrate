@@ -144,8 +144,8 @@ export function createGate({ env, fetchImpl = fetch, clock = Date.now, pollMs = 
   const left = async () => {
     const b = await tool('get_budget');
     if (b.issueKey !== issue || !Number.isFinite(b.spentUsd)) throw new Error('that was not this issue\'s budget');
-    // Cost the ledger holds for want of a ticket is not spend, but it may have been spent, so it cannot be spent again.
-    const own = b.budgetSet ? b.budgetUsd - b.spentUsd - (Number(b.heldUsd) || 0) : 0;
+    // Cost held for want of a ticket, or billed by the provider and never reported, may have been spent: not again.
+    const own = b.budgetSet ? b.budgetUsd - b.spentUsd - (Number(b.heldUsd) || 0) - (Number(b.gapUsd) || 0) : 0;
     const cap = Number.isFinite(b.projectCapUsd) ? b.projectCapUsd - b.projectSpentUsd - (Number(b.projectHeldUsd) || 0) : Infinity;
     return { usd: Math.min(own, cap), pending: b.pendingIncreases || 0, budgetUsd: b.budgetUsd };
   };

@@ -209,6 +209,7 @@ test('receipt: covers every figure Done rests on', async () => {
   l.reservations.push({ id: 'res-1', who: 'a', amountUsd: 1, remainingUsd: 0, usedUsd: 1, status: 'consumed', session: 's', ticketHash: 'h', reportedAt: 't', at: 't' });
   l.held.push({ session: 's', code: 'TICKET_MISSING', usd: 0.2 });
   l.increaseRequests.push({ id: 'inc-1', amountUsd: 1, status: 'pending' });
+  l.verified = { usd: 4.5, requests: 1, through: '2026-12-23T00:00:00.000Z', source: 'litellm', keyId: 'k', at: '2026-12-23T00:00:00.000Z' };
   await store.save(l);
   const good = db.get('BURN-1');
   const state = (change, key = 'BURN-1') => { const x = structuredClone(good); change(x); return checkReceipt(x, key, TEST_KEY); };
@@ -217,7 +218,8 @@ test('receipt: covers every figure Done rests on', async () => {
     (x) => { x.spentUsd = 0; }, (x) => { x.budgetUsd = 9; }, (x) => { x.budgetSet = !x.budgetSet; }, (x) => { x.proofBasis = 'confirmed'; }, (x) => { x.unticketedUsd = 3; },
     (x) => { x.sampleSpendUsd = 1; }, (x) => { x.held = []; }, (x) => { x.held[0].usd = 0; }, (x) => { x.reservations = []; }, (x) => { x.reservations[0].status = 'open'; },
     (x) => { x.reservations[0].reportedAt = null; }, (x) => { x.reservations[0].session = 'other'; }, (x) => { x.increaseRequests[0].status = 'approved'; },
-    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 2; },
+    (x) => { x.receipt.seq += 1; }, (x) => { x.receipt.at = 'z'; }, (x) => { x.receipt.sig = '0'.repeat(64); }, (x) => { x.receipt.sig = 7; }, (x) => { x.receipt = null; }, (x) => { x.receipt.v = 1; }, (x) => { x.receipt.v = 3; },
+    (x) => { x.verified.usd = 0.01; }, (x) => { x.verified = null; }, (x) => { x.verified.through = '2030-01-01T00:00:00.000Z'; }, (x) => { x.offLogUsd = 1; },
   ]) assert.equal(state(change), 'altered', String(change));
   assert.equal(state(() => {}, 'BURN-2'), 'altered', 'another issue');
   assert.equal(checkReceipt(good, 'BURN-1', 'another-key'), 'altered');
@@ -285,10 +287,10 @@ test('the mirror\'s browser HMAC equals node:crypto, for short and long keys', (
 
 // --- the manifest ------------------------------------------------------------------
 
-test('manifest: passes Forge\'s own offline schema and rules, with the scopes it had, and every handler is exported', async () => {
+test('manifest: passes Forge\'s own offline schema and rules, with the scopes it needs, and every handler is exported', async () => {
   const { errors, manifest } = await checked;
   assert.deepEqual(errors, []);
-  assert.deepEqual(manifest.permissions, { scopes: ['storage:app', 'read:jira-work', 'write:jira-work'] });
+  assert.deepEqual(manifest.permissions, { scopes: ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration'] });
   for (const f of manifest.modules.function) assert.equal(typeof app[f.handler.replace('index.', '')], 'function', f.handler);
   for (const name of ['jira:dashboardGadget', 'macro', 'automation:actionProvider', 'jira:entityProperty', 'jira:workflowValidator', 'rovo:mcp', 'rovo:agent', 'rovo:skill']) assert.ok(manifest.modules[name], name);
 });

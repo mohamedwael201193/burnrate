@@ -112,5 +112,5 @@ test('manifest: own icon inside the bundle, weekly privacy cycle, no wider permi
   assert.match(m, /icon: resource:dashboard-ui;icon\.svg/);
   assert.match(read('static/shared/public/icon.svg'), /fill="#FFCB1F"/);
   assert.match(m, /key: privacy-cycle\s+function: privacyCycle\s+interval: week/);
-  assert.deepEqual(m.match(/ {2}scopes:\n((?: {4}- .+\n)+)/)[1].trim().split(/\n\s*/), ['- storage:app', '- read:jira-work', '- write:jira-work']);
+  assert.deepEqual(m.match(/ {2}scopes:\n((?: {4}- .+\n)+)/)[1].trim().split(/\n\s*/), ['- storage:app', '- read:jira-work', '- write:jira-work', '- manage:jira-configuration']);
 });

@@ -29,9 +29,9 @@ test('agent name, description and starters fit the Rovo limits', () => {
   for (const s of starters) assert.ok(s.length <= 85, s);
 });
 
-test('skill name equals its directory, agent links it, scopes are unchanged', () => {
+test('skill name equals its directory, agent links it, scopes are the four the app needs', () => {
   const dir = field(block('rovo:skill'), 'dir');
   assert.equal(field(skill, 'name'), dir.split('/').pop());
   assert.deepEqual(list(agent, 'skills'), [field(skill, 'name')]);
-  assert.deepEqual(list(manifest, 'scopes'), ['storage:app', 'read:jira-work', 'write:jira-work']);
+  assert.deepEqual(list(manifest, 'scopes'), ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration']);
 });

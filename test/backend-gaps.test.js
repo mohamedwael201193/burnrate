@@ -211,7 +211,7 @@ test('manifest: Jira required, Confluence optional, rovo:mcp tools match action 
   assert.deepEqual(automation, ['check-ticket-budget', 'ask-for-budget']);
   assert.deepEqual([...tools, ...automation].sort(), actions.sort());
   assert.deepEqual([...y.matchAll(/^ {4}- ([\w:.-]+)$/gm)].map((m) => m[1]),
-    ['storage:app', 'read:jira-work', 'write:jira-work']);
+    ['storage:app', 'read:jira-work', 'write:jira-work', 'manage:jira-configuration']);
   assert.match(y, /rovo:\n {4}tag: burnrate/);
 });
 

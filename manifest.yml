@@ -63,8 +63,8 @@ modules:
         - path: budgetUsd
           type: number
           searchAlias: burnrateBudgetUsd
-        # What the Done validator would answer now: ready, over-budget, over-project-cap, unreported, held, no-ticket,
-        # no-receipt, record-altered or cannot-check.
+        # What the Done validator would answer now: ready, under-reported, over-budget, over-project-cap, unreported, held,
+        # no-ticket, no-receipt, provider-pending, not-in-provider-log, record-altered or cannot-check.
         - path: search.status
           type: string
           searchAlias: burnrateStatus
@@ -81,7 +81,7 @@ modules:
   jira:workflowValidator:
     - key: burnrate-validator
       name: Burnrate budget validator
-      description: Refuses the transition while the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check, unless a site admin chose otherwise.
+      description: Refuses the transition while the provider's signed usage receipt shows more AI cost than was reported, the issue is over its AI budget, its project is over its AI cap, or nothing proves what AI work here cost - no cost reported against a reservation ticket and no person's confirmation. Also refuses when Burnrate cannot check, unless a site admin chose otherwise.
       function: validate
       projectTypes:
         - company-managed
@@ -95,6 +95,10 @@ modules:
     - key: property-sync
       function: propertySync
       interval: hour
+  preUninstall:
+    # Takes the Done gate off the workflows the app attached it to, so no ticket is held up by an app that is gone.
+    - key: take-gates-off
+      function: beforeUninstall
   webtrigger:
     - key: otel-ingest
       function: ingest
@@ -262,7 +266,8 @@ modules:
       function: reconcileStatus
       actionVerb: GET
       description: Says whether Done would be allowed on a Jira issue and why not. Checks the
-        signed spend record and compares it with the copy on the issue. Read-only.
+        signed spend record, compares the reported cost with the provider's signed usage receipt,
+        and compares the record with the copy on the issue. Read-only.
       inputs:
         issueKey:
           title: Issue key
@@ -290,7 +295,7 @@ modules:
           description: Ends the rule with Burnrate's reason instead of going on
       outputs:
         status:
-          description: ready, over-budget, over-project-cap, unreported, held, no-ticket, no-receipt or record-altered
+          description: ready, under-reported, over-budget, over-project-cap, unreported, held, no-ticket, no-receipt, provider-pending, not-in-provider-log or record-altered
           type: string
           nullable: false
         doneAllowed:
@@ -396,6 +401,8 @@ modules:
       handler: index.gadgetResolver
     - key: auditResolver
       handler: index.auditResolver
+    - key: beforeUninstall
+      handler: index.beforeUninstall
 resources:
   - key: panel-ui
     path: static/issue-panel/dist
@@ -416,11 +423,14 @@ permissions:
   # read:jira-work = asUser bulkfetch and search (visibility filter, titles, sprint), mypermissions
   # (Browse/Edit/Administer-projects checks) and reading the `burnrate` issue property.
   # write:jira-work = asApp PUT of that property and asApp issue comments (over budget, approve,
-  # reject). No Confluence, user, or configuration scopes: the macro reads nothing from Confluence.
+  # reject); asUser creating, moving and deleting the guided demo's own ticket.
+  # manage:jira-configuration = adding the Done gate to a workflow and taking it off, asUser when an admin presses the
+  # button (src/workflow.js), asApp only before an uninstall. No Confluence or user scopes, and no external egress.
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
+    - manage:jira-configuration
 app:
   # One app on one site. Jira is where it works; a site without Confluence only lacks the macro.
   compatibility:

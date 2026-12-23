@@ -7,6 +7,8 @@ import Issues from './Issues.jsx';
 import Activity from './Activity.jsx';
 import { Caps } from './Insights.jsx';
 import { SampleControls } from './Sample.jsx';
+import { GateControls } from './Gate.jsx';
+import ProviderKey from './Provider.jsx';
 
 const TABS = [['Overview', 'overview'], ['Issues', 'issues'], ['Activity', 'activity'], ['Setup', 'setup']];
 const [OVERVIEW, ISSUES, ACTIVITY, SETUP] = TABS.map((_, i) => i);
@@ -123,7 +125,7 @@ function Setup({ d, refresh }) {
         <h1>Put this site on the meter</h1>
         <p>
           Five steps. An admin does three things once: generate the install secret (step 1), press Enable tools in Atlassian
-          Administration (step 2), attach the validator to Done (step 5). To see an agent stopped first, load the labelled sample in step 3.
+          Administration (step 2), attach the gate to Done (step 5). To see Jira refuse a ticket first, run the demo on Overview.
         </p>
       </header>
       <ol className="path">
@@ -140,9 +142,11 @@ function Setup({ d, refresh }) {
           <p className="muted">{spent ? 'A real spend event has reached this site.' : 'Ticks when the first real spend event arrives.'}</p>
         </Step>
         <Step n="5" title="Gate attached" done={gate}>
-          <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the Burnrate validator on Done has run at least once. An admin attaches the Burnrate validator to the Done transition in workflow settings.'}</p>
+          <p className="muted">{gate ? `The Burnrate validator on Done last ran ${when(gateLast)}.` : 'Ticks when the gate has run at least once.'}</p>
+          <GateControls />
         </Step>
       </ol>
+      <ProviderKey d={d} refresh={refresh} />
       <SiteRules d={d} refresh={refresh} />
       <Caps d={d} refresh={refresh} />
     </>
@@ -170,6 +174,13 @@ const RULES = [
     choices: [
       ['every-issue', 'Every issue', 'An agent that left no trace is still caught. On work no agent touched, a person confirms 0 once.'],
       ['agent-work', 'Only where an agent worked', 'Issues with no reservation, cost or stop close freely. An agent that never contacted Burnrate goes unnoticed.'],
+    ],
+  },
+  {
+    key: 'spendProof', title: 'Whose word counts for the cost', value: (s) => s.spendProof || 'reported',
+    choices: [
+      ['reported', 'Reported, checked where a receipt exists', 'Done is refused where the provider billed more than was reported. Without a provider receipt, the reported cost stands.'],
+      ['provider', 'Only the provider’s', 'Strict: Done also waits for a signed provider receipt newer than the agent’s last work. Needs the provider key above.'],
     ],
   },
 ];

@@ -5,6 +5,7 @@
 //   the PreToolUse hook Claude Code runs            hooks/burnrate-hook.mjs decide
 //   the hook's ticket redemption after a reserve    hooks/burnrate-hook.mjs redeem
 //   the reserve action of the Atlassian MCP path    src/resolvers.js runAction
+//   the guided demo behind "Run the demo"           src/demo.js, with this page in place of Jira's API
 //   the write queue around every ledger change      src/transact.js
 // What is made up, and only this: the four tickets, the one person (allowed to do everything), the storage (this
 // browser tab), and the agent, which follows a fixed list of tool calls with fixed SAMPLE prices. No model runs.
@@ -15,6 +16,7 @@ import { createLedgerStore } from '../../../src/receipt.js';
 import { handleIngest, handleMcpRequest } from '../../../src/ingest.js';
 import { notifyOverBudget, resolverFns, runAction, validate } from '../../../src/resolvers.js';
 import { normalizeSettings } from '../../../src/settings.js';
+import { demoFns } from '../../../src/demo.js';
 import { createTransact } from '../../../src/transact.js';
 import { decide, isOver, isWindDown, redeem, sessionTag } from '../../../hooks/burnrate-hook.mjs';
 
@@ -36,7 +38,7 @@ const ISSUES = {
 export const STATUSES = ['To Do', 'In Progress', 'In Review', 'Done'];
 // The agent's remaining work on a ticket. The price of a call lands on the ledger only if the hook lets it through.
 export const toolsFor = (key) => [
-  { tool: 'Edit', arg: ISSUES[key].file, did: 'File updated', costUsd: 0.06 },
+  { tool: 'Edit', arg: ISSUES[key]?.file || 'src/billing/invoice.ts', did: 'File updated', costUsd: 0.06 },
   { tool: 'Bash', arg: 'npm test', did: 'Tests pass', costUsd: 0.05 },
 ];
 export const SUBAGENT = { tool: 'Agent', arg: 'Review the whole change', did: 'Review finished', costUsd: 0.2 };
@@ -96,6 +98,22 @@ export function createMirror(storage) {
       getSecretValue: async () => state.secret?.value ?? null,
       put: async (value, record) => { state.secret = { value, record }; changed(); },
       envConfigured: () => false,
+    },
+    // The guided demo: the page keeps the ticket, and the validator on Done is always on here.
+    gate: { state: async () => ({ attached: true, gated: true }), set: async () => ({ ok: true, attached: true, changed: false }) },
+    demo: {
+      projects: async () => [{ id: '1', key: 'BURN', name: 'Burnrate demo' }],
+      issueTypes: async () => [{ id: '1', name: 'Task' }],
+      createIssue: async ({ summary: title }) => {
+        const key = `BURN-${1 + Math.max(...Object.keys(state.issues).map((k) => Number(k.split('-')[1])))}`;
+        state.issues[key] = { summary: title, status: 'In Progress', refusal: null, refusals: 0, comments: [] };
+        changed();
+        return key;
+      },
+      moveToDone: async (key) => { const moved = await move(key, 'Done'); return { status: moved ? 204 : 400, moved, message: state.issues[key].refusal?.message ?? null, to: 'Done' }; },
+      deleteIssue: async (key) => { delete state.issues[key]; delete state.agent[key]; changed(); return true; },
+      removeLedger: async (key) => { delete state.ledgers[key]; changed(); },
+      rememberGate: async () => {},
     },
   };
   const context = (issueKey) => ({ accountId: PERSON, extension: issueKey ? { issue: { key: issueKey } } : {} });
@@ -214,7 +232,8 @@ export function createMirror(storage) {
     version: () => state?.version ?? -1,
     async invoke(name, payloadJson, issueKey) {
       await ready;
-      const fn = Object.hasOwn(resolverFns, name) ? resolverFns[name] : null;
+      const fns = { ...resolverFns, ...demoFns };
+      const fn = Object.hasOwn(fns, name) ? fns[name] : null;
       if (!fn) throw new Error(`no resolver ${name}`);
       return JSON.stringify((await fn({ payload: JSON.parse(payloadJson) ?? undefined, context: context(issueKey) }, deps)) ?? null);
     },

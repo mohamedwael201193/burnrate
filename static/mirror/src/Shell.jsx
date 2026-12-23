@@ -11,6 +11,7 @@ const INSTALL = 'https://developer.atlassian.com/console/install/bfc2dcf6-c831-4
 const SITE = 'https://burnrate-james32135s-projects.vercel.app';
 const STORY = 'BURN-1';
 const DASH = 'dashboard';
+const DEMO = 'demo'; // the dashboard, with the guided demo already running
 const DRIVE_MS = 1500; // the opening: the cab drives up to what was spent, then asks for its next tool
 
 const useHash = () => useSyncExternalStore(
@@ -31,9 +32,10 @@ export default function Shell({ mirror }) {
   const top = useRef(null);
 
   const issues = mirror.issues();
-  const dash = hash === DASH;
+  const dash = hash === DASH || hash === DEMO;
+  const [direct] = useState(hash === DEMO);
   const [issueKey, setIssueKey] = useState(STORY);
-  const open = issues.find((i) => i.key === hash.toUpperCase())?.key || issueKey; // the dashboard keeps the last ticket behind it
+  const open = issues.find((i) => i.key === hash.toUpperCase())?.key || (issues.some((i) => i.key === issueKey) ? issueKey : STORY); // the dashboard keeps the last ticket behind it
   useEffect(() => { setIssueKey(open); }, [open]);
   useEffect(() => { if (hash && !dash && hash !== open) window.history.replaceState(null, '', `#${open}`); }, [hash, dash, open]); // a link to a ticket that does not exist
   useEffect(() => { if (hash) app.current?.scrollIntoView({ block: 'start' }); }, []); // a link to a screen lands on that screen
@@ -141,7 +143,7 @@ export default function Shell({ mirror }) {
             </label>
           </div>
           {/* Both screens stay loaded, so changing tabs is instant. */}
-          <iframe key={`dash-${round}`} hidden={!dash} className="dash" title="Burnrate+ dashboard" src="./dashboard/index.html" />
+          <iframe key={`dash-${round}`} hidden={!dash} className="dash" title="Burnrate+ dashboard" src={`./dashboard/index.html${direct ? '#demo' : ''}`} />
           <article className="ticket" hidden={dash}>
             <div className="ticket-main">
               <p className="crumb">Projects / Burnrate demo / {open}</p>

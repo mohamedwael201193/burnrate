@@ -116,6 +116,23 @@ a.key { font-weight: 650; white-space: nowrap; }
 .cap-set { display: grid; grid-template-columns: minmax(0, 440px) auto; gap: 16px; align-items: start; justify-content: start; }
 .cap-set .btn { min-height: 56px; }
 
+/* ---------- the guided demo ---------- */
+.versus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.versus div { padding: 14px 16px; border-radius: 12px; background: var(--well); }
+.versus dt { color: var(--muted); font-size: 14px; }
+.versus dd { margin: 4px 0 0; font: 700 clamp(22px, 3vw, 32px)/1.1 var(--mono); }
+.versus .stop { background: var(--stop-soft); }
+.versus .stop dd { color: var(--stop); }
+.versus .go dd { color: var(--go); }
+.said { display: grid; gap: 12px; }
+.said li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--well); animation: said .3s var(--ease); }
+.said li.stop { background: var(--stop-soft); }
+.said .gl { margin-top: 2px; color: var(--go); }
+.said .stop .gl { color: var(--stop); }
+.said div { display: grid; gap: 4px; overflow-wrap: anywhere; }
+@keyframes said { from { opacity: 0; transform: translateY(6px); } }
+.pick select { min-height: 44px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+
 /* ---------- loading: shapes only, no digits, no spinner ---------- */
 .ghost { height: 18px; border-radius: 6px; background: var(--well); animation: blink 1.6s ease-in-out infinite; }
 .display .ghost { background: rgb(255 255 255 / .08); }

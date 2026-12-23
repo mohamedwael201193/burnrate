@@ -1,7 +1,8 @@
 // Pure webtrigger request handlers (OTLP ingest + MCP) — Forge request shape in, {statusCode, headers, body} out.
 import { secretMatches } from './secret.js';
 import { parseOtlp } from './otel.js';
-import { applyPoints, recordStop, refusal, summary, verdict } from './budget.js';
+import { applyPoints, fmtUsd, recordStop, refusal, reportedUsd, summary, verdict } from './budget.js';
+import { acceptReceipt } from './provider.js';
 import { redeemTicket, sessionTag } from './ticket.js';
 import { handleMcpBody, loadProjectCapInfo, ISSUE_KEY_RE } from './mcp.js';
 
@@ -161,10 +162,34 @@ export async function handleStop(request, deps, secret) {
   }
 }
 
+// Provider receipt: POST {receipt, signature} to <mcp webtrigger URL>/burnrate/receipt. Its signature is what lets it in; the
+// install secret is not asked for and would not help, because agents' machines hold it.
+export const RECEIPT_PATH = 'burnrate/receipt';
+export async function handleReceipt(request, deps) {
+  if (request.method && request.method !== 'POST') return reply(405, { error: 'POST {receipt, signature} here' });
+  if (!deps.provider) return reply(503, { ok: false, code: 'NO_PROVIDER_KEY', reason: 'Provider receipts are not available here.' });
+  let body;
+  try { body = JSON.parse(request.body || '{}'); } catch { return reply(400, { ok: false, code: 'BAD_RECEIPT', reason: 'body is not JSON' }); }
+  // Said on the issue once per discrepancy. It may already be Done: the log can arrive after the work was closed.
+  const say = async (issueKey) => {
+    try {
+      const l = await deps.load(issueKey);
+      await deps.jira?.comment?.(issueKey, `Burnrate: agents reported ${fmtUsd(reportedUsd(l))} on ${issueKey}, and the provider's signed usage receipt shows ${fmtUsd(l.verified.usd)}. Done is refused until a person counts the difference: open the Burnrate panel on ${issueKey} and choose Confirm spend.`);
+    } catch { /* a comment never fails a receipt */ }
+  };
+  try {
+    const { status, body: out } = await acceptReceipt(body, deps, { say });
+    return reply(status, out);
+  } catch (e) {
+    return reply(503, { ok: false, code: 'RETRY', reason: `ledger unavailable, retry (${String(e?.message || e)})` });
+  }
+}
+
 export async function handleMcpRequest(request, deps, secret) {
   // burnrate/stop userPath on the same webtrigger: the hook's denial record.
   const userPath = String(request.userPath || '').replace(/^\/+|\/+$/g, '');
   if (userPath === STOP_PATH) return handleStop(request, deps, secret);
+  if (userPath === RECEIPT_PATH) return handleReceipt(request, deps);
   if (userPath === TICKET_PATH) return handleTicket(request, deps, secret);
   const auth = await checkSecret(request, secret);
   if (!auth.ok) return reply(auth.status, { error: auth.reason });

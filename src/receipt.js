@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { normalizeLedger } from './budget.js';
 
 export const RECEIPT_KEY = 'receipt-key';
-const VERSION = 1;
+const VERSION = 2; // 1: before the provider's figure was part of the record. Still checked, no longer written.
 const bit = (v) => (v ? 1 : 0);
 const none = (v) => v ?? null;
 
@@ -21,6 +21,7 @@ const signedText = (l, r) => JSON.stringify([
   (l.held || []).map((h) => [none(h.session), h.code, h.usd]),
   (l.reservations || []).map((x) => [x.id, x.amountUsd, none(x.usedUsd), x.remainingUsd, x.status, none(x.ticketHash), none(x.session), none(x.reportedAt), none(x.confirmedAt)]),
   (l.increaseRequests || []).map((x) => [x.id, x.amountUsd, x.status, none(x.approvedUsd)]),
+  ...(r.v === 1 ? [] : [l.verified ? [l.verified.usd, l.verified.through, none(l.verified.keyId), bit(l.verified.sample)] : null, l.offLogUsd || 0]),
 ]);
 const sign = (l, r, key) => crypto.createHmac('sha256', key).update(signedText(l, r)).digest('hex');
 const digest = (text) => crypto.createHash('sha256').update(text).digest();
@@ -32,7 +33,8 @@ export function checkReceipt(raw, issueKey, key) {
   const r = raw.receipt;
   // Only a signed save writes proofBasis, so a basis without a receipt was not written by this app.
   if (!r) return raw.proofBasis ? 'altered' : 'none';
-  if (r.v !== VERSION || !Number.isInteger(r.seq) || typeof r.sig !== 'string' || !HEX.test(r.sig)) return 'altered';
+  if (r.v === 1 && (raw.verified || raw.offLogUsd)) return 'altered'; // a version 1 record cannot vouch for these
+  if (![1, VERSION].includes(r.v) || !Number.isInteger(r.seq) || typeof r.sig !== 'string' || !HEX.test(r.sig)) return 'altered';
   const want = sign({ ...raw, issueKey }, r, key);
   return crypto.timingSafeEqual(digest(want), digest(r.sig)) ? 'valid' : 'altered';
 }

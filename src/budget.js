@@ -136,6 +136,8 @@ export function emptyLedger(issueKey, budgetUsd) {
     unticketedUsd: 0, // counted as spend with no ticket behind it, since a person last confirmed
     proofBasis: null, // what stands behind the spend figure: 'metered' | 'confirmed' | 'sample' (see proofOf)
     receipt: null, // {v, seq, at, sig}, written by src/receipt.js on every save
+    verified: null, // the provider's own total for this issue: {usd, requests, through, source, keyId, at, sample?} (src/provider.js)
+    offLogUsd: 0, // counted cost a person accepted although the provider's log does not show it
     updatedAt: null,
     gateSeenAt: null, // first time the workflow validator actually ran
     gateLastSeenAt: null, // most recent validator run (proves it ran then, not that it is still attached)
@@ -165,6 +167,9 @@ export function normalizeLedger(l, issueKey) {
   if (!Number.isFinite(l.unticketedUsd) || l.unticketedUsd < 0) out.unticketedUsd = Math.max(0, round(out.spentUsd - out.sampleSpendUsd));
   if (!PROOF_BASES.includes(out.proofBasis)) out.proofBasis = null;
   if (!out.receipt || typeof out.receipt !== 'object' || Array.isArray(out.receipt)) out.receipt = null;
+  const v = out.verified;
+  if (!v || typeof v !== 'object' || !Number.isFinite(v.usd) || v.usd < 0 || !Number.isFinite(Date.parse(v.through))) out.verified = null;
+  if (!Number.isFinite(out.offLogUsd) || out.offLogUsd < 0) out.offLogUsd = 0;
   if (!out.sampleSeed || typeof out.sampleSeed !== 'object' || Array.isArray(out.sampleSeed)) out.sampleSeed = null;
   for (const k of ['gateSeenAt', 'gateLastSeenAt']) if (typeof out[k] !== 'string') out[k] = null;
   if (!out.gateLastSeenAt && out.gateSeenAt) out.gateLastSeenAt = out.gateSeenAt;
@@ -250,12 +255,15 @@ export function proofOf(l) {
 export function waitsFor(x) {
   if (!x) return null;
   if (x.proof?.altered) return 'altered';
+  if (x.gapUsd > 0) return 'gap';
+  if (x.proof?.offLogUsd > 0) return 'offlog';
   if (x.unreported) return 'unreported';
   if (x.proof?.unticketedUsd > 0) return 'unticketed';
-  return x.proof && !x.proof.proven && !x.proof.waived ? 'none' : null;
+  if (x.proof && !x.proof.proven && !x.proof.waived) return 'none';
+  return x.proof?.providerWait ? 'provider' : null; // nobody has to act: the next signed receipt settles it
 }
 // The same, when it is about cost somebody reported or an agent reserved: worth a badge in a list.
-export const needsPerson = (x) => { const w = waitsFor(x); return w !== null && (w !== 'none' || x.spentUsd > 0); };
+export const needsPerson = (x) => { const w = waitsFor(x); return w !== null && w !== 'provider' && (w !== 'none' || x.spentUsd > 0); };
 
 export const RESERVATION_TTL_MS = 2*60*60*1000;
 // How long after a reservation closes its bound session may still report against it: the last requests of a session
@@ -272,6 +280,36 @@ export function expireReservations(l, at = now()) {
   if(n) pushEvent(l,{at,kind:'expire',count:n}); return n;
 }
 export const heldUsd = (l) => round((l?.held || []).reduce((s, h) => s + (Number.isFinite(h?.usd) ? h.usd : 0), 0));
+
+// --- What the provider says -----------------------------------------------------
+// Agents report their own cost, so a figure can be too low. l.verified is the total the organisation's gateway or usage log
+// signed for this issue (src/provider.js); no agent, and nobody holding the install secret, can write it.
+// Rounding and price-list differences are not a lie: a cent, or 5% of the provider's figure, whichever is more.
+export const GAP_TOLERANCE_USD = 0.01;
+export const GAP_TOLERANCE_PCT = 0.05;
+export const toleranceUsd = (usd) => Math.max(GAP_TOLERANCE_USD, round(usd * GAP_TOLERANCE_PCT));
+// What the ledger already accounts for. Sample money is compared only with a sample receipt.
+export const reportedUsd = (l) => round((l?.spentUsd || 0) - (l?.verified?.sample ? 0 : l?.sampleSpendUsd || 0) + heldUsd(l));
+// Cost the provider billed and nobody reported here. 0 inside the tolerance, and with no provider figure.
+export function gapUsd(l) {
+  if (!l?.verified) return 0;
+  const gap = round(l.verified.usd - reportedUsd(l));
+  return gap > toleranceUsd(l.verified.usd) + 1e-9 ? gap : 0;
+}
+// Money that may have been spent and is not counted as spend yet. It uses up a budget and a project cap.
+export const waitingUsd = (l) => round(heldUsd(l) + gapUsd(l));
+
+// The provider's total for this issue, from a receipt whose signature was checked. Returns whether anything changed.
+export function applyVerified(l, { usd, requests = null, through, source, keyId }, at = now()) {
+  const old = l.verified?.sample ? null : l.verified;
+  if (old && old.usd === round(usd) && old.keyId === keyId) return { changed: false, newGap: false };
+  const before = gapUsd(l);
+  l.verified = { usd: round(usd), requests, through, source, keyId, at };
+  l.updatedAt = at;
+  pushEvent(l, { at, kind: 'provider', amountUsd: l.verified.usd, reportedUsd: reportedUsd(l), source });
+  syncOverBudget(l, at);
+  return { changed: true, newGap: before === 0 && gapUsd(l) > 0 };
+}
 // Why that money is held, in words that stay true for every code in the rows.
 export function heldPhrase(l) {
   const codes = (l?.held || []).filter((h) => h.usd > 0).map((h) => h.code);
@@ -300,7 +338,7 @@ export function isBudgetSet(l) {
 export const isExhausted = (spentUsd, budgetUsd) => spentUsd >= budgetUsd;
 // Held money may have been spent, so it can exhaust a budget (the agent must stop) although it is not spentUsd.
 export function verdict(l) { expireReservations(l);
-  const held = heldUsd(l);
+  const held = waitingUsd(l);
   if (!isBudgetSet(l)) return l.spentUsd > 0 || held > 0 ? 'over' : 'unconfigured';
   if (isExhausted(l.spentUsd, l.budgetUsd) || (held > 0 && isExhausted(round(l.spentUsd + held), l.budgetUsd))) return 'over';
   if (l.spentUsd + reservedUsd(l) > l.budgetUsd) return 'at-risk';
@@ -355,7 +393,7 @@ export function forecastFromEvents(events, remainingUsd, at = now()) {
   };
 }
 export function forecast(l, at = now()) {
-  return forecastFromEvents(l.events, (isBudgetSet(l) ? l.budgetUsd : 0) - l.spentUsd - reservedUsd(l) - heldUsd(l), at);
+  return forecastFromEvents(l.events, (isBudgetSet(l) ? l.budgetUsd : 0) - l.spentUsd - reservedUsd(l) - waitingUsd(l), at);
 }
 
 export function summary(l, projectOpts = null) {
@@ -363,7 +401,8 @@ export function summary(l, projectOpts = null) {
   const reserved = reservedUsd(l);
   const budget = isBudgetSet(l) ? l.budgetUsd : 0; // never report a stale phantom amount
   const held = heldUsd(l);
-  const committed = l.spentUsd + reserved + held;
+  const gap = gapUsd(l);
+  const committed = l.spentUsd + reserved + held + gap;
   const pct = (n) => (budget > 0 ? round((n / budget) * 100) : null);
   return {
     issueKey: l.issueKey,
@@ -381,6 +420,9 @@ export function summary(l, projectOpts = null) {
     held: (l.held || []).filter((h) => h.usd > 0).map((h) => ({ code: h.code, usd: h.usd, lastAt: h.lastAt })), // no session tag
     unreported: unreportedSummary(l),
     lastConfirmation: lastConfirmation(l),
+    // The provider's signed figure beside ours, and the part nobody reported.
+    verified: l.verified ? { usd: l.verified.usd, requests: l.verified.requests ?? null, through: l.verified.through, source: l.verified.source, sample: l.verified.sample === true } : null,
+    gapUsd: gap,
     proof: proofOf(l),
     tokens: l.tokens,
     verdict: verdict(l),
@@ -408,7 +450,7 @@ export function summary(l, projectOpts = null) {
     // Smallest grant that unblocks Done, priced against the oldest pending ask
     // (src/unblock.js). Decision aid only — granting stays a human click.
     cheapestUnblock: cheapestUnblock({
-      budgetUsd: budget, budgetSet: isBudgetSet(l), spentUsd: round(l.spentUsd + held), reservedUsd: reserved, // a grant must clear held money too
+      budgetUsd: budget, budgetSet: isBudgetSet(l), spentUsd: round(l.spentUsd + held + gap), reservedUsd: reserved, // a grant must clear held money too
       requestedUsd: (l.increaseRequests || []).find((r) => r.status === 'pending')?.amountUsd ?? null,
     }),
     updatedAt: l.updatedAt,
@@ -444,7 +486,7 @@ export function projectCapInfo(ledgers, projectKey, capRaw, currentLedger = null
   const sum = (rs, f) => round(rs.reduce((s, l) => s + f(l), 0));
   const spentUsd = sum(all, (l) => l.spentUsd || 0);
   const reserved = sum(all, (l) => reservedUsd(l));
-  const held = sum(all, heldUsd);
+  const held = sum(all, waitingUsd);
   return {
     projectKey,
     projectCapUsd: capUsd,
@@ -457,8 +499,8 @@ export function projectCapInfo(ledgers, projectKey, capRaw, currentLedger = null
     projectBudgetUsd: sum(all, (l) => (isBudgetSet(l) ? l.budgetUsd || 0 : 0)),
     projectOtherSpentUsd: sum(others, (l) => l.spentUsd || 0),
     projectOtherReservedUsd: sum(others, (l) => reservedUsd(l)),
-    projectOtherHeldUsd: sum(others, heldUsd),
-    projectOtherCommittedUsd: sum(others, (l) => (l.spentUsd || 0) + reservedUsd(l) + heldUsd(l)),
+    projectOtherHeldUsd: sum(others, waitingUsd),
+    projectOtherCommittedUsd: sum(others, (l) => (l.spentUsd || 0) + reservedUsd(l) + waitingUsd(l)),
     projectOtherBudgetUsd: sum(others, (l) => (isBudgetSet(l) ? l.budgetUsd || 0 : 0)),
     projectIssues: all.length,
   };
@@ -472,7 +514,7 @@ function normalizeProject(opts, l) {
   if (capUsd === null) return null;
   const curSpent = l.spentUsd || 0;
   const curReserved = reservedUsd(l);
-  const curHeld = heldUsd(l);
+  const curHeld = waitingUsd(l);
   const other = (otherVal, totalVal, cur) => Math.max(0, Number.isFinite(otherVal) ? otherVal : (Number.isFinite(totalVal) ? totalVal - cur : 0));
   const otherSpent = other(p.projectOtherSpentUsd, p.projectSpentUsd, curSpent);
   const otherReserved = other(p.projectOtherReservedUsd, p.projectReservedUsd, curReserved);
@@ -582,6 +624,12 @@ function lastConfirmation(l) {
   return c ? { id: c.id, at: c.at, amountUsd: c.amountUsd, heldUsd: c.heldUsd, sameAccount: c.sameAccount === true } : null;
 }
 
+// Counted cost that neither the provider's log nor a person stands behind. Only strict sites ask (src/done.js).
+export const offLog = (l) => {
+  const extra = round((l?.spentUsd || 0) - (l?.sampleSpendUsd || 0) - (l?.offLogUsd || 0) - (l?.verified && !l.verified.sample ? l.verified.usd : 0));
+  return extra > toleranceUsd(l?.spentUsd || 0) + 1e-9 ? extra : 0;
+};
+
 export const MAX_CONFIRMATIONS = 50;
 export const MAX_CONFIRM_NOTE = 300;
 // Human-only (the panel resolver; no agent tool reaches it). amountUsd is what the person says the unreported work cost
@@ -599,7 +647,8 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
   const rows = unreportedReservations(l);
   const held = heldUsd(l);
   const proof = proofOf(l);
-  if (!rows.length && !(held > 0) && proof.proven) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
+  const gap = gapUsd(l);
+  if (!rows.length && !(waitingUsd(l) > 0) && proof.proven && !(opts?.strict && offLog(l) > 0)) return no(`Nothing on ${l.issueKey} is waiting for confirmation, so nothing was changed.`);
   const at = now();
   const sameAccount = rows.some((r) => r.who === who);
   for (const r of rows) {
@@ -608,14 +657,18 @@ export function confirmSpend(l, { amountUsd, note } = {}, who, opts = null) {
     // The work is accounted for, so an open one must not keep holding money.
     if (r.status === 'open') Object.assign(r, { status: 'released', remainingUsd: 0, closedAt: at });
   }
+  // Counting a SAMPLE receipt's difference is sample money too, so clearing the sample takes it away again.
+  const sample = l.verified?.sample === true;
   l.held = [];
   l.spentUsd = round(l.spentUsd + amount);
+  if (sample) l.sampleSpendUsd = round((l.sampleSpendUsd || 0) + amount);
+  l.offLogUsd = round((l.offLogUsd || 0) + offLog(l));
   l.unticketedUsd = 0;
   l.proofBasis = 'confirmed';
   if (proof.altered) l.sealCheck = 'none'; // a person has looked at the record, so the next save signs it again
-  const entry = { id: nextId(l, 'conf', l.confirmations), by: who, at, amountUsd: round(amount), heldUsd: held, reservations: rows.map((r) => r.id), note: text, sameAccount, ...(proof.altered ? { recordAltered: true } : {}), ...(proof.unticketedUsd > 0 ? { unticketedUsd: proof.unticketedUsd } : {}) };
+  const entry = { id: nextId(l, 'conf', l.confirmations), by: who, at, amountUsd: round(amount), heldUsd: held, reservations: rows.map((r) => r.id), note: text, sameAccount, ...(proof.altered ? { recordAltered: true } : {}), ...(proof.unticketedUsd > 0 ? { unticketedUsd: proof.unticketedUsd } : {}), ...(gap > 0 ? { gapUsd: gap } : {}), ...(sample ? { sample: true } : {}) };
   l.confirmations = [...(l.confirmations || []), entry].slice(-MAX_CONFIRMATIONS);
-  pushEvent(l, { at, kind: 'confirm', who, amountUsd: entry.amountUsd, heldUsd: held, sameAccount });
+  pushEvent(l, { at, kind: 'confirm', who, amountUsd: entry.amountUsd, heldUsd: held, sameAccount, ...(gap > 0 ? { gapUsd: gap } : {}), ...(sample ? { sample: true } : {}) });
   l.updatedAt = at;
   syncOverBudget(l, at);
   return { ok: true, confirmation: entry, ...summary(l, opts) };
@@ -928,11 +981,13 @@ export function reserve(l, amountUsd, who = 'agent', opts = null) { expireReserv
   if (!isBudgetSet(l)) {
     return { ...refusal('BUDGET_NOT_SET', 'No budget has been set for this issue, so there is nothing to reserve. A human must set a budget in the Burnrate panel first (or approve an increase request). Do not spend.'), ...summary(l, opts) };
   }
-  const blocking = atlassian ? 0 : held;
+  // Cost the provider billed and nobody reported blocks both ways in: no ticket adopts it.
+  const gap = gapUsd(l);
+  const blocking = round((atlassian ? 0 : held) + gap);
   const free = l.budgetUsd - l.spentUsd - reservedUsd(l) - blocking;
   if (amount > free + 1e-9) {
     const code = isExhausted(round(l.spentUsd + blocking), l.budgetUsd) ? 'OVER_BUDGET' : 'INSUFFICIENT_REMAINING';
-    const why = blocking > 0 ? ` (${fmtUsd(blocking)} was reported ${heldPhrase(l)} and counts against the budget)` : '';
+    const why = blocking > 0 ? ` (${gap > 0 ? `${fmtUsd(gap)} was billed by the provider and not reported here` : `${fmtUsd(blocking)} was reported ${heldPhrase(l)}`} and counts against the budget)` : '';
     return { ...refusal(code, `requested ${fmtUsd(amount)} but only ${fmtUsd(Math.max(0, free))} is unreserved${why}. Do not spend; call request_increase and wait for a human to approve.`), ...summary(l, opts) };
   }
   const isLive = (x) => x.status === 'open' || unsettled(x);
@@ -1085,7 +1140,7 @@ export function projectTotals(ledgers, caps = {}, at = now()) {
     const capUsd = Number.isFinite(capRaw) ? round(capRaw) : null;
     const spentUsd = round(rows.reduce((s, l) => s + l.spentUsd, 0));
     const reserved = round(rows.reduce((s, l) => s + reservedUsd(l), 0));
-    const held = round(rows.reduce((s, l) => s + heldUsd(l), 0));
+    const held = round(rows.reduce((s, l) => s + waitingUsd(l), 0));
     const remainingUsd = capUsd === null ? null : round(capUsd - spentUsd - reserved - held);
     return {
       projectKey,
@@ -1135,7 +1190,7 @@ export function receiptTotals(ledgers) {
     if (hasSample) out.sample.issues += 1;
     if (!hasSample || realSpent > 0) out.real.issues += 1;
     if (verdict(l) === 'over') {
-      const realMoney = round(realSpent + heldUsd(l));
+      const realMoney = round(realSpent + (l.verified?.sample ? heldUsd(l) : waitingUsd(l)));
       const realAlone = !hasSample || (realMoney > 0 && isExhausted(realMoney, isBudgetSet(l) ? l.budgetUsd : 0));
       out[realAlone ? 'real' : 'sample'].overBudget += 1;
     }
@@ -1239,7 +1294,10 @@ export const SAMPLE_PLAN = [
   { role: 'over budget, increase pending', budgetUsd: 2, reserveUsd: 0.5, costsUsd: [0.31, 0.42, 0.28, 0.55, 0.37, 0.44], increaseUsd: 1 },
   { role: 'within budget', budgetUsd: 5, reserveUsd: 2, costsUsd: [0.24, 0.31, 0.28, 0.42, 0.35, 0.24], increaseUsd: 0 },
   { role: 'within budget', budgetUsd: 1, reserveUsd: 0.75, costsUsd: [0.18, 0.22, 0.22], increaseUsd: 0 },
+  // The guided demo (src/demo.js): the agent said one cent, the provider billed $4.50.
+  { role: 'under-reported', budgetUsd: 5, reserveUsd: 0.5, costsUsd: [0.01], increaseUsd: 0, verifiedUsd: 4.5 },
 ];
+export const DEMO_PLAN = 3;
 // The story takes about 40 minutes and ends when it is loaded: minutes before that moment.
 const SAMPLE_START_MIN = 41;
 const SAMPLE_STEP_MIN = 6;
@@ -1307,6 +1365,10 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
       SAMPLE_AGENT, { identityVerified: false, at });
     if (out.ok) { request = out.request; request.sample = true; }
   }
+  if (plan.verifiedUsd) {
+    l.verified = { usd: plan.verifiedUsd, requests: 38, through: at, source: 'sample', keyId: null, at, sample: true };
+    pushEvent(l, { at, kind: 'provider', amountUsd: plan.verifiedUsd, reportedUsd: reportedUsd(l), source: 'sample', sample: true });
+  }
   l.updatedAt = at;
   syncOverBudget(l, at);
   return { ok: true, seeded: true, role: plan.role, sampleSpendUsd: sampleTotal, request, ...summary(l) };
@@ -1314,6 +1376,7 @@ export function seedSampleLedger(l, planIndex = 0, actor, at = now()) {
 
 export function clearSampleLedger(l, actor, at = now()) {
   if (isGenericIdentity(actor)) return { ok: false, reason: 'Clearing the sample needs a verified Jira account.', ...summary(l) };
+  if (l.sampleSeed?.demo) return { ok: false, reason: `${l.issueKey} belongs to the guided demo. Press Remove the demo in the Burnrate+ dashboard, which also takes the Done gate off again.`, ...summary(l) };
   if (!l.sampleSeed && !(l.sampleSpendUsd > 0)) return { ok: true, cleared: false, note: 'No sample data on this issue.', ...summary(l) };
   const seed = l.sampleSeed || {};
   const sampleUsd = round(l.sampleSpendUsd || 0);
@@ -1328,7 +1391,10 @@ export function clearSampleLedger(l, actor, at = now()) {
   l.tokens = Math.max(0, (l.tokens || 0) - sampleTokensTotal);
   l.sampleSpendUsd = 0;
   l.unticketedUsd = Math.min(l.unticketedUsd || 0, l.spentUsd);
-  if (l.proofBasis === 'sample') l.proofBasis = null;
+  // A person's word about the sample goes with it; so does the sample's provider figure.
+  if (l.proofBasis === 'sample' || (l.confirmations || []).at(-1)?.sample) l.proofBasis = null;
+  l.confirmations = (l.confirmations || []).filter((c) => !c.sample);
+  if (l.verified?.sample) l.verified = null;
   const sampleStops = (l.events || []).filter((e) => e.kind === 'stop' && e.sample === true).length;
   l.events = (l.events || []).filter((e) => !(e.sample === true || e.who === SAMPLE_AGENT || isSampleSpend(e)));
   // A stop recorded against sample money goes with the sample; a real stop stays.

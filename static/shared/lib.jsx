@@ -44,6 +44,7 @@ export const KIND = {
   ticket: 'Ticket redeemed',
   held: 'Spend held',
   confirm: 'Spend confirmed',
+  provider: 'Provider receipt',
 };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -68,6 +69,8 @@ export function EventMeta({ e }) {
     e.kind === 'ticket' ? 'a session took up its reservation' : null,
     e.kind === 'held' ? `not counted: reported ${heldPhrase({ held: [{ code: e.code, usd: 1 }] })}` : null,
     e.kind === 'spend' && e.adopted ? 'held until the ticket arrived' : null,
+    e.kind === 'provider' ? `${usd(e.reportedUsd)} had been reported` : null,
+    e.kind === 'confirm' && e.gapUsd > 0 ? `${usd(e.gapUsd)} the provider billed had not been reported` : null,
     e.kind === 'confirm' && e.heldUsd > 0 ? `${usd(e.heldUsd)} had been held` : null,
     e.kind === 'confirm' && e.sameAccount ? 'same account the agent reserved as' : null,
     e.kind === 'stop' && e.tool ? `before ${e.tool} — ${usd(e.spentUsd)} of ${usd(e.budgetUsd)}` : null,
@@ -293,6 +296,7 @@ export function receipt(out) {
 export function gateText(x) {
   const { verdict, doneGate } = x;
   if (verdict === 'unconfigured') return 'No budget set. Reservations are refused until a person sets one.';
+  if (x.gapUsd > 0) return `${doneGate === 'attached' ? 'Done is blocked: the' : 'The'} provider billed ${usd(x.gapUsd)} that no agent reported. A person must count it.`;
   if (verdict === 'over') {
     return doneGate === 'attached'
       ? 'Done is blocked: spend is over budget. A human must approve an increase.'
@@ -300,6 +304,7 @@ export function gateText(x) {
   }
   if (needsPerson(x)) return doneGate === 'attached' ? 'Done is blocked until a person confirms what the agent spent.' : 'A person must confirm what the agent spent.';
   if (verdict === 'at-risk') return 'Reservations plus spend exceed the budget. Spend so far is still within it.';
+  if (waitsFor(x) === 'provider') return 'Inside budget. Done waits for a newer signed receipt from the provider.';
   if (waitsFor(x) === 'none') return 'Inside budget. No spend receipt yet, so Done waits for an agent’s reported cost or a person.';
   return doneGate === 'attached' ? 'Inside budget. The Done gate is open.' : 'Inside budget.';
 }

@@ -130,12 +130,14 @@ export const sessionTag = (id) => (typeof id === 'string' && id.trim() ? crypto.
 // Money reported without a ticket that covers it. It is not spend, but it may have been spent, so it is explained
 // wherever it changes what the agent may do.
 function heldNote(budget) {
+  const gap = Number(budget?.gapUsd);
+  const billed = gap > 0 ? ` The provider billed another ${fmt(gap)} that was never reported: it counts against the budget, and a person must count it before Done.` : '';
   const held = Number(budget?.heldUsd);
-  if (!(held > 0)) return '';
+  if (!(held > 0)) return billed;
   const codes = (budget.held || []).map((h) => h.code);
   const over = codes.filter((c) => c === 'TICKET_OVER_AMOUNT').length;
   const why = over && over === codes.length ? 'beyond what its reservation covers' : over ? 'without a valid ticket or beyond what one covers' : 'without a valid ticket';
-  return ` Another ${fmt(held)} was reported ${why}: it is not counted as spend until a ticket covers it or a person confirms it, but it counts against the budget.`;
+  return ` Another ${fmt(held)} was reported ${why}: it is not counted as spend until a ticket covers it or a person confirms it, but it counts against the budget.${billed}`;
 }
 
 export function failClosed(env = {}) {

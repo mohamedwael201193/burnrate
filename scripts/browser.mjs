@@ -12,7 +12,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 export function launch() {
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(PW_DIR, 'browsers');
   const { chromium } = createRequire(path.join(PW_DIR, 'noop.js'))('playwright-core');
-  return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  return chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 }
 
 // Runs check(item) for every item, a few pages at a time: the checks mostly wait for animations. Any failure is thrown.

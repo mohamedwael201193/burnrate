@@ -7,7 +7,7 @@ import { doneStatus } from './done.js';
 // burnrateStatus: what the Done validator would answer now.
 export const STATUS = {
   OVER_BUDGET: 'over-budget', PROJECT_CAP: 'over-project-cap', RECORD_ALTERED: 'record-altered', UNREPORTED_SPEND: 'unreported',
-  HELD_SPEND: 'held', UNTICKETED_SPEND: 'no-ticket', RECEIPT_MISSING: 'no-receipt', CANNOT_CHECK: 'cannot-check',
+  UNDER_REPORTED: 'under-reported', PROVIDER_PENDING: 'provider-pending', NOT_IN_PROVIDER_LOG: 'not-in-provider-log', HELD_SPEND: 'held', UNTICKETED_SPEND: 'no-ticket', RECEIPT_MISSING: 'no-receipt', CANNOT_CHECK: 'cannot-check',
 };
 export const statusOf = (done) => (done.code ? STATUS[done.code] : 'ready');
 const yesNo = (v) => (v ? 'yes' : 'no'); // Jira can index text, numbers and dates, not booleans
@@ -21,7 +21,7 @@ export function issueProperty(l, done) {
       status: statusOf(done),
       spendUsd: s.spentUsd,
       overCap: yesNo(s.verdict === 'over' || done.project?.projectOverCap),
-      unreported: yesNo(s.unreported || s.proof.unticketedUsd > 0), // cost a person still has to confirm
+      unreported: yesNo(s.unreported || s.gapUsd > 0 || s.proof.unticketedUsd > 0), // cost a person still has to confirm
     },
   };
 }
@@ -59,7 +59,8 @@ export function createPublisher({ deps, setProperty, getMarks, setMark }) {
   async function syncProject(projectKey, { rows, skip = null, max = MAX_SYNC } = {}) {
     const all = rows || await deps.listProjectLedgers(projectKey);
     const [cap, settings] = [await deps.getProjectCap(projectKey), await deps.getSettings()];
-    const reader = { listProjectLedgers: async () => all, getProjectCap: async () => cap, getSettings: async () => settings };
+    const provider = settings?.spendProof === 'provider' ? await deps.getProviderCoverage() : null;
+    const reader = { listProjectLedgers: async () => all, getProjectCap: async () => cap, getSettings: async () => settings, getProviderCoverage: async () => provider };
     const marks = await getMarks(all.map((l) => markKey(l.issueKey)));
     let over = false;
     const stale = [];

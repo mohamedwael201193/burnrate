@@ -1,9 +1,9 @@
 // Pure MCP (Streamable HTTP, stateless JSON-RPC 2.0) handler. No Forge imports.
 // Hosted on a Forge webtrigger so `claude mcp add --transport http` can call it directly.
-import { summary, reserve, release, requestIncrease, forecast, fmtUsd, holdsSample, refusal, heldPhrase, MAX_IDEMPOTENCY_KEY } from './budget.js';
+import { summary, reportedUsd, reserve, release, requestIncrease, forecast, fmtUsd, holdsSample, refusal, heldPhrase, MAX_IDEMPOTENCY_KEY } from './budget.js';
 import { mintTicket } from './ticket.js';
 import { inProject, loadProjectCapInfo } from './project.js';
-import { doneStatus } from './done.js';
+import { doneRulesOf, doneStatus, providerFor } from './done.js';
 import { compareProperty } from './property.js';
 
 export { loadProjectCapInfo };
@@ -59,7 +59,7 @@ export const TOOLS = [
     name: 'reconcile_status',
     title: 'Check the spend record',
     annotations: READ,
-    description: 'Ask the server whether Done would be allowed on a Jira issue and why not. Checks the signed spend record in Forge storage, and compares it with the copy on the Jira issue property, which anyone who can edit the issue can change. Read-only: it repairs and confirms nothing.',
+    description: 'Ask the server whether Done would be allowed on a Jira issue and why not. Checks the signed spend record in Forge storage, compares the reported cost with the usage receipt signed by the organisation\'s gateway or provider log, and compares it with the copy on the Jira issue property, which anyone who can edit the issue can change. Read-only: it repairs and confirms nothing.',
     inputSchema: { type: 'object', properties: { issueKey: issueKeyProp }, required: ['issueKey'] },
   },
 ];
@@ -145,7 +145,21 @@ async function reconcileStatus(l, deps) {
     ok: true, issueKey: l.issueKey, ...done,
     receipt: { signature, basis: s.proof.basis, proven: s.proof.proven && signature === 'valid', seq: s.proof.seq, at: s.proof.at },
     spentUsd: s.spentUsd, budgetUsd: s.budgetUsd, heldUsd: s.heldUsd, unticketedUsd: s.proof.unticketedUsd, unreportedReservations: s.unreported?.reservations.length || 0,
+    provider: await providerStatus(l, s, done.code, deps),
     property,
+  };
+}
+
+// The agents' figure beside the provider's. verified is null when no signed receipt has named this issue.
+async function providerStatus(l, s, code, deps) {
+  const rules = await doneRulesOf(deps);
+  let coverage = null;
+  try { coverage = await providerFor(deps, rules); } catch { /* doneStatus has already said it cannot check */ }
+  return {
+    required: rules.spendProof === 'provider',
+    state: { UNDER_REPORTED: 'under-reported', PROVIDER_PENDING: 'pending', NOT_IN_PROVIDER_LOG: 'not-in-log' }[code] || (s.verified ? 'match' : 'none'),
+    reportedUsd: reportedUsd(l), verifiedUsd: s.verified?.usd ?? null, unreportedUsd: s.gapUsd,
+    source: s.verified?.source ?? null, through: coverage?.through ?? s.verified?.through ?? null,
   };
 }
 
