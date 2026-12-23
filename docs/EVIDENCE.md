@@ -73,7 +73,7 @@ December 2026, on **burnrate.atlassian.net** (Jira only) and a demo site. The se
 | Only a project admin who is not the agent's account confirms cost | `src/budget.js` | `npm run attacks`; three confirmations, 2026-12-23 ([`V4-LIVE.md`](evidence/V4-LIVE.md)) | verified live, development, scripted people |
 | The signature covers the whole record | `src/receipt.js` | Tests change every field in turn; a changed history refused, 2026-12-23 | verified live, development |
 | Every tool reply carries `advice` | `src/advice.js` | `test/advice.test.js`; seen in live replies 2026-12-23 | verified live, development |
-| Workflow condition | `manifest.yml` | Its expression evaluated by Jira on two tickets, 2026-12-23 | expression verified live; not yet attached to a workflow |
+| Workflow condition | `manifest.yml` | Its expression evaluated by Jira on two tickets (v4), and v4.1's on five in production, two with no status, 2026-12-23 | expression verified live; not yet attached to a workflow |
 | Badge in the issue's right-hand column | `src/glance.js` | Tests; the answer it gives Jira, 2026-12-23 | answer verified live; not yet seen on screen |
 | Downloads are checked against pinned hashes | `hooks/burnrate-setup.mjs`, `scripts/pins.mjs` | `test/pins.test.js`, `test/setup.test.js` | tested locally |
 | Gate prices: own table, prefixes, dearest rate for an unknown Claude model | `hooks/burnrate-gate.mjs` | `test/gate.test.js` | tested locally |

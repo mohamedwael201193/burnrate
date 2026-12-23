@@ -61,7 +61,7 @@ Two installs, never mixed. Production is what you install.
 | Gate: holds a request the ticket cannot pay for | Not run | Not run. Local harness only |
 | **Cost below the provider's signed bill: Done refused** | Deployed. No provider key is set there, so it takes no receipt | **Yes**, 23 December, on v3: $0.01 against $4.50, also with the hooks deleted. Forged, changed and replayed receipts refused ([capture](docs/evidence/PROVIDER-LIVE.md); person and amounts scripted) |
 | One secret per project; an editor or the agent's own account cannot confirm $0; a changed record refused; people's own tickets close freely | Deployed, v4.0.0 | **Yes**, 23 December, on v4 ([capture](docs/evidence/V4-LIVE.md); people and amounts scripted) |
-| Workflow condition's expression | Deployed | **Yes**, evaluated by Jira on two tickets, before v4.1 closed it for issues with no status ([same capture](docs/evidence/V4-LIVE.md)); not yet attached to a workflow |
+| Workflow condition's expression | Deployed | **Yes**, evaluated by Jira on two tickets; v4.1's version on five production tickets ([same capture](docs/evidence/V4-LIVE.md)); not yet attached to a workflow |
 | Done refused without a spend receipt; new JQL fields | **Yes**, 23 December, on v3.1.0, sample tickets ([same capture](docs/evidence/PROVIDER-LIVE.md)) | **Yes**, 23 December |
 | One-click demo; gate on, off, and off at uninstall | Deployed, not clicked yet | **Yes**, 23 December, called by script |
 | Reservation rule in the hook | Earlier opt-in form, hand-fed payloads, 22 December ([capture](docs/evidence/PRODUCTION-MCP.md)) | On by default; [one local session](docs/evidence/TICKET-SESSION.md) |
